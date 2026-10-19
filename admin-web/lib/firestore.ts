@@ -195,19 +195,25 @@ export interface MasterAppIdentity {
 // Edit a master app's identity and carry the change into every daily task of its (old) package,
 // so the Android app opens the right package and cascade delete keeps finding the tasks.
 // Returns how many tasks were updated. Status and schedule dates are left untouched.
-export async function updateMasterAppIdentity(app: MasterApp, next: MasterAppIdentity): Promise<number> {
+export async function updateMasterAppIdentity(id: string, next: MasterAppIdentity): Promise<number> {
+    // Compare against the stored record, not the list row, which may be stale
+    const app = await getMasterAppById(id);
+    if (!app) throw new Error('Master app tidak ditemukan.');
+
     const oldPackage = app.packageName || '';
     const packageChanged = next.packageName !== oldPackage;
 
     if (packageChanged && next.packageName) {
-        const others = await getMasterApps();
-        const clash = others.find(a => a.id !== app.id && a.packageName === next.packageName);
+        const snapshot = await getDocs(query(collection(db, MASTER_APPS_COLLECTION), where('packageName', '==', next.packageName)));
+        const clash = snapshot.docs
+            .map(d => ({ id: d.id, ...d.data() } as MasterApp))
+            .find(a => a.id !== id && a.status !== 'DELETED');
         if (clash) {
             throw new Error(`Package ${next.packageName} sudah dipakai master "${clash.appName || clash.clientName}".`);
         }
     }
 
-    const urls = next.packageName
+    const urls = packageChanged && next.packageName
         ? {
             playStoreUrl: `https://play.google.com/store/apps/details?id=${next.packageName}`,
             acceptUrl: `https://play.google.com/apps/testing/${next.packageName}`,
@@ -232,7 +238,14 @@ export async function updateMasterAppIdentity(app: MasterApp, next: MasterAppIde
         taskCount = snapshot.docs.length;
     }
 
-    await updateMasterApp(app.id!, { ...next, ...urls });
+    try {
+        await updateMasterApp(id, { ...next, ...urls });
+    } catch (error) {
+        if (taskCount > 0) {
+            throw new Error(`${taskCount} task sudah diupdate, tapi data master gagal disimpan. Klik Simpan lagi.`);
+        }
+        throw error;
+    }
     return taskCount;
 }
 

@@ -173,9 +173,13 @@ export default function MasterDashboard() {
             alert('App Name dan Package Name wajib diisi untuk app yang sudah punya package.');
             return;
         }
+        if (next.packageName && !/^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$/.test(next.packageName)) {
+            alert('Package Name tidak valid. Contoh: com.example.app');
+            return;
+        }
         setEditSaving(true);
         try {
-            const taskCount = await updateMasterAppIdentity(editModal, next);
+            const taskCount = await updateMasterAppIdentity(editModal.id!, next);
             alert(taskCount > 0 ? `Tersimpan. ${taskCount} task terkait ikut diupdate.` : 'Tersimpan.');
             setEditModal(null);
             loadApps();
@@ -843,7 +847,7 @@ const [bulkPushing, setBulkPushing] = useState(false);
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-bold text-gray-900 dark:text-white">✏️ Edit App</h2>
-                            <button onClick={() => setEditModal(null)} className="text-gray-400 hover:text-gray-600 text-xl font-bold">✕</button>
+                            <button onClick={() => setEditModal(null)} disabled={editSaving} className="text-gray-400 hover:text-gray-600 text-xl font-bold disabled:opacity-50">✕</button>
                         </div>
                         <form onSubmit={handleEditSubmit} className="space-y-4">
                             <div>
@@ -894,7 +898,8 @@ const [bulkPushing, setBulkPushing] = useState(false);
                                 <button
                                     type="button"
                                     onClick={() => setEditModal(null)}
-                                    className="flex-1 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 py-2 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+                                    disabled={editSaving}
+                                    className="flex-1 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 py-2 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition disabled:opacity-50"
                                 >
                                     Batal
                                 </button>
