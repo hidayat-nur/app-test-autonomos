@@ -44,11 +44,11 @@ plus cek manual di browser: edit nama → list berubah; edit package → task di
 
 # Plan
 
-- [ ] Task 1: Helper `updateMasterAppIdentity` di `lib/firestore.ts`
+- [x] Task 1: Helper `updateMasterAppIdentity` di `lib/firestore.ts`
   - Acceptance: cek bentrok package, update master, batch-update task dengan package lama (writeBatch, chunk ≤ 500).
   - Verify: `npm run build`
   - Files: `admin-web/lib/firestore.ts`
-- [ ] Task 2: Tombol + modal Edit di list Master Apps
+- [x] Task 2: Tombol + modal Edit di list Master Apps
   - Acceptance: Success Criteria 1–5 lewat UI.
   - Verify: `npm run build`, `npm run lint`, cek manual
   - Files: `admin-web/app/page.tsx`

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMasterApps, updateMasterApp, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { getMasterApps, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
 import { getTodayDate, addDays, getLocalDateFromTimestamp } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -142,6 +142,49 @@ export default function MasterDashboard() {
             await updateMasterApp(app.id!, { warning: false, warningNote: '' });
             loadApps();
         } catch (e) { console.error(e); alert('Gagal clear warning.'); }
+    };
+
+    const [editModal, setEditModal] = useState<MasterApp | null>(null);
+    const [editForm, setEditForm] = useState({ clientName: '', appName: '', packageName: '', credentials: '' });
+    const [editSaving, setEditSaving] = useState(false);
+
+    const openEditModal = (app: MasterApp) => {
+        setEditForm({
+            clientName: app.clientName || '',
+            appName: app.appName || '',
+            packageName: app.packageName || '',
+            credentials: app.credentials || '',
+        });
+        setEditModal(app);
+    };
+
+    const handleEditSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!editModal) return;
+        const next = {
+            clientName: editForm.clientName.trim(),
+            appName: editForm.appName.trim(),
+            packageName: editForm.packageName.trim(),
+            credentials: editForm.credentials.trim(),
+        };
+        if (!next.clientName) { alert('Client Name wajib diisi.'); return; }
+        // Once an app has a package, keep its identity complete so tasks never lose their target
+        if (editModal.packageName && (!next.appName || !next.packageName)) {
+            alert('App Name dan Package Name wajib diisi untuk app yang sudah punya package.');
+            return;
+        }
+        setEditSaving(true);
+        try {
+            const taskCount = await updateMasterAppIdentity(editModal, next);
+            alert(taskCount > 0 ? `Tersimpan. ${taskCount} task terkait ikut diupdate.` : 'Tersimpan.');
+            setEditModal(null);
+            loadApps();
+        } catch (err) {
+            console.error(err);
+            alert(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
+        } finally {
+            setEditSaving(false);
+        }
     };
 
     const handleArchive = async (app: MasterApp) => {
@@ -741,6 +784,12 @@ const [bulkPushing, setBulkPushing] = useState(false);
                                                 </button>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-right font-medium space-y-1">
+                                                <button
+                                                    onClick={() => openEditModal(app)}
+                                                    className="block w-full bg-blue-50 text-blue-600 px-3 py-1 rounded text-xs hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 transition"
+                                                >
+                                                    ✏️ Edit
+                                                </button>
                                                 {app.status !== 'ARCHIVED' && (
                                                     <button
                                                         onClick={() => handleArchive(app)}
@@ -787,6 +836,80 @@ const [bulkPushing, setBulkPushing] = useState(false);
                     </div>
                 )}
             </div>
+
+            {/* Edit Modal */}
+            {editModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-lg font-bold text-gray-900 dark:text-white">✏️ Edit App</h2>
+                            <button onClick={() => setEditModal(null)} className="text-gray-400 hover:text-gray-600 text-xl font-bold">✕</button>
+                        </div>
+                        <form onSubmit={handleEditSubmit} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Client Name *</label>
+                                <input
+                                    type="text"
+                                    value={editForm.clientName}
+                                    onChange={e => setEditForm(f => ({ ...f, clientName: e.target.value }))}
+                                    required
+                                    className="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">App Name</label>
+                                <input
+                                    type="text"
+                                    value={editForm.appName}
+                                    onChange={e => setEditForm(f => ({ ...f, appName: e.target.value }))}
+                                    placeholder="e.g. My Cool App"
+                                    className="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Package Name</label>
+                                <input
+                                    type="text"
+                                    value={editForm.packageName}
+                                    onChange={e => setEditForm(f => ({ ...f, packageName: e.target.value }))}
+                                    placeholder="e.g. com.example.app"
+                                    className="w-full border rounded-lg px-3 py-2 text-sm font-mono dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                                {editModal.packageName && editForm.packageName.trim() !== editModal.packageName && (
+                                    <p className="text-xs text-orange-600 mt-1">Semua task dengan package lama ({editModal.packageName}) ikut diganti.</p>
+                                )}
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Credential <span className="text-gray-400">(opsional)</span></label>
+                                <input
+                                    type="text"
+                                    value={editForm.credentials}
+                                    onChange={e => setEditForm(f => ({ ...f, credentials: e.target.value }))}
+                                    placeholder="username:password"
+                                    className="w-full border rounded-lg px-3 py-2 text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+                                />
+                            </div>
+                            <p className="text-xs text-gray-400">Status dan jadwal rating/hapus tidak berubah.</p>
+                            <div className="flex gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setEditModal(null)}
+                                    className="flex-1 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 py-2 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+                                >
+                                    Batal
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={editSaving}
+                                    className="flex-1 bg-blue-600 text-white font-bold py-2 rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-50"
+                                >
+                                    {editSaving ? 'Menyimpan...' : 'Simpan'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* Warning Modal */}
             {warningModal && (
