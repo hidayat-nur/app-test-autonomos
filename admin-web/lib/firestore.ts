@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch } from 'firebase/firestore';
 import { addDays } from './utils';
 import firebaseConfig from './firebase-config';
 
@@ -183,6 +183,57 @@ export async function createMasterApp(app: Omit<MasterApp, 'id' | 'createdAt' | 
 export async function updateMasterApp(id: string, appData: Partial<MasterApp>): Promise<void> {
     const docRef = doc(db, MASTER_APPS_COLLECTION, id);
     await updateDoc(docRef, { ...appData, updatedAt: Date.now() });
+}
+
+export interface MasterAppIdentity {
+    clientName: string;
+    appName: string;
+    packageName: string;
+    credentials: string;
+}
+
+// Edit a master app's identity and carry the change into every daily task of its (old) package,
+// so the Android app opens the right package and cascade delete keeps finding the tasks.
+// Returns how many tasks were updated. Status and schedule dates are left untouched.
+export async function updateMasterAppIdentity(app: MasterApp, next: MasterAppIdentity): Promise<number> {
+    const oldPackage = app.packageName || '';
+    const packageChanged = next.packageName !== oldPackage;
+
+    if (packageChanged && next.packageName) {
+        const others = await getMasterApps();
+        const clash = others.find(a => a.id !== app.id && a.packageName === next.packageName);
+        if (clash) {
+            throw new Error(`Package ${next.packageName} sudah dipakai master "${clash.appName || clash.clientName}".`);
+        }
+    }
+
+    const urls = next.packageName
+        ? {
+            playStoreUrl: `https://play.google.com/store/apps/details?id=${next.packageName}`,
+            acceptUrl: `https://play.google.com/apps/testing/${next.packageName}`,
+        }
+        : {};
+
+    const taskChanges: Partial<DailyTask> = {
+        ...(next.appName !== (app.appName || '') && { appName: next.appName }),
+        ...(packageChanged && { packageName: next.packageName, ...urls }),
+        ...(next.credentials !== (app.credentials || '') && { credentials: next.credentials }),
+    };
+    let taskCount = 0;
+    // Tasks first: if the master write then fails, a retry still finds them under the old package.
+    if (oldPackage && Object.keys(taskChanges).length > 0) {
+        const snapshot = await getDocs(query(collection(db, COLLECTION_NAME), where('packageName', '==', oldPackage)));
+        // Firestore caps a batch at 500 writes
+        for (let i = 0; i < snapshot.docs.length; i += 500) {
+            const batch = writeBatch(db);
+            snapshot.docs.slice(i, i + 500).forEach(d => batch.update(d.ref, taskChanges));
+            await batch.commit();
+        }
+        taskCount = snapshot.docs.length;
+    }
+
+    await updateMasterApp(app.id!, { ...next, ...urls });
+    return taskCount;
 }
 
 export async function getMasterAppById(id: string): Promise<MasterApp | null> {
