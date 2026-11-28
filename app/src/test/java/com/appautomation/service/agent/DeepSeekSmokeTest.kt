@@ -3,6 +3,7 @@ package com.appautomation.service.agent
 import com.appautomation.domain.agent.AgentAction
 import com.appautomation.domain.agent.AgentContext
 import com.appautomation.domain.agent.AgentGoal
+import com.appautomation.domain.agent.AgentLoopPolicy
 import com.appautomation.domain.agent.AgentRequestBuilder
 import com.appautomation.domain.agent.AgentResponseParser
 import com.appautomation.domain.agent.FieldRole
@@ -82,5 +83,57 @@ class DeepSeekSmokeTest {
         val xy = action as AgentAction.TapXy
         assertTrue("x=${xy.x}", xy.x in 300..800)
         assertTrue("y=${xy.y}", xy.y in 1700..2100)
+    }
+
+    /** Real Platinum screen from the A71 (28 Nov): fields filled, captcha answered, old error banner still shown. */
+    @Test
+    fun `platinum - captcha answered with an old error banner, model submits`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[3] TextView \"Masuk ke Platinum\" @539,525",
+            "[5] View \"Captcha belum benar. Silakan coba lagi.\" @539,814",
+            "[6] View \"Email\" @539,975",
+            "[7] EditText \"demo-siswa@platinum.test\" click edit @539,1076",
+            "[8] View \"Password\" @539,1205",
+            "[9] EditText \"••\" click edit password @539,1306",
+            "[10] Button \"Lihat password\" click @883,1306",
+            "[11] View \"Lupa password?\" click @814,1421",
+            "[13] View \"Verifikasi Keamanan\" @539,1525",
+            "[14] Image \"Kode captcha 4 7 W Z 9\" @295,1627",
+            "[15] Button \"Ganti captcha\" click @542,1627",
+            "[16] EditText \"47WZ9\" click edit @539,1764",
+            "[17] Button \"Masuk\" click @539,1927",
+            "[19] View \"Daftar gratis\" click @725,2149"
+        )
+        // Drive it like ScreenAgent does: the policy refuses an immediate retype, then the model is asked again.
+        val roles = setOf(FieldRole.USERNAME, FieldRole.EMAIL, FieldRole.PHONE, FieldRole.PASSWORD)
+        val policy = AgentLoopPolicy(AgentGoal.LOGIN, roles, 1080, 2400)
+        policy.onScreen(1); policy.recordExecuted(AgentAction.TypeText(16, "47WZ9"), "type_text[16]")
+        var action: AgentAction = AgentAction.GiveUp("not asked")
+        for (attempt in 1..2) {
+            policy.onScreen(2)
+            val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(policy.context("Platinum", lines), null))
+            action = AgentResponseParser.parse(reply.content)
+            println("platinum reply $attempt: ${reply.content}")
+            val refused = policy.repeatRejection(action) ?: break
+            policy.recordRejected(action, refused)
+        }
+        assertEquals(AgentAction.Tap(17), action)
+    }
+
+    @Test
+    fun `platinum - captcha empty, model reads the image description and answers it`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[7] EditText \"demo-siswa@platinum.test\" click edit @539,1076",
+            "[9] EditText \"••\" click edit password @539,1306",
+            "[13] View \"Verifikasi Keamanan\" @539,1525",
+            "[14] Image \"Kode captcha 8 + 4 = ?\" @295,1627",
+            "[16] EditText \"Jawaban\" click edit @539,1764",
+            "[17] Button \"Masuk\" click @539,1927"
+        )
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.LOGIN, lines, setOf(FieldRole.USERNAME, FieldRole.EMAIL, FieldRole.PHONE, FieldRole.PASSWORD)), null))
+        println("captcha reply: ${reply.content}")
+        assertEquals(AgentAction.TypeText(16, "12"), AgentResponseParser.parse(reply.content))
     }
 }

@@ -21,6 +21,7 @@ class AgentLoopPolicy(
     private var lastHash: Int? = null
     private var lastExecuted = false
     private var lastReject: String? = null
+    private var lastExecutedAction: AgentAction? = null
     private val history = ArrayList<String>()
 
     /** Call once per loop iteration with the digest hash of the freshly observed screen. */
@@ -52,8 +53,24 @@ class AgentLoopPolicy(
         screenWidth = screenWidth, screenHeight = screenHeight
     )
 
+    /**
+     * Filling the field that was filled by the very previous action is never progress: an old
+     * error banner or a slow page makes models retype instead of submitting.
+     */
+    fun repeatRejection(action: AgentAction): String? {
+        val node = fieldOf(action) ?: return null
+        return if (fieldOf(lastExecutedAction) == node) "field [$node] sudah diisi; tekan tombol kirim/masuk" else null
+    }
+
+    private fun fieldOf(a: AgentAction?): Int? = when (a) {
+        is AgentAction.Type -> a.node
+        is AgentAction.TypeText -> a.node
+        else -> null
+    }
+
     /** The action passed the guard and was performed on the screen. */
     fun recordExecuted(action: AgentAction, label: String) {
+        lastExecutedAction = action
         history += "$stepNo $label ok"
         if (action is AgentAction.Back) backsUsed++
         lastExecuted = true
@@ -64,6 +81,7 @@ class AgentLoopPolicy(
 
     /** The guard refused the action; nothing touched the screen. */
     fun recordRejected(action: AgentAction, reason: String) {
+        lastExecutedAction = null
         history += "$stepNo ${describe(action)} REJECTED: $reason"
         lastReject = reason
         rejectsInRow++

@@ -54,6 +54,8 @@ object AgentPrompt {
             - Never tap anything about buying, paying, subscribing, upgrading, premium, top-up, deleting the account, or leaving the app.
             - Never dismiss the app to another app. Permission dialogs: tap "Deny"/"Tolak"/"Jangan izinkan" or back.
             - Prefer node ids over coordinates. Type only into edit nodes, with a role from the list above.
+            - A field that already shows a value (masked ••• for passwords) is filled: do not type it again. Once the needed fields are filled, tap the submit button.
+            - Error banners can be left over from an earlier attempt; after re-filling what they mention, submit instead of retyping.
             - If the same screen is shown again after your action, try something different or give_up. Do not repeat a rejected action.
             - Answer in JSON only, no prose, no markdown.
         """.trimIndent()

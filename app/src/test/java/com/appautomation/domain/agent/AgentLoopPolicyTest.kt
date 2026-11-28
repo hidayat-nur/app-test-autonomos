@@ -99,4 +99,25 @@ class AgentLoopPolicyTest {
         assertNull(p.stopReason())
         assertEquals(1, p.guardState(true).sameDigestCount)
     }
+
+    /** Seen on the A71 (Platinum): the model retyped the captcha 5x because an old error banner stayed on screen. */
+    @Test
+    fun `typing the same field again right after filling it is refused with a hint to submit`() {
+        val p = policy()
+        p.onScreen(1); p.recordExecuted(AgentAction.TypeText(27, "47WZ9"), "type_text[27]")
+        p.onScreen(2)
+        assertEquals("field [27] sudah diisi; tekan tombol kirim/masuk", p.repeatRejection(AgentAction.TypeText(27, "47WZ9")))
+        assertEquals("field [27] sudah diisi; tekan tombol kirim/masuk", p.repeatRejection(AgentAction.TypeText(27, "48WZ9")))
+        assertNull(p.repeatRejection(AgentAction.Tap(30)))
+        assertNull(p.repeatRejection(AgentAction.TypeText(28, "x")))
+    }
+
+    @Test
+    fun `retyping a field is allowed once something else happened in between`() {
+        val p = policy()
+        p.onScreen(1); p.recordExecuted(AgentAction.Type(2, FieldRole.USERNAME), "type[2] username")
+        p.onScreen(2); p.recordExecuted(AgentAction.Tap(4), "tap[4]")
+        p.onScreen(3)
+        assertNull(p.repeatRejection(AgentAction.Type(2, FieldRole.USERNAME)))
+    }
 }

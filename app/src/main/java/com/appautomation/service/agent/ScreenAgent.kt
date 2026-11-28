@@ -110,6 +110,12 @@ class ScreenAgent(
                 policy.recordRejected(action, verdict.reason)
                 continue
             }
+            val repeat = policy.repeatRejection(action)
+            if (repeat != null) {
+                req.onLog(AgentStep(ctx.stepNo, policy.describe(action), "ditolak: $repeat", 0, 0, 0))
+                policy.recordRejected(action, repeat)
+                continue
+            }
 
             var executedLabel = policy.describe(action)
             when (action) {
