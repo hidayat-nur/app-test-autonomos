@@ -46,6 +46,9 @@ class TaskStatusRepository @Inject constructor(
 
     suspend fun pruneBefore(date: String) = dao.deleteBefore(date)
 
+    /** After a crash/kill: nothing is running, so no row may say RUNNING. */
+    suspend fun resetStaleRunning(): Int = dao.resetRunning()
+
     private suspend fun write(task: DailyTask, mutate: (TaskRunStatus) -> TaskRunStatus) {
         val base = dao.get(task.id) ?: TaskRunStatus(
             taskId = task.id,

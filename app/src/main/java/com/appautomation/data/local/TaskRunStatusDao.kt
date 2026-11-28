@@ -33,6 +33,9 @@ interface TaskRunStatusDao {
 
     @Query("DELETE FROM task_run_status WHERE date < :beforeDate")
     suspend fun deleteBefore(beforeDate: String)
+
+    @Query("UPDATE task_run_status SET status = 'PENDING', step = NULL WHERE status = 'RUNNING'")
+    suspend fun resetRunning(): Int
 }
 
 /** Enum <-> String for Room. */

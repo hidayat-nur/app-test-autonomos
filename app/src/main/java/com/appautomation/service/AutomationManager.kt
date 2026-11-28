@@ -494,7 +494,16 @@ class AutomationManager @Inject constructor(
     fun isRunning(): Boolean {
         val state = _automationState.value
         return state is AutomationState.Running || state is AutomationState.RatingRunning ||
+            state is AutomationState.Paused ||
             (runLock.isHeld && runLock.holder() != LOCK_OWNER)
+    }
+
+    /** The operator saw the Completed/Error summary; go back to Idle so it is not shown again. */
+    fun acknowledge() {
+        val state = _automationState.value
+        if (state is AutomationState.Completed || state is AutomationState.RatingCompleted || state is AutomationState.Error) {
+            _automationState.value = AutomationState.Idle
+        }
     }
     
     /**

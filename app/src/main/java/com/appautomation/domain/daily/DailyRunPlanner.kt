@@ -57,9 +57,10 @@ object DailyRunPlanner {
             .filter { toggles.isOn(it.stage) }
             .filter { item ->
                 when (effective[item.task.id]?.status ?: RunStatus.PENDING) {
-                    RunStatus.DONE, RunStatus.SKIPPED -> false
+                    RunStatus.DONE -> false
                     RunStatus.FAILED, RunStatus.NEEDS_MANUAL -> retryFailed
-                    RunStatus.PENDING, RunStatus.RUNNING -> true
+                    // SKIPPED means "left out of an earlier run", never "done": it stays runnable.
+                    RunStatus.PENDING, RunStatus.RUNNING, RunStatus.SKIPPED -> true
                 }
             }
             .sortedWith(compareBy({ it.stage.ordinal }, { it.task.createdAt }))
@@ -72,7 +73,7 @@ object DailyRunPlanner {
             StageSummary(
                 stage = stage,
                 total = inStage.size,
-                pending = statuses.count { it == RunStatus.PENDING || it == RunStatus.RUNNING },
+                pending = statuses.count { it == RunStatus.PENDING || it == RunStatus.RUNNING || it == RunStatus.SKIPPED },
                 retry = statuses.count { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL },
                 withLogin = inStage.count { it.hasCredentials }
             )

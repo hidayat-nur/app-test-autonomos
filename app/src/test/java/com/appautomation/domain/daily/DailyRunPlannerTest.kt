@@ -26,15 +26,15 @@ class DailyRunPlannerTest {
     }
 
     @Test
-    fun `skips done and skipped, retries failed and manual by default`() {
+    fun `skips done, keeps skipped runnable, retries failed and manual by default`() {
         val eff = mapOf(
             "del3" to TaskProgress(RunStatus.DONE),
             "test1" to TaskProgress(RunStatus.FAILED),
             "test2" to TaskProgress(RunStatus.NEEDS_MANUAL),
             "upd" to TaskProgress(RunStatus.SKIPPED)
         )
-        assertEquals(listOf("test1", "test2", "rate1"), DailyRunPlanner.plan(tasks, eff).map { it.task.id })
-        assertEquals(listOf("rate1"), DailyRunPlanner.plan(tasks, eff, retryFailed = false).map { it.task.id })
+        assertEquals(listOf("test1", "test2", "upd", "rate1"), DailyRunPlanner.plan(tasks, eff).map { it.task.id })
+        assertEquals(listOf("upd", "rate1"), DailyRunPlanner.plan(tasks, eff, retryFailed = false).map { it.task.id })
     }
 
     @Test

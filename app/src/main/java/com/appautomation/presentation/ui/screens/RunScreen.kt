@@ -88,6 +88,12 @@ fun RunScreen(
     var confirmStop by remember { mutableStateOf(false) }
 
     fun stopService() = context.stopService(Intent(context, AutomationForegroundService::class.java))
+    val showDaily = viewModel.showDaily(daily, automation)
+    fun leave() {
+        // Leaving a finished summary (back arrow or Selesai) acknowledges it for both engines.
+        if (!daily.isActive) viewModel.dismissFinished()
+        onNavigateBack()
+    }
 
     Scaffold(
         containerColor = t.background,
@@ -95,18 +101,18 @@ fun RunScreen(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
                 title = { Text("Progres", style = MaterialTheme.typography.headlineSmall) },
-                navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = t.ink) } }
+                navigationIcon = { IconButton(onClick = { leave() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = t.ink) } }
             )
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when {
-                daily.phase != DailyRunState.Phase.IDLE -> DailyRunContent(
+                showDaily -> DailyRunContent(
                     state = daily,
                     onPause = { viewModel.pause() },
                     onResume = { viewModel.resume() },
                     onStop = { confirmStop = true },
-                    onDone = { viewModel.dismissDaily(); onNavigateBack() },
+                    onDone = { leave() },
                     onRetryFailed = {
                         scope.launch {
                             when (val r = viewModel.retryFailed()) {
@@ -121,8 +127,8 @@ fun RunScreen(
                     state = automation,
                     onPause = { viewModel.pause() },
                     onResume = { viewModel.resume() },
-                    onStop = { viewModel.stop(); stopService(); onNavigateBack() },
-                    onDone = onNavigateBack
+                    onStop = { viewModel.stop(); stopService(); leave() },
+                    onDone = { leave() }
                 )
             }
         }

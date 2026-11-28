@@ -32,8 +32,21 @@ class RunViewModel @Inject constructor(
         if (dailyState.value.isActive) dailyRunManager.stop() else automationManager.stopAutomation()
     }
 
-    /** Clear the finished daily summary. */
-    fun dismissDaily() = dailyRunManager.dismiss()
+    /** Clear whichever finished summary is showing. */
+    fun dismissFinished() {
+        dailyRunManager.dismiss()
+        automationManager.acknowledge()
+    }
+
+    /** Which engine the screen should render: the active one, else the one with a summary left. */
+    fun showDaily(daily: DailyRunState, automation: AutomationManager.AutomationState): Boolean {
+        val automationActive = automation is AutomationManager.AutomationState.Running ||
+            automation is AutomationManager.AutomationState.RatingRunning ||
+            automation is AutomationManager.AutomationState.Paused
+        if (daily.isActive) return true
+        if (automationActive) return false
+        return daily.phase != DailyRunState.Phase.IDLE
+    }
 
     suspend fun retryFailed(): DailyRunManager.StartResult {
         val s = dailyState.value

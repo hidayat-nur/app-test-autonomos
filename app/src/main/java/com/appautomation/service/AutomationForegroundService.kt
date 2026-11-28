@@ -90,8 +90,13 @@ class AutomationForegroundService : Service() {
         
         // Observe the daily pipeline: stage + app + sub-step in the notification.
         serviceScope.launch {
+            // A stale COMPLETED/STOPPED left over from an earlier run must not stop this
+            // service instance; only react to terminal states after seeing an active one.
+            var seenActive = false
             dailyRunManager.state.collectLatest { state ->
                 val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                if (state.isActive) seenActive = true
+                else if (!seenActive) return@collectLatest
                 when (state.phase) {
                     DailyRunState.Phase.STARTING, DailyRunState.Phase.RUNNING, DailyRunState.Phase.PAUSING -> {
                         val task = state.current?.task
@@ -119,7 +124,13 @@ class AutomationForegroundService : Service() {
 
         // Observe automation state and update notification
         serviceScope.launch {
+            var seenRunning = false
             automationManager.automationState.collectLatest { state ->
+                val active = state is AutomationManager.AutomationState.Running ||
+                    state is AutomationManager.AutomationState.RatingRunning ||
+                    state is AutomationManager.AutomationState.Paused
+                if (active) seenRunning = true
+                else if (!seenRunning) return@collectLatest
                 when (state) {
                     is AutomationManager.AutomationState.Running -> {
                         val progress = com.appautomation.util.computeProgress(

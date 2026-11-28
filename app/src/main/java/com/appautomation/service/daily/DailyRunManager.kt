@@ -98,6 +98,11 @@ class DailyRunManager @Inject constructor(
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var job: Job? = null
+
+    init {
+        // Rows left RUNNING by a process death would show "Berjalan" forever with no retry.
+        scope.launch { runCatching { statusRepository.resetStaleRunning() }.onFailure { Log.w(TAG, "resetStaleRunning", it) } }
+    }
     @Volatile private var pauseRequested = false
     private var lastReview: String? = null
 
@@ -107,23 +112,20 @@ class DailyRunManager @Inject constructor(
         if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
         if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
 
-        val tasks = try {
-            withTimeoutOrNull(FIRESTORE_TIMEOUT) { taskRepository.getTasksByDate(date).first() }
+        // Everything up to launching the job can fail (Firestore, Room); the lock must come back.
+        val items = try {
+            val tasks = withTimeoutOrNull(FIRESTORE_TIMEOUT) { taskRepository.getTasksByDate(date).first() }
+                ?: run { runLock.release(LOCK_OWNER); return StartResult.Error("Task tidak bisa dimuat dari server") }
+            val stored = statusRepository.getByDate(date).associate { it.taskId to it.toProgress() }
+            val installed = tasks.map { it.packageName }.filter { launcher.isAppInstalled(it) }.toSet()
+            val effective = TaskStatusDerivation.deriveAll(tasks, stored, installed)
+            DailyRunPlanner.plan(tasks, effective, toggles).filter { onlyTaskIds == null || it.task.id in onlyTaskIds }
         } catch (e: Exception) {
-            Log.e(TAG, "load tasks failed", e); null
+            Log.e(TAG, "start failed", e)
+            runLock.release(LOCK_OWNER)
+            return StartResult.Error(e.message ?: "Gagal menyiapkan pipeline")
         }
-        if (tasks == null) { runLock.release(LOCK_OWNER); return StartResult.Error("Task tidak bisa dimuat dari server") }
-
-        val stored = statusRepository.getByDate(date).associate { it.taskId to it.toProgress() }
-        val installed = tasks.map { it.packageName }.filter { launcher.isAppInstalled(it) }.toSet()
-        val effective = TaskStatusDerivation.deriveAll(tasks, stored, installed)
-        val items = DailyRunPlanner.plan(tasks, effective, toggles)
-            .filter { onlyTaskIds == null || it.task.id in onlyTaskIds }
         if (items.isEmpty()) { runLock.release(LOCK_OWNER); return StartResult.NothingToDo }
-
-        // Stages switched off are recorded so the list shows them as skipped, not pending.
-        tasks.filter { t -> DailyRunPlanner.stageOf(t.taskType)?.let { !toggles.isOn(it) } == true }
-            .forEach { statusRepository.markSkipped(it) }
 
         pauseRequested = false
         _state.value = DailyRunState(
@@ -155,11 +157,12 @@ class DailyRunManager @Inject constructor(
         job?.cancel()
         job = null
         pauseRequested = false
+        // Flip the phase synchronously so the UI reacts at once and no late write can land after it.
+        _state.update { it.copy(phase = DailyRunState.Phase.STOPPED, stepLabel = "Dihentikan") }
+        runLock.release(LOCK_OWNER)
         scope.launch {
             // The task that was interrupted goes back to PENDING so "Lanjutkan" picks it up.
-            s.current?.let { if (_state.value.results[it.task.id]?.status == RunStatus.RUNNING) statusRepository.reset(it.task) }
-            _state.update { it.copy(phase = DailyRunState.Phase.STOPPED, stepLabel = "Dihentikan") }
-            runLock.release(LOCK_OWNER)
+            s.current?.let { if (s.results[it.task.id]?.status == RunStatus.RUNNING) statusRepository.reset(it.task) }
         }
     }
 
