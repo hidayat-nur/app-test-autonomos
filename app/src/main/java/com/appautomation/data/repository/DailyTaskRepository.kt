@@ -3,6 +3,7 @@ package com.appautomation.data.repository
 import com.appautomation.data.model.DailyTask
 import com.appautomation.data.model.TaskType
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -43,9 +44,11 @@ class DailyTaskRepository @Inject constructor(
     data class TaskSnapshot(val tasks: List<DailyTask>, val fromCache: Boolean)
 
     fun observeTasks(date: String): Flow<TaskSnapshot> = callbackFlow {
+        // MetadataChanges.INCLUDE: without it the first (cached) snapshot is never followed by a
+        // "now from server" event unless the data changes, so the offline banner would stick.
         val listener = tasksCollection
             .whereEqualTo("date", date)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     close(error)
                     return@addSnapshotListener
