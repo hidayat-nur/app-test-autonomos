@@ -77,3 +77,11 @@ Kandidat: tombol Install/opt-in/Update tidak ketemu. Dikerjakan hanya bila uji H
 | Model bilang selesai padahal belum | Status salah | Guard menolak `done` saat field sandi masih terlihat |
 | Biaya | > Rp 100/app | Maks 12 langkah, gambar 540 px, biaya tampil di Riwayat |
 | Key tertanam di APK | Penyalahgunaan | Saldo kecil, rotasi; APK hanya untuk HP tim |
+
+## Fitur kecil: penanda "pernah gagal" dari Warning admin web (owner 28 Nov, opsi "Strip + kartu")
+- Sumber: `master_apps` dengan `warning == true` (status ≠ DELETED), dicocokkan ke task lewat `packageName`; catatan = `warningNote`
+  ("gagal", "gagal1", …). App hanya membaca, tidak menulis.
+- Hari ini: strip kuning di bawah tombol besar ("⚠ N app pernah gagal di test · Kerjakan lebih teliti", ketuk = loncat ke kartu
+  pertama) + kartu bingkai kuning 2 dp dan baris "⚠ Pernah gagal: \"gagal1\"". Kartu tetap di tahapnya. Task NOTES tidak ditandai.
+- AC: unit test pemetaan (paket cocok, NOTES dilewati, catatan kosong → "gagal", DELETED diabaikan); Firestore gagal dibaca → tanpa
+  penanda, layar tetap jalan; screenshot A71 light.

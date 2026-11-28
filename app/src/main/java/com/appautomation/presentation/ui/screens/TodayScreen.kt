@@ -62,6 +62,7 @@ import com.appautomation.domain.daily.Stage
 import com.appautomation.domain.daily.StageSummary
 import com.appautomation.domain.daily.StageToggles
 import com.appautomation.presentation.ui.components.CredentialSheet
+import com.appautomation.presentation.ui.components.WarningStrip
 import com.appautomation.presentation.ui.components.EmptyState
 import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.OfflineBanner
@@ -99,6 +100,7 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showStartSheet by remember { mutableStateOf(false) }
     var credentialTask by remember { mutableStateOf<DailyTask?>(null) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -150,6 +152,7 @@ fun TodayScreen(
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(horizontal = AppSpace.gutter, vertical = AppSpace.sm),
             verticalArrangement = Arrangement.spacedBy(AppSpace.sm)
@@ -181,6 +184,14 @@ fun TodayScreen(
                             onPermissions = onNavigateToPermissions,
                             onRetryFailed = { scope.launch { handleStart(viewModel.retryAllFailed()) } }
                         )
+                    }
+                    if (state.warnings.isNotEmpty()) {
+                        item(key = "warn_strip") {
+                            WarningStrip(
+                                count = state.warnings.size,
+                                onClick = { firstWarnedIndex(state)?.let { i -> scope.launch { listState.animateScrollToItem(i) } } }
+                            )
+                        }
                     }
                     Stage.values().forEach { stage ->
                         val list = state.tasksOf(stage)
@@ -341,6 +352,7 @@ private fun TaskRow(
         subtitle = subtitle,
         status = status,
         reason = reason,
+        warning = state.warnings[task.id],
         badge = if (task.hasCredentials) ({ Icon(Icons.Default.Lock, contentDescription = "Ada kredensial", tint = t.muted, modifier = Modifier.size(14.dp)) }) else null,
         actions = {
             val canAutomate = state.permissionsOk && !state.runActive && !state.otherRunActive
@@ -369,6 +381,18 @@ private fun TaskRow(
             }
         }
     )
+}
+
+/** LazyColumn index of the first flagged task card; mirrors the item order built above. */
+private fun firstWarnedIndex(state: TodayUiState): Int? {
+    var i = (if (state.fromCache) 1 else 0) + 2 + (if (state.warnings.isNotEmpty()) 1 else 0)
+    Stage.values().forEach { stage ->
+        val list = state.tasksOf(stage)
+        if (list.isEmpty()) return@forEach
+        i++ // stage header
+        list.forEach { task -> if (task.id in state.warnings) return i; i++ }
+    }
+    return null
 }
 
 private fun openApp(context: android.content.Context, packageName: String): Boolean {

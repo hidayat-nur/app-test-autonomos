@@ -1,6 +1,9 @@
 package com.appautomation.presentation.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -98,6 +105,35 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
         Icon(Icons.Default.CloudOff, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(AppSpace.sm))
         Text("Offline — menampilkan data terakhir", style = MaterialTheme.typography.labelLarge, color = t.onWarnSoft)
+    }
+}
+
+/**
+ * "N app pernah gagal di test" — apps the owner flagged with a Warning in the admin web. Tapping it
+ * jumps to the first flagged card. Same warn family as the card frame, but a full-width call to attention.
+ */
+@Composable
+fun WarningStrip(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = AppTheme.tokens
+    val shape = RoundedCornerShape(AppRadius.control)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(shape)
+            .background(t.warnSoft)
+            .border(2.dp, t.warn, shape)
+            .clickable(onClickLabel = "Lihat app yang pernah gagal", onClick = onClick)
+            .padding(horizontal = AppSpace.md, vertical = AppSpace.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.Warning, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(AppSpace.sm))
+        Column(Modifier.weight(1f)) {
+            Text("$count app pernah gagal di test", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = t.onWarnSoft)
+            Text("Kerjakan lebih teliti · ketuk untuk lihat", style = MaterialTheme.typography.bodySmall, color = t.onWarnSoft)
+        }
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = t.onWarnSoft)
     }
 }
 

@@ -52,6 +52,8 @@ data class TodayUiState(
     val reasons: Map<String, String> = emptyMap(),
     /** taskId -> login the register agent created ("user:pass" or "<account> (Google)"). */
     val generated: Map<String, String> = emptyMap(),
+    /** taskId -> owner's "pernah gagal" note from the admin web Warning. */
+    val warnings: Map<String, String> = emptyMap(),
     val installed: Set<String> = emptySet(),
     val permissionsOk: Boolean = false,
     val runActive: Boolean = false,
@@ -78,8 +80,14 @@ class TodayViewModel @Inject constructor(
     private val statusRepository: TaskStatusRepository,
     private val launcher: AppLauncher,
     private val dailyRunManager: DailyRunManager,
-    private val automationManager: AutomationManager
+    private val automationManager: AutomationManager,
+    warningRepository: com.appautomation.data.repository.MasterWarningRepository
 ) : ViewModel() {
+
+    // Starts empty so the screen never waits for it; a read error also stays empty.
+    private val warningsByPackage = warningRepository.observe()
+        .onStart { emit(emptyMap()) }
+        .catch { emit(emptyMap()) }
 
     private val _date = MutableStateFlow(DateKeys.today())
     val date: StateFlow<String> = _date.asStateFlow()
@@ -112,7 +120,7 @@ class TodayViewModel @Inject constructor(
     private val otherActive = automationManager.automationState.map { automationManager.isRunning() }.distinctUntilChanged()
 
     val uiState: StateFlow<TodayUiState> = combine(
-        _date, loads, statuses, refresh, permissions, dailyActive, otherActive
+        _date, loads, statuses, refresh, permissions, dailyActive, otherActive, warningsByPackage
     ) { values ->
         val d = values[0] as String
         val load = values[1] as Load
@@ -121,6 +129,8 @@ class TodayViewModel @Inject constructor(
         val perms = values[4] as Boolean
         val runActive = values[5] as Boolean
         val otherRunning = (values[6] as Boolean) && !runActive
+        @Suppress("UNCHECKED_CAST")
+        val warnByPkg = values[7] as Map<String, String>
         when (load) {
             Load.Loading -> TodayUiState(date = d, loading = true, permissionsOk = perms, runActive = runActive, otherRunActive = otherRunning)
             is Load.Err -> TodayUiState(date = d, loading = false, error = load.message, permissionsOk = perms, runActive = runActive, otherRunActive = otherRunning)
@@ -135,6 +145,7 @@ class TodayViewModel @Inject constructor(
                     date = d, loading = false, fromCache = load.fromCache, tasks = load.tasks,
                     effective = TaskStatusDerivation.deriveAll(load.tasks, storedMap, installed),
                     reasons = reasons, generated = generated, installed = installed, permissionsOk = perms,
+                    warnings = com.appautomation.domain.daily.WarningFlags.forTasks(load.tasks, warnByPkg),
                     runActive = runActive, otherRunActive = otherRunning
                 )
             }
