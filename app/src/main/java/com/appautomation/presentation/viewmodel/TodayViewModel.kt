@@ -57,7 +57,8 @@ data class TodayUiState(
     val actionable: List<DailyTask> get() = tasks.filter { it.taskType != TaskType.NOTES }
     val notes: List<DailyTask> get() = tasks.filter { it.taskType == TaskType.NOTES }
     val progress: RunProgress get() = RunProgress.of(actionable.map { effective[it.id]?.status ?: RunStatus.PENDING })
-    val pendingCount: Int get() = DailyRunPlanner.plan(tasks, effective).size
+    /** Never-run tasks only; failed/manual ones are counted separately in [progress]. */
+    val pendingCount: Int get() = DailyRunPlanner.plan(tasks, effective, retryFailed = false).size
     val summaries: List<StageSummary> get() = DailyRunPlanner.summarize(tasks, effective)
     fun tasksOf(stage: Stage): List<DailyTask> = tasks.filter { DailyRunPlanner.stageOf(it.taskType) == stage }
     fun status(task: DailyTask): RunStatus = effective[task.id]?.status ?: RunStatus.PENDING

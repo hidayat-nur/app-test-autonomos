@@ -71,12 +71,13 @@ fun StageHeader(
 
 /** Vertical rail with one dot per stage; used on the Run screen. */
 @Composable
-fun StageRail(stages: List<Stage>, current: Stage?, completed: Set<Stage>, modifier: Modifier = Modifier) {
+fun StageRail(stages: List<Stage>, current: Stage?, completed: Set<Stage>, modifier: Modifier = Modifier, failed: Set<Stage> = emptySet()) {
     val t = AppTheme.tokens
     Column(modifier) {
         stages.forEachIndexed { i, stage ->
             val color = when {
                 stage == current -> t.cta
+                stage in failed -> t.danger
                 stage in completed -> t.ok
                 else -> t.border
             }

@@ -273,7 +273,7 @@ private fun PrimaryAction(
             icon = Icons.Default.Visibility,
             onClick = onViewRun
         )
-        pending == 0 && p.total > 0 && p.failed == 0 && p.manual == 0 -> RunButton(
+        pending == 0 && p.total > 0 && p.failed == 0 && p.manual == 0 && p.remaining == 0 -> RunButton(
             title = "Semua selesai",
             subtitle = "${p.done} task beres",
             enabled = false,
@@ -285,9 +285,9 @@ private fun PrimaryAction(
             icon = Icons.Default.WarningAmber,
             onClick = onRetryFailed
         )
-        p.finished > 0 -> RunButton(
+        p.done > 0 || p.failed > 0 || p.manual > 0 -> RunButton(
             title = "Lanjutkan ($pending tersisa)",
-            subtitle = stageLine,
+            subtitle = if (p.failed + p.manual > 0) "$stageLine · ${p.failed + p.manual} gagal ikut diulang" else stageLine,
             onClick = onRun
         )
         else -> RunButton(
@@ -395,6 +395,7 @@ private fun StartSheet(summaries: List<StageSummary>, onDismiss: () -> Unit, onS
                         Text(
                             buildString {
                                 append("${s.pending} dari ${s.total} belum")
+                                if (s.retry > 0) append(" · ${s.retry} diulang")
                                 if (s.stage == Stage.INSTALL && s.withLogin > 0) append(" · ${s.withLogin} dengan login")
                             },
                             style = MaterialTheme.typography.bodySmall, color = t.muted
@@ -415,7 +416,7 @@ private fun StartSheet(summaries: List<StageSummary>, onDismiss: () -> Unit, onS
                 }
             }
             Spacer(Modifier.height(AppSpace.lg))
-            val count = summaries.filter { toggles.isOn(it.stage) }.sumOf { it.pending }
+            val count = summaries.filter { toggles.isOn(it.stage) }.sumOf { it.runnable }
             RunButton(title = "Mulai", subtitle = "$count task", enabled = count > 0, onClick = { onStart(toggles) })
             Spacer(Modifier.height(AppSpace.sm))
             Row(verticalAlignment = Alignment.CenterVertically) {

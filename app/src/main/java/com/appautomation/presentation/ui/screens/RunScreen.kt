@@ -216,6 +216,7 @@ private fun DailyRunContent(
                         completed = state.items.map { it.stage }.distinct().filter { st ->
                             state.items.filter { it.stage == st }.all { (state.results[it.task.id]?.status ?: RunStatus.PENDING) != RunStatus.PENDING && state.results[it.task.id]?.status != RunStatus.RUNNING }
                         }.toSet(),
+                        failed = state.items.filter { state.results[it.task.id]?.status == RunStatus.FAILED }.map { it.stage }.toSet(),
                         modifier = Modifier.padding(vertical = AppSpace.sm)
                     )
                     Spacer(Modifier.width(AppSpace.lg))

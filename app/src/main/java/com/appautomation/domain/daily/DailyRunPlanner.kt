@@ -23,8 +23,13 @@ data class StageToggles(
 
 data class PlannedItem(val task: DailyTask, val stage: Stage)
 
-/** Per-stage counts for the start sheet ("Hapus 3 · Install 5 (2 login) · …"). */
-data class StageSummary(val stage: Stage, val total: Int, val pending: Int, val withLogin: Int)
+/**
+ * Per-stage counts for the start sheet ("Hapus 3 · Install 5 (2 login) · …").
+ * [pending] = never finished (PENDING/RUNNING); [retry] = FAILED/NEEDS_MANUAL, run again on request.
+ */
+data class StageSummary(val stage: Stage, val total: Int, val pending: Int, val retry: Int, val withLogin: Int) {
+    val runnable: Int get() = pending + retry
+}
 
 object DailyRunPlanner {
 
@@ -63,7 +68,13 @@ object DailyRunPlanner {
     fun summarize(tasks: List<DailyTask>, effective: Map<String, TaskProgress>): List<StageSummary> =
         Stage.values().map { stage ->
             val inStage = tasks.filter { stageOf(it.taskType) == stage }
-            val pending = inStage.count { (effective[it.id]?.status ?: RunStatus.PENDING) !in setOf(RunStatus.DONE, RunStatus.SKIPPED) }
-            StageSummary(stage, inStage.size, pending, inStage.count { it.hasCredentials })
+            val statuses = inStage.map { effective[it.id]?.status ?: RunStatus.PENDING }
+            StageSummary(
+                stage = stage,
+                total = inStage.size,
+                pending = statuses.count { it == RunStatus.PENDING || it == RunStatus.RUNNING },
+                retry = statuses.count { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL },
+                withLogin = inStage.count { it.hasCredentials }
+            )
         }.filter { it.total > 0 }
 }

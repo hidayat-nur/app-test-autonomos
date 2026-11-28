@@ -26,7 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.appautomation.data.model.TaskType
+import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.RunStatus
+import com.appautomation.presentation.ui.components.label
 import com.appautomation.presentation.ui.components.EmptyState
 import com.appautomation.presentation.ui.components.SkeletonList
 import com.appautomation.presentation.ui.components.StageHeader
@@ -38,6 +41,9 @@ import com.appautomation.util.DateKeys
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun stageName(taskType: String): String =
+    runCatching { TaskType.valueOf(taskType) }.getOrNull()?.let { DailyRunPlanner.stageOf(it)?.label() } ?: taskType
 
 /** What happened on this phone over the last two weeks; problems first with one tap. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +97,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = hiltViewModel()) {
                         items(rows, key = { it.taskId }) { row ->
                             TaskCard(
                                 title = row.appName.ifBlank { row.packageName },
-                                subtitle = "${row.taskType.lowercase().replace('_', ' ')} · ${row.packageName}",
+                                subtitle = "${stageName(row.taskType)} · ${row.packageName}",
                                 status = row.status,
                                 reason = row.errorMessage
                             )

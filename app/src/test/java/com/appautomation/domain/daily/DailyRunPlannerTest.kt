@@ -45,9 +45,10 @@ class DailyRunPlannerTest {
 
     @Test
     fun `summary counts pending and logins per stage`() {
-        val eff = mapOf("test1" to TaskProgress(RunStatus.DONE))
+        val eff = mapOf("test1" to TaskProgress(RunStatus.DONE), "del3" to TaskProgress(RunStatus.FAILED))
         val s = DailyRunPlanner.summarize(tasks, eff).associateBy { it.stage }
-        assertEquals(StageSummary(Stage.INSTALL, total = 2, pending = 1, withLogin = 1), s[Stage.INSTALL])
-        assertEquals(StageSummary(Stage.UNINSTALL, total = 1, pending = 1, withLogin = 0), s[Stage.UNINSTALL])
+        assertEquals(StageSummary(Stage.INSTALL, total = 2, pending = 1, retry = 0, withLogin = 1), s[Stage.INSTALL])
+        assertEquals(StageSummary(Stage.UNINSTALL, total = 1, pending = 0, retry = 1, withLogin = 0), s[Stage.UNINSTALL])
+        assertEquals(1, s[Stage.UNINSTALL]!!.runnable)
     }
 }
