@@ -8,6 +8,7 @@ import com.appautomation.data.model.TaskType
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.domain.daily.DailyRunPlanner
+import com.appautomation.domain.daily.LoginState
 import com.appautomation.domain.daily.RunProgress
 import com.appautomation.domain.daily.RunStatus
 import com.appautomation.domain.daily.Stage
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -88,7 +90,10 @@ class TodayViewModel @Inject constructor(
         object Loading : Load()
     }
 
-    private val loads = _date.flatMapLatest { d ->
+    /** Bumped by [reload] so a failed Firestore listener is re-attached for the same date. */
+    private val reloadTick = MutableStateFlow(0)
+
+    private val loads = combine(_date, reloadTick) { d, _ -> d }.flatMapLatest { d ->
         taskRepository.observeTasks(d)
             .map<DailyTaskRepository.TaskSnapshot, Load> { Load.Ok(it.tasks, it.fromCache) }
             .onStart { emit(Load.Loading) }
@@ -97,19 +102,24 @@ class TodayViewModel @Inject constructor(
 
     private val statuses = _date.flatMapLatest { statusRepository.observeByDate(it) }
 
+    // Only the booleans matter here; mapping first avoids re-deriving N PackageManager lookups
+    // on every step label / one-second tick of the engines.
+    private val dailyActive = dailyRunManager.state.map { it.isActive }.distinctUntilChanged()
+    private val otherActive = automationManager.automationState.map { automationManager.isRunning() }.distinctUntilChanged()
+
     val uiState: StateFlow<TodayUiState> = combine(
-        _date, loads, statuses, refresh, permissions, dailyRunManager.state, automationManager.automationState
+        _date, loads, statuses, refresh, permissions, dailyActive, otherActive
     ) { values ->
         val d = values[0] as String
         val load = values[1] as Load
         @Suppress("UNCHECKED_CAST")
         val stored = values[2] as List<com.appautomation.data.model.TaskRunStatus>
         val perms = values[4] as Boolean
-        val daily = values[5] as com.appautomation.service.daily.DailyRunState
-        val otherRunning = automationManager.isRunning() && !daily.isActive
+        val runActive = values[5] as Boolean
+        val otherRunning = (values[6] as Boolean) && !runActive
         when (load) {
-            Load.Loading -> TodayUiState(date = d, loading = true, permissionsOk = perms, runActive = daily.isActive, otherRunActive = otherRunning)
-            is Load.Err -> TodayUiState(date = d, loading = false, error = load.message, permissionsOk = perms, runActive = daily.isActive, otherRunActive = otherRunning)
+            Load.Loading -> TodayUiState(date = d, loading = true, permissionsOk = perms, runActive = runActive, otherRunActive = otherRunning)
+            is Load.Err -> TodayUiState(date = d, loading = false, error = load.message, permissionsOk = perms, runActive = runActive, otherRunActive = otherRunning)
             is Load.Ok -> {
                 val installed = withContext(Dispatchers.IO) {
                     load.tasks.map { it.packageName }.filter { it.isNotBlank() && launcher.isAppInstalled(it) }.toSet()
@@ -120,7 +130,7 @@ class TodayViewModel @Inject constructor(
                     date = d, loading = false, fromCache = load.fromCache, tasks = load.tasks,
                     effective = TaskStatusDerivation.deriveAll(load.tasks, storedMap, installed),
                     reasons = reasons, installed = installed, permissionsOk = perms,
-                    runActive = daily.isActive, otherRunActive = otherRunning
+                    runActive = runActive, otherRunActive = otherRunning
                 )
             }
         }
@@ -137,7 +147,7 @@ class TodayViewModel @Inject constructor(
         permissions.value = checkPermissions()
     }
 
-    fun reload() { val d = _date.value; _date.value = ""; _date.value = d }
+    fun reload() { reloadTick.value++ }
 
     suspend fun startRun(toggles: StageToggles): DailyRunManager.StartResult =
         dailyRunManager.start(_date.value, toggles)
@@ -151,8 +161,11 @@ class TodayViewModel @Inject constructor(
         return dailyRunManager.start(_date.value, StageToggles(), onlyTaskIds = ids)
     }
 
-    /** Operator finished it by hand (update / rating cannot be verified from the phone). */
-    fun markDone(task: DailyTask) = viewModelScope.launch { statusRepository.markDone(task) }
+    /** Operator finished it by hand (update / rating / login cannot be verified from the phone). */
+    fun markDone(task: DailyTask) = viewModelScope.launch {
+        val login = if (task.taskType == TaskType.TEST_APP && task.hasCredentials) LoginState.DONE else null
+        statusRepository.markDone(task, login)
+    }
 
     fun resetStatus(task: DailyTask) = viewModelScope.launch { statusRepository.reset(task) }
 

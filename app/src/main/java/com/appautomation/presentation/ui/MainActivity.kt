@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -86,6 +87,8 @@ fun MainNavigation() {
     val allPermissionsGranted = permissionsState.accessibilityEnabled &&
         permissionsState.usageStatsGranted &&
         permissionsState.overlayPermissionGranted
+    // Decided once: a permission flip while on another screen must not rebuild the graph.
+    val startDestination = remember { if (allPermissionsGranted) Routes.TODAY else Routes.PERMISSIONS }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -130,7 +133,7 @@ fun MainNavigation() {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = if (allPermissionsGranted) Routes.TODAY else Routes.PERMISSIONS,
+            startDestination = startDestination,
             modifier = Modifier.fillMaxSize().then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
         ) {
             composable(Routes.PERMISSIONS) {

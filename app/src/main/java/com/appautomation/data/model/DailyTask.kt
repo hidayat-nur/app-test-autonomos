@@ -25,6 +25,10 @@ data class DailyTask(
     val credentials: String = "",    // Login akun "username:password" (opsional)
     val createdAt: Long = System.currentTimeMillis()
 ) {
+    /** Never print the credential (data-class toString would). */
+    override fun toString(): String =
+        "DailyTask(id=$id, date=$date, appName=$appName, packageName=$packageName, taskType=$taskType, credentials=${if (hasCredentials) "***" else ""})"
+
     /** True when this task carries login credentials to show. */
     val hasCredentials: Boolean get() = credentials.isNotBlank()
 

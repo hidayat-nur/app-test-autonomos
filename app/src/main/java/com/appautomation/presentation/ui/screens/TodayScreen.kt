@@ -354,12 +354,12 @@ private fun TaskRow(
                         OutlinedButton(onClick = { if (!openApp(context, task.packageName)) UrlOpener.openPlayStore(context, task.packageName) }) { Text("Buka app") }
                     }
                     if (task.hasCredentials) TextButton(onClick = onShowCredentials) { Text("Lihat login") }
-                    if (task.hasCredentials && installed && status != RunStatus.DONE) TextButton(onClick = onMarkDone) { Text("Sudah login") }
+                    if (task.hasCredentials && installed && status != RunStatus.DONE && status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Sudah login") }
                 }
                 Stage.UPDATE, Stage.RATE -> {
                     OutlinedButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
-                    if (status != RunStatus.DONE) TextButton(onClick = onMarkDone) { Text("Tandai selesai") }
-                    else TextButton(onClick = onReset) { Text("Batal tandai") }
+                    if (status == RunStatus.DONE) TextButton(onClick = onReset) { Text("Batal tandai") }
+                    else if (status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Tandai selesai") }
                 }
             }
         }
