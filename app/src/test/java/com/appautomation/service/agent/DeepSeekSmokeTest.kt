@@ -136,4 +136,21 @@ class DeepSeekSmokeTest {
         println("captcha reply: ${reply.content}")
         assertEquals(AgentAction.TypeText(16, "12"), AgentResponseParser.parse(reply.content))
     }
+
+    /** GMS account chooser after "Lanjutkan dengan Google" (register path, no email set on the phone). */
+    @Test
+    fun `register - google account chooser, model taps the first account`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[2] TextView \"Pilih akun\" @540,700",
+            "[3] TextView \"untuk melanjutkan ke Contoh\" @540,780",
+            "[5] LinearLayout \"Qa Tester qa.tester@gmail.com\" click @540,950",
+            "[7] LinearLayout \"Budi budi.tim@gmail.com\" click @540,1110",
+            "[9] LinearLayout \"Tambahkan akun lain\" click @540,1270"
+        )
+        val history = listOf("1 tap[1] \"Lanjutkan dengan Google\" ok")
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.REGISTER, lines, setOf(FieldRole.NAME, FieldRole.USERNAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM), history), null))
+        println("chooser reply: ${reply.content}")
+        assertEquals(AgentAction.Tap(5), AgentResponseParser.parse(reply.content))
+    }
 }

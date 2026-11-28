@@ -143,6 +143,28 @@ class DailyRunManager @Inject constructor(
         return StartResult.Started
     }
 
+    /**
+     * Run one task's stage regardless of its stored status (debug builds only, via adb — see
+     * src/debug/DebugRunReceiver). Lets a tester re-run e.g. the register step on an app that is
+     * already installed without uninstalling it.
+     */
+    suspend fun startSingleForDebug(date: String, taskId: String): StartResult {
+        if (_state.value.isActive) return StartResult.Busy
+        if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
+        val task = withTimeoutOrNull(FIRESTORE_TIMEOUT) { taskRepository.getTasksByDate(date).first() }?.firstOrNull { it.id == taskId }
+            ?: return StartResult.Error("Task $taskId tidak ada di $date")
+        val stage = DailyRunPlanner.stageOf(task.taskType) ?: return StartResult.NothingToDo
+        if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
+        val items = listOf(PlannedItem(task, stage))
+        pauseRequested = false
+        _state.value = DailyRunState(
+            phase = DailyRunState.Phase.STARTING, date = date, items = items,
+            startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
+        )
+        job = scope.launch { runAll(items) }
+        return StartResult.Started
+    }
+
     fun pause() {
         if (_state.value.phase == DailyRunState.Phase.RUNNING) {
             pauseRequested = true
