@@ -85,3 +85,14 @@ bila tidak cocok kartu jadi merah "Tombol konfirmasi hapus tidak ditemukan" dan 
 | WASIAT (dipasang untuk uji) | **Selesai** dalam ±4 detik setelah halaman terbuka | Halaman Play: "Masukan pribadi Anda · Bordertech 0019" |
 
 LoketPro dan WASIAT dibiarkan terpasang di A71.
+
+## Ketahanan pipeline · A71, 28 Nov 2026 23.04–23.09
+
+| Uji | Hasil |
+|---|---|
+| Wi-Fi + data dimatikan, run dimulai | Menunggu internet 60 dtk → **Dijeda otomatis** "Tidak ada internet — sambungkan, lalu tekan Lanjutkan"; task tetap **Belum** |
+| Internet dinyalakan, tekan Lanjutkan | Task dijalankan → Selesai (1/1) |
+| Rating untuk app yang belum terpasang ("kita pakai Kloa") | Dipasang otomatis dari Play → masukan 5★ terkirim → Selesai (±25 dtk) |
+
+Belum diuji di HP (jalurnya sama dengan jeda internet, ada unit test): Accessibility mati di tengah run, layar terkunci,
+putaran sapu untuk task FAILED.

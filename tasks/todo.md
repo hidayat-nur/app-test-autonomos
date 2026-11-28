@@ -12,8 +12,8 @@
 - [x] Uji tahap Rating di A71: diperbaiki (5 bug), LoketPro + WASIAT masukan pribadi 5★ terkirim; 7 app Rating lain belum terpasang di A71
 
 ## Audit ketahanan
-- [ ] R1 RunPreflight + jeda dengan alasan + layar tetap menyala
-- [ ] R2 batas waktu per task
-- [ ] R3 putaran sapu (FAILED + task baru)
-- [ ] R4 Rating/Update pasang dulu
-- [ ] Uji A71: internet putus di tengah run, Accessibility mati, sapu
+- [x] R1 RunPreflight + jeda dengan alasan + layar tetap menyala
+- [x] R2 batas waktu per task
+- [x] R3 putaran sapu (FAILED + task baru) — unit test; belum diuji di HP
+- [x] R4 Rating/Update pasang dulu — A71: Kloa dipasang lalu dirating
+- [x] Uji A71: internet putus → jeda otomatis + Lanjutkan OK. Accessibility mati & layar terkunci: unit test (jalur jeda sama), tidak diuji di HP
