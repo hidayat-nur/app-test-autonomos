@@ -226,7 +226,7 @@ private fun DailyRunContent(
                         modifier = Modifier.padding(vertical = AppSpace.sm)
                     )
                     Spacer(Modifier.width(AppSpace.lg))
-                    SummaryStrip(done = p.done, failed = p.failed + p.manual, remaining = p.remaining, modifier = Modifier.weight(1f))
+                    SummaryStrip(done = p.done, failed = p.failed, manual = p.manual, remaining = p.remaining, modifier = Modifier.weight(1f))
                 }
             }
             if (finished && (p.failed > 0 || p.manual > 0)) {

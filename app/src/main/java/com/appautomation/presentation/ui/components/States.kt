@@ -103,7 +103,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
 
 /** Three big tabular numbers: Selesai · Gagal · Tersisa. */
 @Composable
-fun SummaryStrip(done: Int, failed: Int, remaining: Int, modifier: Modifier = Modifier) {
+fun SummaryStrip(done: Int, failed: Int, remaining: Int, modifier: Modifier = Modifier, manual: Int = 0) {
     val t = AppTheme.tokens
     Row(
         modifier
@@ -114,6 +114,7 @@ fun SummaryStrip(done: Int, failed: Int, remaining: Int, modifier: Modifier = Mo
     ) {
         Stat("Selesai", done, t.ok)
         Stat("Gagal", failed, if (failed > 0) t.danger else t.muted)
+        if (manual > 0) Stat("Manual", manual, t.warn)
         Stat("Tersisa", remaining, t.ink)
     }
 }

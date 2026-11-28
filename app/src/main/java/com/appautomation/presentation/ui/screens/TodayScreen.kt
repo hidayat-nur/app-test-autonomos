@@ -168,7 +168,7 @@ fun TodayScreen(
                     if (state.fromCache) item { OfflineBanner() }
                     item {
                         val p = state.progress
-                        SummaryStrip(done = p.done, failed = p.failed, remaining = p.remaining)
+                        SummaryStrip(done = p.done, failed = p.failed, manual = p.manual, remaining = p.remaining)
                     }
                     item {
                         Spacer(Modifier.height(AppSpace.xs))
