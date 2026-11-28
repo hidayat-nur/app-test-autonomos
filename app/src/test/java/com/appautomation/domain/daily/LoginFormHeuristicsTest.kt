@@ -97,4 +97,19 @@ class TwoStepLoginTest {
         org.junit.Assert.assertTrue(k is LoginScreen.PasswordOnly)
         org.junit.Assert.assertEquals(2, (k as LoginScreen.PasswordOnly).submit?.id)
     }
+
+    @org.junit.Test
+    fun `disabled next button is still recognised (enabled only after typing)`() {
+        val page = listOf(NodeSnapshot(0, null), edit(1, 600),
+            NodeSnapshot(2, 0, text = "Lanjut", isClickable = true, isEnabled = false, bounds = Bounds(0, 900, 1080, 1040)))
+        org.junit.Assert.assertTrue(LoginFormHeuristics.classify(page) is LoginScreen.UsernameOnly)
+    }
+
+    @org.junit.Test
+    fun `submit button labelled Masuk ke Akun is found on the password page`() {
+        val page = listOf(NodeSnapshot(0, null), edit(1, 700, password = true),
+            text(2, 860, "Lupa kata sandi?", clickable = true), text(3, 955, "Masuk ke Akun", clickable = true))
+        val k = LoginFormHeuristics.classify(page) as LoginScreen.PasswordOnly
+        org.junit.Assert.assertEquals(3, k.submit?.id)
+    }
 }

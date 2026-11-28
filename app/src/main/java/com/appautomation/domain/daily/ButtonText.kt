@@ -40,11 +40,25 @@ object ButtonText {
     fun isForbidden(node: NodeSnapshot): Boolean = matches(node, NEVER)
 
     /** First visible, enabled node whose label is in [labels] and that is clickable itself or via an ancestor. */
-    fun findClickable(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false, maxHops: Int = 12): NodeSnapshot? {
+    fun findClickable(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false, maxHops: Int = 12, allowDisabled: Boolean = false): NodeSnapshot? {
         for (n in nodes) {
-            if (!n.isVisible || !n.isEnabled) continue
+            if (!n.isVisible || (!n.isEnabled && !allowDisabled)) continue
             if (!matches(n, labels, contains) || isForbidden(n)) continue
-            nodes.clickableAncestorOrSelf(n, maxHops)?.let { return it }
+            nodes.clickableAncestorOrSelf(n, maxHops, allowDisabled)?.let { return it }
+        }
+        return null
+    }
+
+    /** "Masuk ke Akun", "Login sekarang", "Sign in now": label STARTS with the word; max 2 hops. */
+    fun findClickableStartingWith(nodes: List<NodeSnapshot>, labels: Set<String>, allowDisabled: Boolean = false): NodeSnapshot? {
+        for (n in nodes) {
+            if (!n.isVisible || (!n.isEnabled && !allowDisabled)) continue
+            val cands = listOf(NodeSnapshot.normalize(n.text), NodeSnapshot.normalize(n.desc)).filter { it.isNotEmpty() }
+            val hit = cands.any { c -> labels.any { l -> c == l || c.startsWith("$l ") } }
+            if (!hit || isForbidden(n)) continue
+            // Never a social button ("Masuk dengan Google").
+            if (matches(n, GOOGLE_SIGN_IN, contains = true)) continue
+            nodes.clickableAncestorOrSelf(n, maxHops = 2, allowDisabled = allowDisabled)?.let { return it }
         }
         return null
     }

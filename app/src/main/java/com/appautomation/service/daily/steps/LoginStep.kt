@@ -62,9 +62,7 @@ class LoginStep : PipelineStep {
                     if (!ctx.screen.setText(screen, f.password, task.credentialPassword)) return manual("Field password tidak bisa diisi")
                     delay(400)
                     val submit = f.submit ?: return manual("Tombol login tidak ditemukan (data sudah terisi)")
-                    val fresh = ctx.screen.snapshot()
-                    val liveSubmit = fresh.nodes.firstOrNull { it.label == submit.label && it.isVisible } ?: submit
-                    ctx.screen.click(fresh, liveSubmit)
+                    clickAfterTyping(ctx, submit)
                     ctx.onStep("Menunggu login")
                     val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT, ScreenActions.app(pkg)) { s ->
                         if (s.nodes.none { it.isVisible && it.isPassword }) true else null
@@ -77,8 +75,7 @@ class LoginStep : PipelineStep {
                     ctx.onStep("Mengisi username, lanjut")
                     if (!ctx.screen.setText(screen, kind.username, task.credentialUsername)) return manual("Field username tidak bisa diisi")
                     usernameTyped = true
-                    delay(400)
-                    ctx.screen.click(screen, kind.next)
+                    clickAfterTyping(ctx, kind.next)
                     delay(DailyRunTimings.APP_SETTLE)
                 }
                 is LoginScreen.PasswordOnly -> {
@@ -86,8 +83,7 @@ class LoginStep : PipelineStep {
                     if (!ctx.screen.setText(screen, kind.password, task.credentialPassword)) return manual("Field password tidak bisa diisi")
                     delay(400)
                     val submit = kind.submit ?: return manual("Tombol login tidak ditemukan (data sudah terisi)")
-                    val fresh = ctx.screen.snapshot()
-                    ctx.screen.click(fresh, fresh.nodes.firstOrNull { it.label == submit.label && it.isVisible } ?: submit)
+                    clickAfterTyping(ctx, submit)
                     ctx.onStep("Menunggu login")
                     val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT, ScreenActions.app(pkg)) { s ->
                         if (s.nodes.none { it.isVisible && it.isPassword }) true else null
@@ -104,7 +100,11 @@ class LoginStep : PipelineStep {
                 }
                 LoginScreen.GoogleOnly -> return manual("App hanya menyediakan login Google")
                 LoginScreen.Unknown -> {
-                    Log.d(TAG, "round $round: no login form on screen for $pkg")
+                    // Diagnostics only: counts and button labels, never field contents.
+                    val edits = screen.nodes.filter { it.isEditField }
+                    Log.d(TAG, "round $round: no login form on screen for $pkg — nodes=${screen.nodes.size} " +
+                        "edits=${edits.size} [${edits.joinToString { "vis=${it.isVisible} en=${it.isEnabled} pw=${it.isPassword} cls=${it.className?.substringAfterLast('.')}" }}] " +
+                        "buttons=${screen.nodes.filter { it.isClickable && it.label.isNotEmpty() }.joinToString { "'${it.label.take(30)}'" }}")
                     delay(DailyRunTimings.APP_SETTLE)
                 }
             }
@@ -113,4 +113,14 @@ class LoginStep : PipelineStep {
     }
 
     private fun manual(reason: String) = StepResult.NeedsManual("login", reason, LoginState.NEEDS_MANUAL)
+
+    /** After typing, the button we saw (possibly disabled) is looked up again on a fresh screen and tapped. */
+    private suspend fun clickAfterTyping(ctx: StepContext, seen: com.appautomation.domain.daily.NodeSnapshot) {
+        delay(600)
+        val fresh = ctx.screen.snapshot()
+        val again = fresh.nodes.firstOrNull { it.label == seen.label && it.isVisible && it.isClickable }
+            ?: fresh.nodes.firstOrNull { it.bounds == seen.bounds && it.isClickable }
+            ?: seen
+        ctx.screen.click(fresh, again)
+    }
 }

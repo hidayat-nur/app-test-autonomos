@@ -47,8 +47,8 @@ object LoginFormHeuristics {
         if (fields.size != 1 || fields[0].isPassword || looksLikePassword(fields[0])) return null
         val field = fields[0]
         val below = nodes.filter { it.bounds.top >= field.bounds.top }
-        val next = ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2)
-            ?: ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2)
+        val next = ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2, allowDisabled = true)
+            ?: ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2, allowDisabled = true)
             ?: return null
         return LoginScreen.UsernameOnly(field, next)
     }
@@ -61,8 +61,9 @@ object LoginFormHeuristics {
         val pw = fields[0]
         if (!(pw.isPassword || looksLikePassword(pw))) return null
         val below = nodes.filter { it.bounds.top >= pw.bounds.top }
-        val submit = ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2)
-            ?: ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2)
+        val submit = ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2, allowDisabled = true)
+            ?: ButtonText.findClickableStartingWith(below, ButtonText.LOGIN_ENTRY, allowDisabled = true)
+            ?: ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2, allowDisabled = true)
         return LoginScreen.PasswordOnly(pw, submit)
     }
 
@@ -79,9 +80,12 @@ object LoginFormHeuristics {
             ?: editables.firstOrNull()
             ?: return null
 
-        val submit = ButtonText.findClickable(
-            nodes.filter { it.bounds.top >= password.bounds.top }, ButtonText.LOGIN_SUBMIT
-        ) ?: ButtonText.findClickable(nodes, ButtonText.LOGIN_SUBMIT)
+        // Submit buttons are often disabled until the fields are filled: accept them now,
+        // the step re-finds the (enabled) button after typing.
+        val below = nodes.filter { it.bounds.top >= password.bounds.top }
+        val submit = ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, allowDisabled = true)
+            ?: ButtonText.findClickableStartingWith(below, ButtonText.LOGIN_ENTRY, allowDisabled = true)
+            ?: ButtonText.findClickable(nodes, ButtonText.LOGIN_SUBMIT, allowDisabled = true)
 
         return LoginForm(username, password, submit)
     }

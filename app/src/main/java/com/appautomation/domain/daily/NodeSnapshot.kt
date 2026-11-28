@@ -39,12 +39,12 @@ data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) 
 }
 
 /** Walk up [parentId] links to the first clickable node (including [node] itself). */
-fun List<NodeSnapshot>.clickableAncestorOrSelf(node: NodeSnapshot, maxHops: Int = 12): NodeSnapshot? {
+fun List<NodeSnapshot>.clickableAncestorOrSelf(node: NodeSnapshot, maxHops: Int = 12, allowDisabled: Boolean = false): NodeSnapshot? {
     val byId = associateBy { it.id }
     var cur: NodeSnapshot? = node
     var hops = 0
     while (cur != null && hops <= maxHops) {
-        if (cur.isClickable && cur.isEnabled) return cur
+        if (cur.isClickable && (cur.isEnabled || allowDisabled)) return cur
         cur = cur.parentId?.let { byId[it] }
         hops++
     }

@@ -88,11 +88,19 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
         return service.performClick(node.bounds.centerX.toFloat(), node.bounds.centerY.toFloat())
     }
 
-    /** ACTION_SET_TEXT, then focus + clipboard paste as a fallback. */
+    /**
+     * ACTION_SET_TEXT, verified by re-reading the field (React Native / Flutter fields can
+     * accept the action yet keep their own state empty), then focus + clipboard paste as a fallback.
+     */
     suspend fun setText(screen: Screen, node: NodeSnapshot, text: String): Boolean {
         val live = screen.live(node) ?: return false
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        if (try { live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) } catch (e: Exception) { false }) return true
+        val accepted = try { live.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) } catch (e: Exception) { false }
+        if (accepted) {
+            delay(350)
+            if (fieldHasText(node)) return true
+            Log.d(TAG, "SET_TEXT accepted but field still empty; pasting instead")
+        }
         // Fallback: focus the field, paste from the clipboard.
         try {
             live.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -109,11 +117,20 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
             // Never leave a credential in the clipboard history.
             delay(300)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
-            return pasted
+            return pasted && fieldHasText(node)
         } catch (e: Exception) {
             Log.e(TAG, "setText fallback failed", e)
             return false
         }
+    }
+
+    /** Re-read the field at the same bounds: non-empty text (masked dots count) means the app took it. */
+    private fun fieldHasText(node: NodeSnapshot): Boolean {
+        val fresh = snapshot()
+        val same = fresh.nodes.firstOrNull { it.bounds == node.bounds && it.isEditField }
+            ?: fresh.nodes.firstOrNull { it.isEditField && it.isFocused }
+            ?: return true // cannot verify; trust the action
+        return !same.text.isNullOrEmpty()
     }
 
     fun pressBack() = service.pressBack()
