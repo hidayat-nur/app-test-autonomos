@@ -1,81 +1,50 @@
 package com.appautomation.presentation.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
+import com.appautomation.R
 
-// A lightly tuned Material 3 type scale. We keep the default font (system) for a
-// native, "light" feel and only sharpen weights/tracking so hierarchy reads
-// clearly without hardcoding sp inside screens.
+/** IBM Plex Sans, bundled (res/font) — one voice for every text, technical and legible small. */
+val PlexSans = FontFamily(
+    Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_semibold, FontWeight.Bold)
+)
+
+private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+private fun style(size: Int, line: Int, weight: FontWeight, tracking: Float = 0f) = TextStyle(
+    fontFamily = PlexSans,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp,
+    lineHeightStyle = tight,
+    platformStyle = PlatformTextStyle(includeFontPadding = false)
+)
+
+/**
+ * Scale (spec visual §2): display 36 · headline 28 · title 20/16 · body 16/14 · label 12.
+ * Headings carry negative tracking; nothing below 12sp.
+ */
 val AppTypography = Typography(
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
+    displaySmall = style(36, 40, FontWeight.SemiBold, -0.8f),
+    headlineMedium = style(28, 32, FontWeight.SemiBold, -0.5f),
+    headlineSmall = style(24, 28, FontWeight.SemiBold, -0.4f),
+    titleLarge = style(20, 26, FontWeight.SemiBold, -0.2f),
+    titleMedium = style(16, 22, FontWeight.SemiBold, 0f),
+    titleSmall = style(14, 20, FontWeight.Medium, 0f),
+    bodyLarge = style(16, 24, FontWeight.Normal, 0f),
+    bodyMedium = style(14, 20, FontWeight.Normal, 0f),
+    bodySmall = style(12, 16, FontWeight.Normal, 0f),
+    labelLarge = style(14, 20, FontWeight.Medium, 0.1f),
+    labelMedium = style(12, 16, FontWeight.Medium, 0.2f),
+    labelSmall = style(12, 16, FontWeight.Medium, 0.3f)
 )
