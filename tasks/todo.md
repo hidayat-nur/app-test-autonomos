@@ -14,15 +14,15 @@
 - [x] Checkpoint A: build + test hijau
 
 ## Phase B — Visual
-- [ ] B1 tokens/theme/font
-- [ ] B2 komponen
-- [ ] B3 TodayScreen
-- [ ] B4 RunScreen
-- [ ] B5 nav + TestScreen + Izin
-- [ ] B6 HistoryScreen
-- [ ] CHECKPOINT 1 owner (screenshot)
+- [x] B1 tokens/theme/font
+- [x] B2 komponen
+- [x] B3 TodayScreen
+- [x] B4 RunScreen
+- [x] B5 nav + TestScreen + Izin
+- [x] B6 HistoryScreen
+- [~] CHECKPOINT 1 owner — screenshot emulator di `ss/v2/` (Hari ini light/dark, sheet, progres, selesai, riwayat, test, izin); menunggu ACC owner
 
 ## Phase C
 - [ ] C1 review 5 sumbu
 - [ ] C2 lint + simplify
-- [ ] C3 handoff memori + daftar uji HP
+- [x] C3 handoff memori + daftar uji HP
