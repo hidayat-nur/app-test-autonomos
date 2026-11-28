@@ -1,0 +1,102 @@
+package com.appautomation.domain.agent
+
+import com.appautomation.domain.daily.Bounds
+import com.appautomation.domain.daily.NodeSnapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AgentGuardTest {
+
+    private fun node(id: Int, text: String? = null, cls: String = "android.widget.TextView", clickable: Boolean = false,
+                     editable: Boolean = false, password: Boolean = false, top: Int = id * 100) =
+        NodeSnapshot(id = id, parentId = 0, text = text, className = cls, isClickable = clickable, isEditable = editable,
+            isPassword = password, bounds = Bounds(0, top, 1080, top + 80))
+
+    private val loginScreen = ScreenDigest.of(listOf(
+        node(1, text = "Email", cls = "android.widget.EditText", editable = true),
+        node(2, cls = "android.widget.EditText", editable = true, password = true),
+        node(3, text = "Masuk", cls = "android.widget.Button", clickable = true),
+        node(4, text = "Beli Premium", cls = "android.widget.Button", clickable = true),
+        node(5, text = "Lupa sandi?")
+    ))
+    private val emptyScreen = ScreenDigest.of(emptyList())
+
+    private fun state(step: Int = 1, same: Int = 0, backs: Int = 0, shot: Boolean = true, goal: AgentGoal = AgentGoal.LOGIN,
+                      roles: Set<FieldRole> = setOf(FieldRole.USERNAME, FieldRole.EMAIL, FieldRole.PASSWORD)) =
+        AgentGuard.State(goal = goal, stepNo = step, sameDigestCount = same, backsUsed = backs, hasScreenshot = shot,
+            availableRoles = roles, screenWidth = 1080, screenHeight = 2400)
+
+    private fun allowed(a: AgentAction, d: ScreenDigest = loginScreen, s: AgentGuard.State = state()) =
+        AgentGuard.check(a, d, s) is AgentGuard.Verdict.Allow
+
+    private fun rejected(a: AgentAction, d: ScreenDigest = loginScreen, s: AgentGuard.State = state()): AgentGuard.Verdict.Reject {
+        val v = AgentGuard.check(a, d, s)
+        assertTrue("expected reject for $a, got $v", v is AgentGuard.Verdict.Reject)
+        return v as AgentGuard.Verdict.Reject
+    }
+
+    @Test fun `tap on clickable node allowed`() = assertTrue(allowed(AgentAction.Tap(3)))
+    @Test fun `tap on forbidden label rejected`() = assertTrue(rejected(AgentAction.Tap(4)).reason.contains("terlarang"))
+    @Test fun `tap on non-clickable node rejected`() { rejected(AgentAction.Tap(5)) }
+    @Test fun `tap on unknown node rejected`() { rejected(AgentAction.Tap(99)) }
+
+    @Test fun `type into editable with available role allowed`() = assertTrue(allowed(AgentAction.Type(1, FieldRole.EMAIL)))
+    @Test fun `type into button rejected`() { rejected(AgentAction.Type(3, FieldRole.EMAIL)) }
+    @Test fun `type with unavailable role rejected`() = assertTrue(rejected(AgentAction.Type(1, FieldRole.OTP)).reason.contains("otp"))
+    @Test fun `type password into non-password field rejected`() { rejected(AgentAction.Type(1, FieldRole.PASSWORD)) }
+
+    @Test fun `tap_xy rejected when interactive nodes exist`() { rejected(AgentAction.TapXy(500, 500)) }
+    @Test fun `tap_xy allowed on empty tree with screenshot`() = assertTrue(allowed(AgentAction.TapXy(500, 500), emptyScreen))
+    @Test fun `tap_xy rejected without screenshot`() { rejected(AgentAction.TapXy(500, 500), emptyScreen, state(shot = false)) }
+    @Test fun `tap_xy rejected outside screen`() { rejected(AgentAction.TapXy(2000, 500), emptyScreen) }
+
+    @Test fun `back allowed twice then rejected`() {
+        assertTrue(allowed(AgentAction.Back, s = state(backs = 1)))
+        rejected(AgentAction.Back, s = state(backs = 2))
+    }
+
+    @Test fun `budget exhausted is fatal`() {
+        val r = rejected(AgentAction.Tap(3), s = state(step = AgentGuard.MAX_STEPS + 1))
+        assertTrue(r.fatal)
+    }
+
+    @Test fun `screen unchanged twice is fatal`() {
+        assertTrue(rejected(AgentAction.Tap(3), s = state(same = 2)).fatal)
+        assertTrue(allowed(AgentAction.Tap(3), s = state(same = 1)))
+    }
+
+    @Test fun `done logged_in rejected while password field visible`() {
+        val r = rejected(AgentAction.Done(DoneOutcome.LOGGED_IN))
+        assertTrue(r.reason.contains("password"))
+    }
+
+    @Test fun `done logged_in allowed on a home screen`() {
+        val home = ScreenDigest.of(listOf(node(1, text = "Beranda", clickable = true), node(2, text = "Profil", clickable = true)))
+        assertTrue(allowed(AgentAction.Done(DoneOutcome.LOGGED_IN), home))
+    }
+
+    @Test fun `done outcome must match goal`() {
+        rejected(AgentAction.Done(DoneOutcome.REGISTERED), s = state(goal = AgentGoal.LOGIN))
+        val home = ScreenDigest.of(listOf(node(1, text = "Beranda", clickable = true)))
+        assertTrue(allowed(AgentAction.Done(DoneOutcome.REGISTERED), home, state(goal = AgentGoal.REGISTER)))
+    }
+
+    @Test fun `google account and otp only for register with the role available`() {
+        rejected(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.LOGIN))
+        assertTrue(allowed(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.EMAIL))))
+        rejected(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.PHONE)))
+        rejected(AgentAction.WaitOtp, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.EMAIL)))
+        assertTrue(allowed(AgentAction.WaitOtp, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.OTP))))
+    }
+
+    @Test fun `give_up and scroll always allowed`() {
+        assertTrue(allowed(AgentAction.GiveUp("x")))
+        assertTrue(allowed(AgentAction.Scroll(ScrollDir.DOWN), emptyScreen))
+    }
+
+    @Test fun `reject reason is operator-facing indonesian`() {
+        val r = rejected(AgentAction.Tap(99))
+        assertEquals("node 99 tidak ada di layar", r.reason)
+    }
+}
