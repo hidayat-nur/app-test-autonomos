@@ -99,4 +99,14 @@ class AgentGuardTest {
         rejected(AgentAction.TypeText(3, "12"))
         rejected(AgentAction.TypeText(1, "rahasia@x.com"))   // looks like an email/credential, not a captcha answer
     }
+
+    /** Review #2: revealing the password would put it on screen (and in the screenshot). */
+    @Test fun `show password toggles are forbidden`() {
+        val d = ScreenDigest.of(listOf(
+            NodeSnapshot(1, 0, desc = "Lihat password", className = "android.widget.Button", isClickable = true, bounds = Bounds(800, 1260, 920, 1350)),
+            NodeSnapshot(2, 0, desc = "Show password", className = "android.widget.ImageButton", isClickable = true, bounds = Bounds(800, 1400, 920, 1490)),
+            NodeSnapshot(3, 0, desc = "Tampilkan sandi", isClickable = true, bounds = Bounds(800, 1500, 920, 1590))
+        ))
+        rejected(AgentAction.Tap(1), d); rejected(AgentAction.Tap(2), d); rejected(AgentAction.Tap(3), d)
+    }
 }

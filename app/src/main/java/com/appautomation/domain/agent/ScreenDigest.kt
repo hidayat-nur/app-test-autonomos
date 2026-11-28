@@ -33,13 +33,22 @@ class ScreenDigest private constructor(val entries: List<Entry>) {
 
     fun find(id: Int): Entry? = entries.firstOrNull { it.id == id }
 
+    /** Same label, bounds and role on this (fresh) screen: node ids are positional, so they are not compared. */
+    fun stillShows(target: Entry): Boolean = entries.any {
+        it.label == target.label && it.node.bounds == target.node.bounds && it.clickable == target.clickable && it.editable == target.editable
+    }
+
     companion object {
         const val MAX_LINES = 60
         private const val MAX_LABEL = 40
         private const val FOLD_HOPS = 2
 
-        fun of(nodes: List<NodeSnapshot>): ScreenDigest {
-            val visible = nodes.filter { it.isVisible }
+        /** Value shown instead of anything typed into a field (review fase 2 #1). */
+        const val FILLED = "(filled)"
+
+        /** [inScope]: only nodes from these windows are shown (other apps, notifications never). */
+        fun of(nodes: List<NodeSnapshot>, inScope: (String?) -> Boolean = { true }): ScreenDigest {
+            val visible = nodes.filter { it.isVisible && inScope(it.packageName) }
             val byId = visible.associateBy { it.id }
             val folded = HashSet<Int>()
             val labelFor = HashMap<Int, String>()
@@ -66,11 +75,14 @@ class ScreenDigest private constructor(val entries: List<Entry>) {
             return ScreenDigest(entries)
         }
 
-        /** Trimmed text, else description; password contents never leave the device. */
+        /**
+         * Trimmed text, else description. A field's own text is never sent: only its hint while empty,
+         * else [FILLED] — covers typed emails/phones and passwords revealed by a "show" toggle.
+         */
         private fun rawLabel(n: NodeSnapshot): String {
             val text = n.text?.trim().orEmpty()
             val label = when {
-                n.isPassword && text.isNotEmpty() -> "••"
+                n.isEditField && text.isNotEmpty() && !n.isShowingHint -> FILLED
                 text.isNotEmpty() -> text
                 else -> n.desc?.trim().orEmpty()
             }

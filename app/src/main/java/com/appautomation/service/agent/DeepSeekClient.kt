@@ -54,16 +54,22 @@ class DeepSeekClient(
             val status = conn.responseCode
             val text = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             if (status !in 200..299) throw ApiException(status, text.take(300))
-            val json = JsonParser.parseString(text).asJsonObject
-            val content = json.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
-                ?.getAsJsonObject("message")?.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
-            val usage = json.getAsJsonObject("usage")
-            return Reply(
-                content = content,
-                tokensIn = usage?.get("prompt_tokens")?.asInt ?: 0,
-                tokensOut = usage?.get("completion_tokens")?.asInt ?: 0,
-                latencyMs = System.currentTimeMillis() - started
-            )
+            // A captive portal or proxy can answer 200 with HTML: treat any unreadable body as a network
+            // problem (→ "Perlu manual"), never as a crash that marks the task red (review fase 2 #6).
+            try {
+                val json = JsonParser.parseString(text).asJsonObject
+                val content = json.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
+                    ?.getAsJsonObject("message")?.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                val usage = json.get("usage")?.takeIf { it.isJsonObject }?.asJsonObject
+                return Reply(
+                    content = content,
+                    tokensIn = usage?.get("prompt_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                    tokensOut = usage?.get("completion_tokens")?.takeIf { !it.isJsonNull }?.asInt ?: 0,
+                    latencyMs = System.currentTimeMillis() - started
+                )
+            } catch (e: Exception) {
+                throw IOException("jawaban server tidak terbaca: ${text.take(80)}", e)
+            }
         } finally {
             conn.disconnect()
         }

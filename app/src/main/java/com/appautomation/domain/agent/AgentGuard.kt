@@ -85,11 +85,15 @@ object AgentGuard {
     val FORBIDDEN_WORDS = setOf(
         "beli", "buy", "bayar", "pay", "payment", "pembayaran", "checkout", "subscribe", "berlangganan", "langganan",
         "purchase", "upgrade", "premium", "top up", "topup", "isi saldo", "hapus akun", "delete account", "deactivate",
-        "nonaktifkan akun", "uninstall", "copot"
+        "nonaktifkan akun", "uninstall", "copot",
+        // Revealing a password would put it on screen and in the screenshot (review fase 2 #2).
+        "show password", "lihat password", "tampilkan password", "lihat sandi", "tampilkan sandi", "lihat kata sandi",
+        "tampilkan kata sandi", "toggle password"
     )
 
     private fun isForbidden(e: ScreenDigest.Entry): Boolean {
         if (ButtonText.isForbidden(e.node)) return true
+        if (e.node.viewId?.lowercase()?.let { it.contains("password_toggle") || it.contains("text_input_end_icon") } == true) return true
         val label = " " + e.label.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ").replace(Regex("\\s+"), " ").trim() + " "
         return FORBIDDEN_WORDS.any { label.contains(" $it ") }
     }

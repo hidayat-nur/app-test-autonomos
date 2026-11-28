@@ -309,7 +309,6 @@ fun PermissionCard(
 @Composable
 private fun RegisterProfileCard(profile: com.appautomation.domain.agent.RegisterProfile, onSaveEmail: (String) -> Unit) {
     val t = AppTheme.tokens
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var email by remember(profile.email) { mutableStateOf(profile.email.orEmpty()) }
     Card(
@@ -333,7 +332,13 @@ private fun RegisterProfileCard(profile: com.appautomation.domain.agent.Register
             ProfileRow("Nama", profile.name)
             ProfileRow("Username", profile.username)
             ProfileRow("Sandi", profile.password) {
-                clipboard.setText(androidx.compose.ui.text.AnnotatedString(profile.password))
+                // Sensitive clip: hidden from the clipboard preview/history on Android 13+.
+                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                val clip = android.content.ClipData.newPlainText("Sandi", profile.password)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
+                }
+                cm.setPrimaryClip(clip)
                 android.widget.Toast.makeText(context, "Sandi disalin", android.widget.Toast.LENGTH_SHORT).show()
             }
             Spacer(modifier = Modifier.height(8.dp))

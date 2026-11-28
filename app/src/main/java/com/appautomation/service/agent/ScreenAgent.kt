@@ -15,7 +15,9 @@ import com.appautomation.domain.agent.ScrollDir
 import com.appautomation.service.AutomationAccessibilityService
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.ScreenActions
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import java.io.IOException
 
 /**
@@ -85,7 +87,7 @@ class ScreenAgent(
             }
             if (!scope.allows(current)) return fail("keluar dari app (sekarang: ${current ?: "?"})")
 
-            val obs = Observer.capture(screen, service, withImage = true)
+            val obs = Observer.capture(screen, service, withImage = true, inScope = scope::allows)
             if (!scope.allows(obs.screen.packageName)) return fail("keluar dari app (sekarang: ${obs.screen.packageName ?: "?"})")
             policy.onScreen(obs.digest.hash)
             policy.stopReason()?.let { return fail(it) }
@@ -120,6 +122,30 @@ class ScreenAgent(
                 continue
             }
 
+            // The model call took time: act only on the screen it saw, in the app it saw (review fase 2 #4/#5).
+            currentCoroutineContext().ensureActive()
+            if (action !is AgentAction.GiveUp && action !is AgentAction.Done) {
+                val now = screen.currentPackage()
+                if (!scope.allows(now)) return fail("keluar dari app sebelum aksi (sekarang: ${now ?: "?"})")
+                val fresh = ScreenDigest.of(screen.snapshot().nodes, scope::allows)
+                val target = when (action) {
+                    is AgentAction.Tap -> obs.digest.find(action.node)
+                    is AgentAction.Type -> obs.digest.find(action.node)
+                    is AgentAction.TypeText -> obs.digest.find(action.node)
+                    else -> null
+                }
+                // Tap/type: the target must still be where the model saw it (a rotating banner elsewhere is fine).
+                // Coordinates: nothing on screen may have changed.
+                val stale = when {
+                    target != null -> !fresh.stillShows(target)
+                    action is AgentAction.TapXy -> fresh.hash != obs.digest.hash
+                    else -> false
+                }
+                if (stale) {
+                    policy.recordRejected(action, "layar berubah sebelum aksi; lihat lagi")
+                    continue
+                }
+            }
             var executedLabel = policy.describe(action)
             when (action) {
                 is AgentAction.GiveUp -> return fail(action.reason)
@@ -149,7 +175,7 @@ class ScreenAgent(
                 AgentAction.Back -> screen.pressBack()
             }
             policy.recordExecuted(action, executedLabel)
-            awaitScreenChange(obs.digest.hash)
+            awaitScreenChange(obs.digest.hash, scope::allows)
         }
     }
 
@@ -157,11 +183,11 @@ class ScreenAgent(
      * Verify step of the loop: give the app up to [DailyRunTimings.AGENT_SETTLE_MAX] to react
      * (page loads, drawers), then a short pause for animations. Nodes only — no screenshot here.
      */
-    private suspend fun awaitScreenChange(previousHash: Int) {
+    private suspend fun awaitScreenChange(previousHash: Int, inScope: (String?) -> Boolean) {
         val deadline = System.currentTimeMillis() + DailyRunTimings.AGENT_SETTLE_MAX
         while (System.currentTimeMillis() < deadline) {
             delay(DailyRunTimings.AGENT_SETTLE_POLL)
-            val hash = ScreenDigest.of(screen.snapshot().nodes).hash
+            val hash = ScreenDigest.of(screen.snapshot().nodes, inScope).hash
             if (hash != previousHash) break
         }
         delay(DailyRunTimings.AGENT_SETTLE)

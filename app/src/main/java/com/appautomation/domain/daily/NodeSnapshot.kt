@@ -17,7 +17,11 @@ data class NodeSnapshot(
     val isEditable: Boolean = false,
     val isPassword: Boolean = false,
     val isFocused: Boolean = false,
-    val bounds: Bounds = Bounds.EMPTY
+    val bounds: Bounds = Bounds.EMPTY,
+    /** Field shows its hint (empty), so [text] is the hint, not a typed value. */
+    val isShowingHint: Boolean = false,
+    /** Package of the window this node belongs to (null in old tests = unknown). */
+    val packageName: String? = null
 ) {
     /** Lower-cased, trimmed, whitespace-collapsed label (text first, then description). */
     val label: String get() = normalize(text).ifEmpty { normalize(desc) }

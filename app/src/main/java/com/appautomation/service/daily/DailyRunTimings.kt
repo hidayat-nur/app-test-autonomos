@@ -19,5 +19,4 @@ object DailyRunTimings {
     const val AGENT_SETTLE_MAX = 4_000L      // screen agent: longest wait for the screen to react to an action
     const val AGENT_SETTLE_POLL = 400L
     const val AGENT_SCREENSHOT = 3_000L      // screen agent: takeScreenshot callback
-    const val AGENT_OTP = 90_000L            // screen agent: SMS verification code
 }

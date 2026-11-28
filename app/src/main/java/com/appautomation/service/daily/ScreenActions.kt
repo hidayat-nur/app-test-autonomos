@@ -58,7 +58,7 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
         val nodes = ArrayList<NodeSnapshot>()
         val raw = HashMap<Int, AccessibilityNodeInfo>()
         var nextId = 0
-        fun walk(n: AccessibilityNodeInfo, parent: Int?, depth: Int) {
+        fun walk(n: AccessibilityNodeInfo, parent: Int?, depth: Int, pkg: String?) {
             if (depth > MAX_DEPTH || nodes.size >= MAX_NODES) return
             val id = nextId++
             val r = Rect().also { n.getBoundsInScreen(it) }
@@ -69,18 +69,24 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
                     className = n.className?.toString(), viewId = try { n.viewIdResourceName } catch (e: Exception) { null },
                     isClickable = n.isClickable, isEnabled = n.isEnabled, isVisible = n.isVisibleToUser,
                     isEditable = n.isEditable, isPassword = n.isPassword, isFocused = n.isFocused,
-                    bounds = Bounds(r.left, r.top, r.right, r.bottom)
+                    bounds = Bounds(r.left, r.top, r.right, r.bottom),
+                    isShowingHint = try { n.isShowingHintText } catch (e: Exception) { false },
+                    packageName = pkg
                 )
             )
             raw[id] = n
             for (i in 0 until n.childCount) {
                 val c = try { n.getChild(i) } catch (e: Exception) { null } ?: continue
-                walk(c, id, depth + 1)
+                walk(c, id, depth + 1, pkg)
             }
         }
-        roots.forEach { walk(it, null, 0) }
+        roots.forEach { walk(it, null, 0, it.packageName?.toString()) }
         return Screen(currentPackage(), nodes, raw)
     }
+
+    /** Labels for logcat: never a field's content, never an email (account chooser rows). */
+    private fun logLabel(node: NodeSnapshot): String =
+        if (node.isEditField) "<field>" else node.label.replace(Regex("[\\w.+-]+@[\\w.-]+"), "<email>").take(40)
 
     /** Semantic click, falling back to a tap at the node's centre (web content, Compose). */
     fun click(screen: Screen, node: NodeSnapshot): Boolean {
@@ -90,10 +96,10 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
         }
         val live = screen.live(node)
         if (live != null && live.isClickable && try { live.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (e: Exception) { false }) {
-            Log.d(TAG, "click(action) '${node.label}'")
+            Log.d(TAG, "click(action) '${logLabel(node)}'")
             return true
         }
-        Log.d(TAG, "click(tap) '${node.label}' @${node.bounds.centerX},${node.bounds.centerY}")
+        Log.d(TAG, "click(tap) '${logLabel(node)}' @${node.bounds.centerX},${node.bounds.centerY}")
         return service.performClick(node.bounds.centerX.toFloat(), node.bounds.centerY.toFloat())
     }
 
@@ -157,9 +163,7 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
         val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && live != null &&
             try { live.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) } catch (e: Exception) { false }
         delay(500)
-        if (!entered || isKeyboardShown()) {
-            if (isKeyboardShown()) pressBack()
-        }
+        if (isKeyboardShown()) pressBack()
         Log.d(TAG, "commitInput enter=$entered keyboard=${isKeyboardShown()}")
     }
 

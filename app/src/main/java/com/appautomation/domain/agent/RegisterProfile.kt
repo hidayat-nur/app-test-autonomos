@@ -1,6 +1,8 @@
 package com.appautomation.domain.agent
 
+import java.security.SecureRandom
 import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /**
  * The identity this phone uses when the agent signs up for an app (fase 2, simplified): name,
@@ -49,7 +51,7 @@ data class RegisterProfile(
         private const val LOWER = "abcdefghijkmnpqrstuvwxyz"
         private const val UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
 
-        fun generate(random: Random = Random.Default): RegisterProfile {
+        fun generate(random: Random = SecureRandom().asKotlinRandom()): RegisterProfile {
             val first = FIRST.random(random)
             val last = LAST.random(random)
             val username = "${first.lowercase()}.${last.lowercase()}${random.nextInt(100, 1000)}"

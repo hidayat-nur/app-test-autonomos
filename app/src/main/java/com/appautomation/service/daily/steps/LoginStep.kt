@@ -152,7 +152,7 @@ class LoginStep : PipelineStep {
                     val edits = screen.nodes.filter { it.isEditField }
                     Log.d(TAG, "round $round: no login form on screen for $pkg — nodes=${screen.nodes.size} " +
                         "edits=${edits.size} [${edits.joinToString { "vis=${it.isVisible} en=${it.isEnabled} pw=${it.isPassword} cls=${it.className?.substringAfterLast('.')}" }}] " +
-                        "buttons=${screen.nodes.filter { it.isClickable && it.label.isNotEmpty() }.joinToString { "'${it.label.take(30)}'" }}")
+                        "buttons=${screen.nodes.filter { it.isClickable && !it.isEditField && it.label.isNotEmpty() }.joinToString { "'${it.label.take(30)}'" }}")
                     delay(DailyRunTimings.APP_SETTLE)
                 }
             }

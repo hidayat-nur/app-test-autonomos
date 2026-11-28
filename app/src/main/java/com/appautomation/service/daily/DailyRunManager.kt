@@ -249,7 +249,10 @@ class DailyRunManager @Inject constructor(
                 openUrlInChrome = ::openInChrome,
                 onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } },
                 agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen) }) else null,
-                onAgentStep = { goal, step -> runCatching { agentSteps.log(task, goal, step) }.onFailure { Log.w(TAG, "agent step log", it) } },
+                onAgentStep = { goal, step ->
+                    // Never swallow a Stop: the agent must not act after the run was cancelled (review fase 2 #5).
+                    try { agentSteps.log(task, goal, step) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "agent step log", e) }
+                },
                 registerProfile = { registerProfiles.get() },
                 previousLogin = { pkg -> statusRepository.latestGeneratedCredentials(pkg) }
             )
