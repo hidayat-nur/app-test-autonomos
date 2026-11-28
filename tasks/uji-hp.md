@@ -41,3 +41,18 @@ Catatan:
 - Platinum: tekan Masuk terakhir dilakukan heuristik karena jawaban captcha dari AI masih tersimpan di field; urutan "isi captcha → tekan Masuk" oleh AI diverifikasi di smoke test layar Platinum asli.
 - Bug yang ditemukan & sudah diperbaiki: layar dianggap "tidak berubah" sebelum halaman selesai dimuat; AI mengetik ulang captcha terus; AI membaca tombol keyboard; AI mengetuk tombol ⏸️/⛔ bubble timer app sendiri (pipeline berhenti).
 - Rata-rata 1 detik per langkah AI, screenshot jalan di Android 13.
+
+## Fase 2 — Daftar dengan AI · A71, 28 Nov 2026 malam
+
+| App (tanpa kredensial) | Layar pertama | Hasil | Panggilan AI |
+|---|---|---|---|
+| SayWhat AI | Onboarding "Get Started", tanpa form akun | **Selesai**, tidak didaftarkan | 0 |
+| Jadi Bukit | "Tanpa iklan, tanpa akun" | (tidak dijalankan ulang; layar pertama tanpa akun → Selesai) | 0 |
+
+- Daftar sungguhan belum teruji di HP: tidak ada app tanpa kredensial di A71 yang langsung meminta akun. Keputusan model
+  di tiap tahap (tombol Google, pilih akun pertama di pemilih Google) terverifikasi lewat smoke test ke API DeepSeek.
+- Batas yang diketahui: app yang menampilkan onboarding dulu baru minta akun **tidak** didaftarkan (pemicu daftar hanya
+  melihat layar pertama, supaya app tanpa akun tidak memakan biaya AI).
+- Re-run satu task di build debug: `adb shell am broadcast -a com.appautomation.DEBUG_RUN_TASK -p com.appautomation --es taskId <id>`.
+- Selama uji, layanan aksesibilitas app sempat mati karena `am force-stop` dari sesi uji; sudah diaktifkan kembali lewat adb
+  (hindari force-stop app ini di HP tim — Android 13 ikut mematikan aksesibilitasnya).
