@@ -2,7 +2,7 @@
 
 ## Fondasi (paralel aman)
 - [x] T1 domain/agent: AgentAction, AgentResponseParser, AgentGuard, ScreenDigest + ≥20 unit test
-- [ ] T2 DeepSeekClient + AgentPrompt + AgentRequestBuilder + BuildConfig key (local.properties)
+- [x] T2 DeepSeekClient + AgentPrompt + AgentRequestBuilder + BuildConfig key (local.properties)
 - [ ] T5 DeviceProfile (DataStore) + layar Izin "Profil daftar akun" + kartu izin SMS
 
 ## Login AI

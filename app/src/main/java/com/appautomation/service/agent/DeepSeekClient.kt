@@ -1,0 +1,71 @@
+package com.appautomation.service.agent
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Minimal OpenAI-compatible chat client for DeepSeek (plain JVM, so it runs in unit tests).
+ * One retry on network errors / 5xx; 4xx is reported as-is.
+ */
+class DeepSeekClient(
+    private val apiKey: String,
+    private val baseUrl: String = "https://api.deepseek.com",
+    private val timeoutMs: Int = 20_000
+) {
+    data class Reply(val content: String, val tokensIn: Int, val tokensOut: Int, val latencyMs: Long)
+
+    class ApiException(val status: Int, message: String) : IOException("DeepSeek $status: $message")
+
+    val isConfigured: Boolean get() = apiKey.isNotBlank()
+
+    suspend fun complete(body: JsonObject): Reply = withContext(Dispatchers.IO) {
+        var last: IOException? = null
+        repeat(2) { attempt ->
+            try {
+                return@withContext once(body)
+            } catch (e: ApiException) {
+                if (e.status < 500 || attempt == 1) throw e
+                last = e
+            } catch (e: IOException) {
+                if (attempt == 1) throw e
+                last = e
+            }
+        }
+        throw last ?: IOException("DeepSeek: gagal tanpa detail")
+    }
+
+    private fun once(body: JsonObject): Reply {
+        val started = System.currentTimeMillis()
+        val conn = (URL("$baseUrl/chat/completions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = conn.responseCode
+            val text = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (status !in 200..299) throw ApiException(status, text.take(300))
+            val json = JsonParser.parseString(text).asJsonObject
+            val content = json.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
+                ?.getAsJsonObject("message")?.get("content")?.takeIf { !it.isJsonNull }?.asString ?: ""
+            val usage = json.getAsJsonObject("usage")
+            return Reply(
+                content = content,
+                tokensIn = usage?.get("prompt_tokens")?.asInt ?: 0,
+                tokensOut = usage?.get("completion_tokens")?.asInt ?: 0,
+                latencyMs = System.currentTimeMillis() - started
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

@@ -1,0 +1,86 @@
+package com.appautomation.service.agent
+
+import com.appautomation.domain.agent.AgentAction
+import com.appautomation.domain.agent.AgentContext
+import com.appautomation.domain.agent.AgentGoal
+import com.appautomation.domain.agent.AgentRequestBuilder
+import com.appautomation.domain.agent.AgentResponseParser
+import com.appautomation.domain.agent.FieldRole
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.util.Base64
+
+/** Real API call; skipped unless DEEPSEEK_API_KEY is set (CI/offline safe). */
+class DeepSeekSmokeTest {
+
+    private val key = System.getenv("DEEPSEEK_API_KEY") ?: ""
+
+    private fun ctx(goal: AgentGoal, lines: List<String>, roles: Set<FieldRole>, history: List<String> = emptyList()) = AgentContext(
+        goal = goal, appName = "Contoh", availableRoles = roles, stepNo = history.size + 1, history = history,
+        lastReject = null, digestLines = lines, screenWidth = 1080, screenHeight = 2400
+    )
+
+    @Test
+    fun `login form - model fills the username first`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[1] TextView \"Masuk ke Akun\" @540,400",
+            "[2] EditText \"Nomor HP atau Email\" edit @540,600",
+            "[3] EditText \"Kata sandi\" edit password @540,760",
+            "[4] Button \"Masuk\" click @540,900",
+            "[5] TextView \"Belum punya akun? Daftar\" click @540,1000"
+        )
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.LOGIN, lines, setOf(FieldRole.USERNAME, FieldRole.PASSWORD)), null))
+        println("reply(${reply.latencyMs}ms, ${reply.tokensIn}/${reply.tokensOut}): ${reply.content}")
+        val action = AgentResponseParser.parse(reply.content)
+        assertEquals(AgentAction.Type(2, FieldRole.USERNAME), action)
+        assertTrue(reply.latencyMs < 8_000)
+    }
+
+    @Test
+    fun `after both fields are typed the model taps submit`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[2] EditText \"0812xxxx\" edit @540,600",
+            "[3] EditText \"••\" edit password @540,760",
+            "[4] Button \"Masuk\" click @540,900"
+        )
+        val history = listOf("1 type[2] username ok", "2 type[3] password ok")
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.LOGIN, lines, setOf(FieldRole.USERNAME, FieldRole.PASSWORD), history), null))
+        println("reply: ${reply.content}")
+        assertEquals(AgentAction.Tap(4), AgentResponseParser.parse(reply.content))
+    }
+
+    @Test
+    fun `register - landing page with Google button`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        val lines = listOf(
+            "[1] Button \"Lanjutkan dengan Google\" click @540,1700",
+            "[2] Button \"Daftar dengan email\" click @540,1850",
+            "[3] TextView \"Sudah punya akun? Masuk\" click @540,2000"
+        )
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.REGISTER, lines, setOf(FieldRole.EMAIL, FieldRole.NAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM)), null))
+        println("reply: ${reply.content}")
+        assertEquals(AgentAction.Tap(1), AgentResponseParser.parse(reply.content))
+    }
+
+    /** Flutter-style screen: no accessibility nodes, only pixels. Checks json_object + image_url together. */
+    @Test
+    fun `vision - empty tree, model taps the drawn button by coordinates`() = runBlocking {
+        assumeTrue(key.isNotBlank())
+        // 540x1200 render of a 1080x2400 screen: white page, "Selamat datang", one dark "Masuk" button at (70..470, 900..990).
+        val bytes = javaClass.getResourceAsStream("/agent/flutter-login-540x1200.jpg")!!.use { it.readBytes() }
+        val b64 = Base64.getEncoder().encodeToString(bytes)
+        // Screen is 1080x2400; the image is the 0.5x downscale, so the button centre is ~(540, 1890) in screen px.
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.LOGIN, emptyList(), setOf(FieldRole.USERNAME, FieldRole.PASSWORD)), b64))
+        println("vision reply(${reply.latencyMs}ms, ${reply.tokensIn}/${reply.tokensOut}): ${reply.content}")
+        val action = AgentResponseParser.parse(reply.content)
+        assertTrue("expected tap_xy, got $action", action is AgentAction.TapXy)
+        val xy = action as AgentAction.TapXy
+        assertTrue("x=${xy.x}", xy.x in 300..800)
+        assertTrue("y=${xy.y}", xy.y in 1700..2100)
+    }
+}

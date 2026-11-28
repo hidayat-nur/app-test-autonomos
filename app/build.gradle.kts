@@ -24,6 +24,15 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // Screen-agent model key (spec fase 2). Lives in local.properties (gitignored):
+        //   deepseek.apiKey=sk-...
+        // Empty key = agent disabled, the heuristic pipeline still runs.
+        val localProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        buildConfigField("String", "DEEPSEEK_API_KEY", "\"${localProps.getProperty("deepseek.apiKey", "")}\"")
     }
 
     signingConfigs {
@@ -64,6 +73,7 @@ android {
     
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     // Room schema history, so future migrations can be written against the real SQL.
