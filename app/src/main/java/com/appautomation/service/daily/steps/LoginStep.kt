@@ -6,6 +6,7 @@ import com.appautomation.domain.daily.LoginScreen
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
+import com.appautomation.service.daily.ScreenActions
 import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
 import kotlinx.coroutines.delay
@@ -27,17 +28,29 @@ class LoginStep : PipelineStep {
         val task = ctx.task
         val pkg = task.packageName
         ctx.onStep("Membuka app untuk login")
-        if (!ctx.launcher.launchApp(pkg)) return manual("App tidak bisa dibuka untuk login")
-        if (!ctx.screen.awaitPackage(pkg, DailyRunTimings.APP_LAUNCH)) return manual("App tidak muncul di depan")
+        // Right after an install the package can be "installed" while the launcher entry is
+        // still being registered (seen on the A71): give it a moment and try twice.
+        delay(DailyRunTimings.APP_SETTLE)
+        var inFront = false
+        repeat(2) { attempt ->
+            if (inFront) return@repeat
+            if (!ctx.launcher.launchApp(pkg)) { if (attempt == 1) return manual("App tidak bisa dibuka untuk login") else return@repeat }
+            inFront = ctx.screen.awaitPackage(pkg, DailyRunTimings.APP_LAUNCH)
+        }
+        if (!inFront) return manual("App tidak muncul di depan (sekarang: ${ctx.screen.currentPackage() ?: "?"})")
         delay(DailyRunTimings.APP_SETTLE)
 
         repeat(ROUNDS) { round ->
-            val current = ctx.screen.currentPackage()
+            var current = ctx.screen.currentPackage()
             if (current == PERMISSION_CONTROLLER || current == PACKAGE_INSTALLER) {
                 // Runtime-permission prompt at first launch: dismiss, never grant on the app's behalf.
                 ctx.screen.pressBack(); delay(DailyRunTimings.AFTER_CLICK)
+                current = ctx.screen.currentPackage()
             }
+            // Never read or type into anything but the app itself (SPEC §8).
+            if (current != pkg) return manual("App tidak lagi di depan (sekarang: ${current ?: "?"})")
             val screen = ctx.screen.snapshot()
+            if (screen.packageName != pkg) return manual("App tidak lagi di depan")
             when (val kind = LoginFormHeuristics.classify(screen.nodes)) {
                 is LoginScreen.Form -> {
                     ctx.onStep("Mengisi form login")
@@ -51,7 +64,7 @@ class LoginStep : PipelineStep {
                     val liveSubmit = fresh.nodes.firstOrNull { it.label == submit.label && it.isVisible } ?: submit
                     ctx.screen.click(fresh, liveSubmit)
                     ctx.onStep("Menunggu login")
-                    val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT) { s ->
+                    val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT, ScreenActions.app(pkg)) { s ->
                         if (s.nodes.none { it.isVisible && it.isPassword }) true else null
                     } ?: false
                     return if (gone) StepResult.Done(LoginState.DONE)

@@ -4,6 +4,7 @@ import android.util.Log
 import com.appautomation.domain.daily.ButtonText
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
+import com.appautomation.service.daily.ScreenActions
 import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
 import com.appautomation.util.UrlOpener
@@ -18,7 +19,6 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
 
     companion object {
         private const val TAG = "InstallStep"
-        private val ACCOUNT_SETUP_SKIP = setOf("skip", "lewati", "no thanks", "tidak, terima kasih", "not now", "lain kali")
         private val NOT_AVAILABLE = setOf("item not found", "not available", "tidak tersedia", "tidak ditemukan", "isn't available", "can't find")
     }
 
@@ -42,7 +42,7 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
         ctx.onStep("Membuka halaman tester")
         if (!ctx.openUrlInChrome(url)) return StepResult.NeedsManual("opt-in", "Chrome tidak tersedia untuk membuka link tester")
 
-        val outcome = ctx.screen.await(DailyRunTimings.PAGE_LOAD) { s ->
+        val outcome = ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.CHROME) { s ->
             when {
                 ButtonText.anyVisible(s.nodes, ButtonText.ALREADY_TESTER, contains = true) -> "already"
                 ButtonText.findClickable(s.nodes, ButtonText.BECOME_TESTER, contains = true) != null -> "join"
@@ -54,8 +54,8 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
             "already" -> null
             "join" -> {
                 ctx.onStep("Menjadi tester")
-                ctx.screen.clickFirst(ButtonText.BECOME_TESTER, DailyRunTimings.AFTER_CLICK * 3, contains = true)
-                val ok = ctx.screen.awaitVisible(ButtonText.ALREADY_TESTER, DailyRunTimings.OPT_IN_RESULT, contains = true)
+                ctx.screen.clickFirst(ButtonText.BECOME_TESTER, DailyRunTimings.BUTTON_APPEAR, ScreenActions.CHROME, contains = true)
+                val ok = ctx.screen.awaitVisible(ButtonText.ALREADY_TESTER, DailyRunTimings.OPT_IN_RESULT, ScreenActions.CHROME, contains = true)
                 if (ok) null else StepResult.NeedsManual("opt-in", "Klik 'Become a tester' tidak terkonfirmasi")
             }
             "signin" -> StepResult.NeedsManual("opt-in", "Chrome belum login akun tester")
@@ -69,7 +69,7 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
         ctx.onStep("Membuka Play Store")
         if (!ctx.launcher.openInPlayStore(pkg)) return StepResult.Failed("install", "Play Store tidak bisa dibuka")
 
-        val found = ctx.screen.await(DailyRunTimings.PAGE_LOAD) { s ->
+        val found = ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.PLAY_STORE) { s ->
             when {
                 ButtonText.findClickable(s.nodes, ButtonText.INSTALL) != null -> "install"
                 ButtonText.anyVisible(s.nodes, NOT_AVAILABLE, contains = true) -> "missing"
@@ -83,15 +83,15 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
             null -> return StepResult.Failed("install", "Tombol Install tidak ditemukan di Play Store")
         }
         ctx.onStep("Menekan Install")
-        if (!ctx.screen.clickFirst(ButtonText.INSTALL, DailyRunTimings.AFTER_CLICK * 3)) {
+        if (!ctx.screen.clickFirst(ButtonText.INSTALL, DailyRunTimings.BUTTON_APPEAR, ScreenActions.PLAY_STORE)) {
             return StepResult.Failed("install", "Tombol Install tidak bisa ditekan")
         }
         // "Complete account setup" prompt: skip it, never continue into payment setup.
         delay(DailyRunTimings.AFTER_CLICK)
-        ctx.screen.clickFirst(ACCOUNT_SETUP_SKIP, DailyRunTimings.AFTER_CLICK * 2)
+        ctx.screen.clickFirst(ButtonText.ACCOUNT_SETUP_SKIP, DailyRunTimings.AFTER_CLICK * 2, ScreenActions.PLAY_STORE)
 
         ctx.onStep("Menunggu install selesai")
-        val installed = ctx.screen.await(DailyRunTimings.INSTALL_COMPLETE) { if (ctx.isInstalled(pkg)) true else null } ?: false
+        val installed = ctx.screen.awaitUntil(DailyRunTimings.INSTALL_COMPLETE) { ctx.isInstalled(pkg) }
         return if (installed) null else StepResult.Failed("install", "Install tidak selesai dalam ${DailyRunTimings.INSTALL_COMPLETE / 60_000} menit")
     }
 }

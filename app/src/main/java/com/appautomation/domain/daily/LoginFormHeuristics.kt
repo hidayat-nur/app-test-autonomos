@@ -28,8 +28,9 @@ object LoginFormHeuristics {
 
     fun classify(nodes: List<NodeSnapshot>): LoginScreen {
         findForm(nodes)?.let { return LoginScreen.Form(it) }
-        if (ButtonText.anyVisible(nodes, ButtonText.GOOGLE_SIGN_IN, contains = true)) return LoginScreen.GoogleOnly
+        // A landing page that offers BOTH "Masuk" and "Lanjutkan dengan Google" still has a form behind "Masuk".
         findEntryButton(nodes)?.let { return LoginScreen.Entry(it) }
+        if (ButtonText.anyVisible(nodes, ButtonText.GOOGLE_SIGN_IN, contains = true)) return LoginScreen.GoogleOnly
         return LoginScreen.Unknown
     }
 
@@ -56,7 +57,10 @@ object LoginFormHeuristics {
     /** A Login/Masuk button on a page that has no password field yet. */
     fun findEntryButton(nodes: List<NodeSnapshot>): NodeSnapshot? {
         if (nodes.any { it.isVisible && it.isPassword }) return null
-        return ButtonText.findClickable(nodes, ButtonText.LOGIN_SUBMIT - setOf("lanjut", "lanjutkan", "continue", "submit", "kirim"))
+        // Exact first ("Masuk"), then contains ("Sudah punya akun? Masuk") but never a Google/social button.
+        ButtonText.findClickable(nodes, ButtonText.LOGIN_ENTRY)?.let { return it }
+        val social = nodes.filter { ButtonText.matches(it, ButtonText.GOOGLE_SIGN_IN, contains = true) }.map { it.id }.toSet()
+        return ButtonText.findClickable(nodes.filter { it.id !in social }, ButtonText.LOGIN_ENTRY, contains = true)
     }
 
     private fun looksLikePassword(n: NodeSnapshot): Boolean {

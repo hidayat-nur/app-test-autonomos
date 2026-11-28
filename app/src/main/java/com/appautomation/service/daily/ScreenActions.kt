@@ -1,6 +1,9 @@
 package com.appautomation.service.daily
 
 import android.content.ClipData
+import android.content.ClipDescription
+import android.os.Build
+import android.os.PersistableBundle
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Rect
@@ -20,12 +23,10 @@ import kotlinx.coroutines.delay
  */
 class ScreenActions(private val service: AutomationAccessibilityService) {
 
-    companion object {
-        private const val TAG = "ScreenActions"
-        private const val MAX_DEPTH = 60
-        private const val MAX_NODES = 800
-        const val POLL_MS = 300L
-    }
+    private val TAG = "ScreenActions"
+    private val MAX_DEPTH = 60
+    private val MAX_NODES = 600
+    private val POLL_MS = 300L
 
     /** One read of the screen: snapshots plus the live nodes they came from (for actions). */
     class Screen(val packageName: String?, val nodes: List<NodeSnapshot>, private val raw: Map<Int, AccessibilityNodeInfo>) {
@@ -98,9 +99,17 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
             service.performClick(node.bounds.centerX.toFloat(), node.bounds.centerY.toFloat())
             delay(400)
             val cm = service.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("login", text))
+            val clip = ClipData.newPlainText("login", text)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            }
+            cm.setPrimaryClip(clip)
             val focused = service.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: live
-            return focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            val pasted = focused.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            // Never leave a credential in the clipboard history.
+            delay(300)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) cm.clearPrimaryClip() else cm.setPrimaryClip(ClipData.newPlainText("", ""))
+            return pasted
         } catch (e: Exception) {
             Log.e(TAG, "setText fallback failed", e)
             return false
@@ -111,32 +120,66 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
 
     fun scrollDown() = service.scrollDown()
 
-    /** Poll [predicate] against fresh screens until it returns non-null or [timeoutMs] passes. */
-    suspend fun <T> await(timeoutMs: Long, predicate: (Screen) -> T?): T? {
+    /** Which foreground package a step is allowed to look at / tap in. Null = any (avoid). */
+    fun interface Scope { fun allows(packageName: String?): Boolean }
+
+    companion object {
+        val PLAY_STORE = Scope { it == "com.android.vending" }
+        val CHROME = Scope { it == "com.android.chrome" }
+        /** AOSP, Google, Samsung, Xiaomi, OPPO … all name their installer "…packageinstaller…". */
+        val PACKAGE_INSTALLER = Scope { it != null && it.contains("packageinstaller") }
+        fun app(packageName: String) = Scope { it == packageName }
+        val ANY = Scope { true }
+    }
+
+    /**
+     * Poll [predicate] against fresh screens until it returns non-null or [timeoutMs] passes.
+     * Screens from a package outside [scope] are never handed to the predicate, so a stray
+     * system dialog cannot satisfy it (SPEC §8).
+     */
+    suspend fun <T> await(timeoutMs: Long, scope: Scope, predicate: (Screen) -> T?): T? {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
-            val s = snapshot()
-            predicate(s)?.let { return it }
+            val pkg = currentPackage()
+            if (scope.allows(pkg)) {
+                val s = snapshot()
+                if (scope.allows(s.packageName)) predicate(s)?.let { return it }
+            }
             delay(POLL_MS)
         }
         return null
     }
 
-    /** Wait until a clickable node with one of [labels] shows, then click it. */
-    suspend fun clickFirst(labels: Set<String>, timeoutMs: Long, contains: Boolean = false, scroll: Boolean = false): Boolean {
+    /** Cheap wait that never touches the accessibility tree (e.g. "package installed yet?"). */
+    suspend fun awaitUntil(timeoutMs: Long, pollMs: Long = 1_000L, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            delay(pollMs)
+        }
+        return condition()
+    }
+
+    /** Wait until a clickable node with one of [labels] shows inside [scope], then click it. */
+    suspend fun clickFirst(labels: Set<String>, timeoutMs: Long, scope: Scope, contains: Boolean = false, scroll: Boolean = false): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         var scrolls = 0
         while (System.currentTimeMillis() < deadline) {
-            val s = snapshot()
-            ButtonText.findClickable(s.nodes, labels, contains)?.let { return click(s, it) }
-            if (scroll && scrolls < 4) { scrollDown(); scrolls++; delay(700) } else delay(POLL_MS)
+            if (scope.allows(currentPackage())) {
+                val s = snapshot()
+                if (scope.allows(s.packageName)) {
+                    ButtonText.findClickable(s.nodes, labels, contains)?.let { return click(s, it) }
+                    if (scroll && scrolls < 4) { scrollDown(); scrolls++; delay(700); continue }
+                }
+            }
+            delay(POLL_MS)
         }
         return false
     }
 
-    suspend fun awaitVisible(labels: Set<String>, timeoutMs: Long, contains: Boolean = false): Boolean =
-        await(timeoutMs) { s -> if (ButtonText.anyVisible(s.nodes, labels, contains)) true else null } ?: false
+    suspend fun awaitVisible(labels: Set<String>, timeoutMs: Long, scope: Scope, contains: Boolean = false): Boolean =
+        await(timeoutMs, scope) { s -> if (ButtonText.anyVisible(s.nodes, labels, contains)) true else null } ?: false
 
     suspend fun awaitPackage(packageName: String, timeoutMs: Long): Boolean =
-        await(timeoutMs) { s -> if (s.packageName == packageName) true else null } ?: false
+        awaitUntil(timeoutMs, POLL_MS) { currentPackage() == packageName }
 }

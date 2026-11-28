@@ -3,6 +3,8 @@ package com.appautomation.service.daily.steps
 import com.appautomation.domain.daily.ButtonText
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
+import com.appautomation.service.daily.ScreenActions
+import kotlinx.coroutines.delay
 import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
 
@@ -14,7 +16,7 @@ class UpdateStep : PipelineStep {
         ctx.onStep("Membuka Play Store")
         if (!ctx.launcher.openInPlayStore(pkg)) return StepResult.Failed("update", "Play Store tidak bisa dibuka")
 
-        val found = ctx.screen.await(DailyRunTimings.PAGE_LOAD) { s ->
+        val found = ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.PLAY_STORE) { s ->
             when {
                 ButtonText.findClickable(s.nodes, ButtonText.UPDATE) != null -> "update"
                 ButtonText.findClickable(s.nodes, ButtonText.OPEN) != null -> "open"
@@ -27,14 +29,20 @@ class UpdateStep : PipelineStep {
             "install" -> StepResult.Failed("update", "Play Store menawarkan Install, bukan Update (akun beda?)")
             "update" -> {
                 ctx.onStep("Menekan Update")
-                if (!ctx.screen.clickFirst(ButtonText.UPDATE, DailyRunTimings.AFTER_CLICK * 3)) {
+                if (!ctx.screen.clickFirst(ButtonText.UPDATE, DailyRunTimings.BUTTON_APPEAR, ScreenActions.PLAY_STORE)) {
                     return StepResult.Failed("update", "Tombol Update tidak bisa ditekan")
                 }
                 ctx.onStep("Menunggu update selesai")
-                val done = ctx.screen.await(DailyRunTimings.UPDATE_COMPLETE) { s ->
-                    val updateGone = ButtonText.findClickable(s.nodes, ButtonText.UPDATE) == null
-                    if (updateGone && ButtonText.findClickable(s.nodes, ButtonText.OPEN) != null) true else null
-                } ?: false
+                // Poll the Play page slowly: a full tree walk every 300 ms for minutes is wasteful.
+                var done = false
+                val deadline = System.currentTimeMillis() + DailyRunTimings.UPDATE_COMPLETE
+                while (!done && System.currentTimeMillis() < deadline) {
+                    done = ctx.screen.await(2_000L, ScreenActions.PLAY_STORE) { s ->
+                        val updateGone = ButtonText.findClickable(s.nodes, ButtonText.UPDATE) == null
+                        if (updateGone && ButtonText.findClickable(s.nodes, ButtonText.OPEN) != null) true else null
+                    } ?: false
+                    if (!done) delay(3_000L)
+                }
                 if (done) StepResult.Done() else StepResult.Failed("update", "Update tidak selesai dalam ${DailyRunTimings.UPDATE_COMPLETE / 60_000} menit")
             }
             else -> StepResult.Failed("update", "Halaman Play Store tidak terbaca")

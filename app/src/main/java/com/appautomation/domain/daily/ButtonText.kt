@@ -15,6 +15,10 @@ object ButtonText {
     val LOGIN_SUBMIT = setOf("login", "log in", "masuk", "sign in", "signin", "lanjut", "lanjutkan", "continue", "submit", "kirim")
     val GOOGLE_SIGN_IN = setOf("sign in with google", "continue with google", "masuk dengan google", "lanjutkan dengan google", "login with google", "login dengan google")
     val WEB_SIGN_IN = setOf("sign in", "masuk", "login")  // on the Play testing page: Chrome is not logged in
+    /** Play Store "Complete account setup" prompt after Install: dismiss, never continue into payment setup. */
+    val ACCOUNT_SETUP_SKIP = setOf("skip", "lewati", "no thanks", "tidak, terima kasih", "not now", "lain kali", "nanti saja")
+    /** Entry buttons on an app's landing page; matched with `contains` ("Sudah punya akun? Masuk"). */
+    val LOGIN_ENTRY = setOf("masuk", "login", "log in", "sign in")
 
     /** Labels that must never be tapped, whatever the step. Checked before any click. */
     val NEVER = setOf("buy", "beli", "subscribe", "berlangganan", "purchase", "cancel", "batal", "uninstall app", "delete account", "hapus akun")

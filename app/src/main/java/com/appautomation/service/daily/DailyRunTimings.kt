@@ -14,4 +14,5 @@ object DailyRunTimings {
     const val RATING_PAGE_LOAD = 4_000L      // existing rating flow's wait
     const val BETWEEN_TASKS = 1_200L
     const val AFTER_CLICK = 1_000L
+    const val BUTTON_APPEAR = 3_000L         // a button we just saw should be clickable within this
 }
