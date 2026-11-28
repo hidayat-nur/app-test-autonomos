@@ -248,7 +248,7 @@ private fun PrimaryAction(
     val t = AppTheme.tokens
     val p = state.progress
     val pending = state.pendingCount
-    val stageLine = state.summaries.joinToString(" · ") { s ->
+    val stageLine = state.summaries.filter { it.pending > 0 }.joinToString(" · ") { s ->
         buildString {
             append(s.stage.label()); append(' '); append(s.pending)
             if (s.stage == Stage.INSTALL && s.withLogin > 0) append(" (${s.withLogin} login)")
@@ -329,7 +329,7 @@ private fun TaskRow(
     val subtitle = buildString {
         append(task.packageName.ifBlank { "—" })
         if (stage == Stage.INSTALL && task.hasCredentials) append(" · login")
-        if (!installed && stage != Stage.INSTALL) append(" · tidak terpasang")
+        if (!installed && (stage == Stage.UPDATE || stage == Stage.RATE)) append(" · tidak terpasang")
     }
     TaskCard(
         title = task.appName.ifBlank { task.packageName },

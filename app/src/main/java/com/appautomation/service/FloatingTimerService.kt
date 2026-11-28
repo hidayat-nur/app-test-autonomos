@@ -29,6 +29,9 @@ class FloatingTimerService : Service() {
     @Inject
     lateinit var automationManager: AutomationManager
 
+    @Inject
+    lateinit var dailyRunManager: com.appautomation.service.daily.DailyRunManager
+
     private var windowManager: WindowManager? = null
     private var floatingView: View? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -106,19 +109,18 @@ class FloatingTimerService : Service() {
             stopButton = floatingView?.findViewById(R.id.stop_button)
 
             // Setup click listeners
+            // Route through the foreground service so the SAME code decides which engine
+            // (daily pipeline or Test/Rating batch) receives pause/resume/stop.
             pauseButton?.setOnClickListener {
-                val currentState = automationManager.automationState.value
-                if (currentState is AutomationManager.AutomationState.Paused) {
-                    automationManager.resumeAutomation()
-                    pauseButton?.text = "⏸️"
-                } else {
-                    automationManager.pauseAutomation()
-                    pauseButton?.text = "▶️"
-                }
+                val paused = automationManager.automationState.value is AutomationManager.AutomationState.Paused ||
+                    dailyRunManager.state.value.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED
+                val action = if (paused) AutomationForegroundService.ACTION_RESUME else AutomationForegroundService.ACTION_PAUSE
+                startService(Intent(this, AutomationForegroundService::class.java).setAction(action))
+                pauseButton?.text = if (paused) "⏸️" else "▶️"
             }
 
             stopButton?.setOnClickListener {
-                automationManager.stopAutomation()
+                startService(Intent(this, AutomationForegroundService::class.java).setAction(AutomationForegroundService.ACTION_STOP))
                 hideFloatingBubble()
                 stopSelf()
             }
@@ -202,6 +204,22 @@ class FloatingTimerService : Service() {
     }
 
     private fun startObservingAutomation() {
+        // Daily pipeline: "3/12" + "Install · Sinyal Gaib" instead of the Test countdown.
+        serviceScope.launch {
+            var seenActive = false
+            dailyRunManager.state.collectLatest { state ->
+                if (state.isActive) {
+                    seenActive = true
+                    timerText?.text = "${state.index + 1}/${state.items.size}"
+                    val task = state.current?.task
+                    appNameText?.text = if (task != null) task.appName else state.stepLabel
+                    pauseButton?.text = if (state.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED) "▶️" else "⏸️"
+                } else if (seenActive) {
+                    hideFloatingBubble()
+                    stopSelf()
+                }
+            }
+        }
         serviceScope.launch {
             var seenRunning = false
             automationManager.automationState.collectLatest { state ->
