@@ -1,35 +1,21 @@
-# TODO — Rombak v2 (checklist eksekusi; detail di `tasks/plan.md`)
+# TODO — Fase 2 Agen Layar (checklist eksekusi; detail di `tasks/plan.md`)
 
-## Phase A — Bug & mesin
-- [x] A1 guard relaunch browser
-- [x] A2 openUrlSafely + Locale.US
-- [x] A3 POST_NOTIFICATIONS
-- [x] A4 guard isRunning + tested-today saat sukses
-- [x] A5 Room TaskRunStatus
-- [x] A6 domain login/tombol + test
-- [x] A7 domain planner/status/progres + test
-- [x] A8 helper accessibility
-- [x] A9 steps
-- [x] A10 DailyRunManager + FG service
-- [x] Checkpoint A: build + test hijau
+## Fondasi (paralel aman)
+- [ ] T1 domain/agent: AgentAction, AgentResponseParser, AgentGuard, ScreenDigest + ≥20 unit test
+- [ ] T2 DeepSeekClient + AgentPrompt + AgentRequestBuilder + BuildConfig key (local.properties)
+- [ ] T5 DeviceProfile (DataStore) + layar Izin "Profil daftar akun" + kartu izin SMS
 
-## Phase B — Visual
-- [x] B1 tokens/theme/font
-- [x] B2 komponen
-- [x] B3 TodayScreen
-- [x] B4 RunScreen
-- [x] B5 nav + TestScreen + Izin
-- [x] B6 HistoryScreen
-- [~] CHECKPOINT 1 owner — screenshot emulator `ss/v2/` + HP asli `ss/a71/` (Hari ini light/dark, sheet, progres, selesai, riwayat, test, izin); menunggu ACC owner
+## Login AI
+- [ ] T3 Observation (digest + screenshot API≥30) + ScreenAgent loop + AgentLoopPolicy test
+- [ ] T4 LoginStep → agen; Room v3 agent_steps + migrasi + schema 3.json; Riwayat "AI n langkah · ≈Rp"
+- [ ] CHECKPOINT 2 (A71): OREBITRA & Platinum via agen; Liqaa regresi 0 API
 
-## Phase C
-- [x] C1 review 5 sumbu — 10 temuan diperbaiki (commit 11bbeb5..5134e04)
-- [x] C2 lint bersih, hex/fontSize di luar tokens = 0
-- [x] C3 handoff memori + daftar uji HP
+## Daftar otomatis
+- [ ] T6 OtpSmsReceiver + wait_otp + test ekstraksi kode
+- [ ] T7 RegisterStep + ChooseGoogleAccount (scope gms) + wiring InstallStep
+- [ ] T8 generatedCredentials tersimpan + "Lihat login" + pakai ulang hari berikutnya
 
-## Uji HP asli A71 (28 Nov 2026)
-- [x] Tahap Install: 8/8 terpasang otomatis (opt-in Chrome + Install Play Store)
-- [x] Login otomatis Liqaa (2 langkah) berhasil
-- [ ] Login Axolotlku: form terisi, Masuk terklik, form tetap tampil → cek kredensial
-- [ ] Login OREBITRA (pohon accessibility minim) & Platinum (login di menu) → manual, di luar jangkauan heuristik
-- [ ] Tahap Hapus & Rating di HP asli → owner yang menekan (destruktif/publik)
+## Penutup
+- [ ] T9 uji A71 (daftar uji di `tasks/uji-hp.md` §Fase 2) + perbaikan
+- [ ] CHECKPOINT 3 owner: hasil + biaya/app
+- [ ] T10 review 5 sumbu, lint, SPEC.md §F3, memori handoff

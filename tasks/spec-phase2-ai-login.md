@@ -1,6 +1,6 @@
 # Spec Fase 2 — Login & daftar otomatis berbantuan AI ("Agen Layar")
 
-> Tanggal: 2026-11-28 · Lanjutan `SPEC.md` v2 (F3). Status: **draft, menunggu keputusan owner D8–D13** sebelum plan/build.
+> Tanggal: 2026-11-28 · Lanjutan `SPEC.md` v2 (F3). Status: **ACC owner 2026-11-28 ("oke semua") — D8–D13 = rekomendasi.** Plan: `tasks/plan.md`. Penyesuaian D11 (email/nomor tidak bisa dibaca otomatis oleh app) dijelaskan di plan.
 > Permintaan owner: "kalau ada login, langsung diloginkan otomatis (bantuan AI); kalau tidak ada kredensial, dibantu daftar; mentok banget baru manual."
 
 ## 1. Objective
