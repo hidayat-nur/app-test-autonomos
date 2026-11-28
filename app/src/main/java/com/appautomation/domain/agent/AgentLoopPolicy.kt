@@ -1,0 +1,83 @@
+package com.appautomation.domain.agent
+
+/**
+ * Bookkeeping of one agent run, kept pure so the stop rules are unit-tested: step budget,
+ * "screen did not change" counter, Back budget, reject streak, and the history shown to the model.
+ */
+class AgentLoopPolicy(
+    private val goal: AgentGoal,
+    private val availableRoles: Set<FieldRole>,
+    private val screenWidth: Int,
+    private val screenHeight: Int
+) {
+    companion object {
+        const val MAX_REJECTS_IN_ROW = 3
+    }
+
+    private var stepNo = 1
+    private var sameDigestCount = 0
+    private var backsUsed = 0
+    private var rejectsInRow = 0
+    private var lastHash: Int? = null
+    private var lastExecuted = false
+    private var lastReject: String? = null
+    private val history = ArrayList<String>()
+
+    /** Call once per loop iteration with the digest hash of the freshly observed screen. */
+    fun onScreen(hash: Int) {
+        if (lastExecuted) {
+            if (hash == lastHash) sameDigestCount++ else sameDigestCount = 0
+        }
+        lastHash = hash
+        lastExecuted = false
+    }
+
+    /** Why the run must stop before asking the model again, or null to continue. */
+    fun stopReason(): String? = when {
+        stepNo > AgentGuard.MAX_STEPS -> "batas ${AgentGuard.MAX_STEPS} langkah habis"
+        sameDigestCount >= 2 -> "layar tidak berubah setelah 2 aksi"
+        rejectsInRow >= MAX_REJECTS_IN_ROW -> "$MAX_REJECTS_IN_ROW aksi berturut-turut ditolak"
+        else -> null
+    }
+
+    fun guardState(hasScreenshot: Boolean) = AgentGuard.State(
+        goal = goal, stepNo = stepNo, sameDigestCount = sameDigestCount, backsUsed = backsUsed,
+        hasScreenshot = hasScreenshot, availableRoles = availableRoles, screenWidth = screenWidth, screenHeight = screenHeight
+    )
+
+    fun context(appName: String, digestLines: List<String>) = AgentContext(
+        goal = goal, appName = appName, availableRoles = availableRoles, stepNo = stepNo,
+        history = history.toList(), lastReject = lastReject, digestLines = digestLines,
+        screenWidth = screenWidth, screenHeight = screenHeight
+    )
+
+    /** The action passed the guard and was performed on the screen. */
+    fun recordExecuted(action: AgentAction, label: String) {
+        history += "$stepNo $label ok"
+        if (action is AgentAction.Back) backsUsed++
+        lastExecuted = true
+        lastReject = null
+        rejectsInRow = 0
+        stepNo++
+    }
+
+    /** The guard refused the action; nothing touched the screen. */
+    fun recordRejected(action: AgentAction, reason: String) {
+        history += "$stepNo ${describe(action)} REJECTED: $reason"
+        lastReject = reason
+        rejectsInRow++
+        stepNo++
+    }
+
+    fun describe(action: AgentAction): String = when (action) {
+        is AgentAction.Tap -> "tap[${action.node}]"
+        is AgentAction.TapXy -> "tap_xy(${action.x},${action.y})"
+        is AgentAction.Type -> "type[${action.node}] ${action.role.name.lowercase()}"
+        is AgentAction.Scroll -> "scroll ${action.dir.name.lowercase()}"
+        AgentAction.Back -> "back"
+        AgentAction.ChooseGoogleAccount -> "choose_google_account"
+        AgentAction.WaitOtp -> "wait_otp"
+        is AgentAction.Done -> "done ${action.outcome.name.lowercase()}"
+        is AgentAction.GiveUp -> "give_up"
+    }
+}

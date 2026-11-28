@@ -15,4 +15,7 @@ object DailyRunTimings {
     const val BETWEEN_TASKS = 1_200L
     const val AFTER_CLICK = 1_000L
     const val BUTTON_APPEAR = 3_000L         // a button we just saw should be clickable within this
+    const val AGENT_SETTLE = 1_500L          // screen agent: after an action, before the next observation
+    const val AGENT_SCREENSHOT = 3_000L      // screen agent: takeScreenshot callback
+    const val AGENT_OTP = 90_000L            // screen agent: SMS verification code
 }
