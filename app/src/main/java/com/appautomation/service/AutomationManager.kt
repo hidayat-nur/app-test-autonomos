@@ -23,7 +23,8 @@ class AutomationManager @Inject constructor(
     private val appLauncher: AppLauncher,
     private val appMonitor: AppMonitor,
     private val repository: AppRepository,
-    private val testedTodayStore: TestedTodayStore
+    private val testedTodayStore: TestedTodayStore,
+    private val runLock: RunLock
 ) {
 
     companion object {
@@ -36,6 +37,9 @@ class AutomationManager @Inject constructor(
         private const val RATING_STARS = 5
         private const val PLAY_STORE_LOAD_DELAY = 4000L // wait for the store page to render
         private const val RATING_GAP_DELAY = 1500L      // small gap between apps
+
+        /** Owner name used with [RunLock]. */
+        const val LOCK_OWNER = "batch"
     }
     
     sealed class AutomationState {
@@ -72,6 +76,18 @@ class AutomationManager @Inject constructor(
     @Volatile private var isPaused = false
     private var pausedSession: PausedSession? = null
     private var sessionStartTime: Long = 0
+
+    init {
+        // Hand the shared lock back whenever a batch reaches a terminal state, so the
+        // daily pipeline can start afterwards (Paused keeps it).
+        automationScope.launch {
+            _automationState.collect { state ->
+                val terminal = state is AutomationState.Idle || state is AutomationState.Completed ||
+                    state is AutomationState.RatingCompleted || state is AutomationState.Error
+                if (terminal) runLock.release(LOCK_OWNER)
+            }
+        }
+    }
     
     /**
      * Start automation with list of apps
@@ -84,6 +100,10 @@ class AutomationManager @Inject constructor(
         
         if (!appMonitor.hasUsageStatsPermission()) {
             _automationState.value = AutomationState.Error("Usage stats permission not granted")
+            return
+        }
+        if (!runLock.tryAcquire(LOCK_OWNER)) {
+            _automationState.value = AutomationState.Error("Pipeline harian sedang berjalan")
             return
         }
         
@@ -342,8 +362,8 @@ class AutomationManager @Inject constructor(
             Log.w(TAG, "No apps to rate")
             return false
         }
-        // B5: refuse to start while a Test/Rating batch is still running.
-        if (isRunning()) {
+        // B5: refuse to start while a Test/Rating batch or the daily pipeline is running.
+        if (isRunning() || !runLock.tryAcquire(LOCK_OWNER)) {
             Log.w(TAG, "Rating refused: another run is active")
             return false
         }
@@ -473,7 +493,8 @@ class AutomationManager @Inject constructor(
      */
     fun isRunning(): Boolean {
         val state = _automationState.value
-        return state is AutomationState.Running || state is AutomationState.RatingRunning
+        return state is AutomationState.Running || state is AutomationState.RatingRunning ||
+            (runLock.isHeld && runLock.holder() != LOCK_OWNER)
     }
     
     /**

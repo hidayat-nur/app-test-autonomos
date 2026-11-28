@@ -8,6 +8,9 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.appautomation.R
 import com.appautomation.presentation.ui.MainActivity
+import com.appautomation.service.daily.DailyRunManager
+import com.appautomation.service.daily.DailyRunState
+import com.appautomation.domain.daily.Stage
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
@@ -28,6 +31,9 @@ class AutomationForegroundService : Service() {
     
     @Inject
     lateinit var automationManager: AutomationManager
+
+    @Inject
+    lateinit var dailyRunManager: DailyRunManager
     
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var wakeLock: PowerManager.WakeLock? = null
@@ -74,6 +80,35 @@ class AutomationForegroundService : Service() {
             android.util.Log.d(TAG, "⚠️ Overlay permission not granted - skipping floating timer")
         }
         
+        // Observe the daily pipeline: stage + app + sub-step in the notification.
+        serviceScope.launch {
+            dailyRunManager.state.collectLatest { state ->
+                val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                when (state.phase) {
+                    DailyRunState.Phase.STARTING, DailyRunState.Phase.RUNNING, DailyRunState.Phase.PAUSING -> {
+                        val task = state.current?.task
+                        val stage = stageLabel(state.stage)
+                        val text = if (task != null) "$stage ${task.appName} (${state.index + 1}/${state.items.size}) · ${state.stepLabel}" else state.stepLabel
+                        nm.notify(NOTIFICATION_ID, createNotification(text, state.progress.percent))
+                    }
+                    DailyRunState.Phase.PAUSED -> nm.notify(NOTIFICATION_ID, createNotification("Dijeda · ${state.progress.finished}/${state.items.size}", state.progress.percent, isPaused = true))
+                    DailyRunState.Phase.COMPLETED, DailyRunState.Phase.STOPPED, DailyRunState.Phase.ERROR -> {
+                        val p = state.progress
+                        val text = when (state.phase) {
+                            DailyRunState.Phase.COMPLETED -> "Selesai: ${p.done} ok · ${p.failed} gagal · ${p.manual} manual"
+                            DailyRunState.Phase.STOPPED -> "Dihentikan: ${p.finished}/${state.items.size}"
+                            else -> "Error: ${state.errorMessage}"
+                        }
+                        nm.notify(NOTIFICATION_ID, createStopNotification(text))
+                        bringAppToFront()
+                        delay(2000)
+                        stopSelf()
+                    }
+                    DailyRunState.Phase.IDLE -> Unit
+                }
+            }
+        }
+
         // Observe automation state and update notification
         serviceScope.launch {
             automationManager.automationState.collectLatest { state ->
@@ -153,15 +188,17 @@ class AutomationForegroundService : Service() {
     }
     
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val dailyActive = dailyRunManager.state.value.isActive
         when (intent?.action) {
             ACTION_PAUSE -> {
-                automationManager.pauseAutomation()
+                if (dailyActive) dailyRunManager.pause() else automationManager.pauseAutomation()
             }
             ACTION_RESUME -> {
-                automationManager.resumeAutomation()
+                if (dailyActive) dailyRunManager.resume() else automationManager.resumeAutomation()
             }
             ACTION_STOP -> {
                 android.util.Log.d(TAG, "🛑 STOP button pressed - stopping automation")
+                if (dailyActive) dailyRunManager.stop()
                 automationManager.stopAutomation()
                 
                 // Show stop notification briefly
@@ -317,10 +354,29 @@ class AutomationForegroundService : Service() {
         return builder.build()
     }
     
-    private fun createStopNotification(): Notification {
+    private fun bringAppToFront() {
+        try {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            android.util.Log.e(TAG, "Failed to bring MainActivity to front", e)
+        }
+    }
+
+    private fun stageLabel(stage: Stage?): String = when (stage) {
+        Stage.UNINSTALL -> "Hapus"
+        Stage.INSTALL -> "Install"
+        Stage.UPDATE -> "Update"
+        Stage.RATE -> "Rating"
+        null -> ""
+    }
+
+    private fun createStopNotification(text: String = "⛔ Automation Stopped"): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("BorderTech Automation")
-            .setContentText("⛔ Automation Stopped")
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_stop)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
