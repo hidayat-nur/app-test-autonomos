@@ -39,6 +39,25 @@ class DailyTaskRepository @Inject constructor(
         awaitClose { listener.remove() }
     }
 
+    /** Tasks plus whether the snapshot came from the local cache (offline banner). */
+    data class TaskSnapshot(val tasks: List<DailyTask>, val fromCache: Boolean)
+
+    fun observeTasks(date: String): Flow<TaskSnapshot> = callbackFlow {
+        val listener = tasksCollection
+            .whereEqualTo("date", date)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val tasks = snapshot?.documents?.map { doc ->
+                    DailyTask.fromMap(doc.id, doc.data ?: emptyMap())
+                }?.sortedBy { it.createdAt } ?: emptyList()
+                trySend(TaskSnapshot(tasks, snapshot?.metadata?.isFromCache == true))
+            }
+        awaitClose { listener.remove() }
+    }
+
     /**
      * Get tasks grouped by type for a specific date
      */

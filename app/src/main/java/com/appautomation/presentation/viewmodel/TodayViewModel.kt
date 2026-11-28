@@ -1,0 +1,160 @@
+package com.appautomation.presentation.viewmodel
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.appautomation.data.model.DailyTask
+import com.appautomation.data.model.TaskType
+import com.appautomation.data.repository.DailyTaskRepository
+import com.appautomation.data.repository.TaskStatusRepository
+import com.appautomation.domain.daily.DailyRunPlanner
+import com.appautomation.domain.daily.RunProgress
+import com.appautomation.domain.daily.RunStatus
+import com.appautomation.domain.daily.Stage
+import com.appautomation.domain.daily.StageSummary
+import com.appautomation.domain.daily.StageToggles
+import com.appautomation.domain.daily.TaskProgress
+import com.appautomation.domain.daily.TaskStatusDerivation
+import com.appautomation.service.AppLauncher
+import com.appautomation.service.AutomationManager
+import com.appautomation.service.daily.DailyRunManager
+import com.appautomation.util.DateKeys
+import com.appautomation.util.PermissionHelper
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** Everything the "Hari ini" screen renders. */
+data class TodayUiState(
+    val date: String = DateKeys.today(),
+    val loading: Boolean = true,
+    val error: String? = null,
+    val fromCache: Boolean = false,
+    val tasks: List<DailyTask> = emptyList(),
+    val effective: Map<String, TaskProgress> = emptyMap(),
+    val reasons: Map<String, String> = emptyMap(),
+    val installed: Set<String> = emptySet(),
+    val permissionsOk: Boolean = false,
+    val runActive: Boolean = false,
+    val otherRunActive: Boolean = false
+) {
+    val isToday: Boolean get() = date == DateKeys.today()
+    val actionable: List<DailyTask> get() = tasks.filter { it.taskType != TaskType.NOTES }
+    val notes: List<DailyTask> get() = tasks.filter { it.taskType == TaskType.NOTES }
+    val progress: RunProgress get() = RunProgress.of(actionable.map { effective[it.id]?.status ?: RunStatus.PENDING })
+    val pendingCount: Int get() = DailyRunPlanner.plan(tasks, effective).size
+    val summaries: List<StageSummary> get() = DailyRunPlanner.summarize(tasks, effective)
+    fun tasksOf(stage: Stage): List<DailyTask> = tasks.filter { DailyRunPlanner.stageOf(it.taskType) == stage }
+    fun status(task: DailyTask): RunStatus = effective[task.id]?.status ?: RunStatus.PENDING
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class TodayViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val taskRepository: DailyTaskRepository,
+    private val statusRepository: TaskStatusRepository,
+    private val launcher: AppLauncher,
+    private val dailyRunManager: DailyRunManager,
+    private val automationManager: AutomationManager
+) : ViewModel() {
+
+    private val _date = MutableStateFlow(DateKeys.today())
+    val date: StateFlow<String> = _date.asStateFlow()
+
+    /** Bumped on resume so installed-state is re-read after manual installs/uninstalls. */
+    private val refresh = MutableStateFlow(0)
+    private val permissions = MutableStateFlow(checkPermissions())
+
+    private sealed class Load {
+        data class Ok(val tasks: List<DailyTask>, val fromCache: Boolean) : Load()
+        data class Err(val message: String) : Load()
+        object Loading : Load()
+    }
+
+    private val loads = _date.flatMapLatest { d ->
+        taskRepository.observeTasks(d)
+            .map<DailyTaskRepository.TaskSnapshot, Load> { Load.Ok(it.tasks, it.fromCache) }
+            .onStart { emit(Load.Loading) }
+            .catch { emit(Load.Err(it.localizedMessage ?: "Tidak bisa memuat task")) }
+    }
+
+    private val statuses = _date.flatMapLatest { statusRepository.observeByDate(it) }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        _date, loads, statuses, refresh, permissions, dailyRunManager.state, automationManager.automationState
+    ) { values ->
+        val d = values[0] as String
+        val load = values[1] as Load
+        @Suppress("UNCHECKED_CAST")
+        val stored = values[2] as List<com.appautomation.data.model.TaskRunStatus>
+        val perms = values[4] as Boolean
+        val daily = values[5] as com.appautomation.service.daily.DailyRunState
+        val otherRunning = automationManager.isRunning() && !daily.isActive
+        when (load) {
+            Load.Loading -> TodayUiState(date = d, loading = true, permissionsOk = perms, runActive = daily.isActive, otherRunActive = otherRunning)
+            is Load.Err -> TodayUiState(date = d, loading = false, error = load.message, permissionsOk = perms, runActive = daily.isActive, otherRunActive = otherRunning)
+            is Load.Ok -> {
+                val installed = withContext(Dispatchers.IO) {
+                    load.tasks.map { it.packageName }.filter { it.isNotBlank() && launcher.isAppInstalled(it) }.toSet()
+                }
+                val storedMap = stored.associate { it.taskId to it.toProgress() }
+                val reasons = stored.filter { !it.errorMessage.isNullOrBlank() }.associate { it.taskId to it.errorMessage!! }
+                TodayUiState(
+                    date = d, loading = false, fromCache = load.fromCache, tasks = load.tasks,
+                    effective = TaskStatusDerivation.deriveAll(load.tasks, storedMap, installed),
+                    reasons = reasons, installed = installed, permissionsOk = perms,
+                    runActive = daily.isActive, otherRunActive = otherRunning
+                )
+            }
+        }
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
+
+    fun setDate(d: String) { _date.value = d }
+    fun shiftDate(days: Int) { _date.value = DateKeys.shift(_date.value, days) }
+    fun goToday() { _date.value = DateKeys.today() }
+
+    /** Call on ON_RESUME: re-check installed packages and permissions. */
+    fun refresh() {
+        refresh.value++
+        permissions.value = checkPermissions()
+    }
+
+    fun reload() { val d = _date.value; _date.value = ""; _date.value = d }
+
+    suspend fun startRun(toggles: StageToggles): DailyRunManager.StartResult =
+        dailyRunManager.start(_date.value, toggles)
+
+    suspend fun retry(task: DailyTask): DailyRunManager.StartResult =
+        dailyRunManager.start(_date.value, StageToggles(), onlyTaskIds = setOf(task.id))
+
+    suspend fun retryAllFailed(): DailyRunManager.StartResult {
+        val s = uiState.value
+        val ids = s.actionable.filter { s.status(it) == RunStatus.FAILED || s.status(it) == RunStatus.NEEDS_MANUAL }.map { it.id }.toSet()
+        return dailyRunManager.start(_date.value, StageToggles(), onlyTaskIds = ids)
+    }
+
+    /** Operator finished it by hand (update / rating cannot be verified from the phone). */
+    fun markDone(task: DailyTask) = viewModelScope.launch { statusRepository.markDone(task) }
+
+    fun resetStatus(task: DailyTask) = viewModelScope.launch { statusRepository.reset(task) }
+
+    private fun checkPermissions(): Boolean =
+        PermissionHelper.isAccessibilityServiceEnabled(context) && PermissionHelper.hasUsageStatsPermission(context)
+}
