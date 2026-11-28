@@ -1,6 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -264,10 +265,15 @@ fun AppSelectionScreen(
                                                 onClick = {
                                                     // Set batch index and start
                                                     viewModel.setBatchIndex(batchIndex)
-                                                    if (viewModel.startAutomation()) {
-                                                        val intent = Intent(context, AutomationForegroundService::class.java)
-                                                        context.startForegroundService(intent)
-                                                        onNavigateToMonitoring()
+                                                    when (viewModel.startAutomation()) {
+                                                        AppSelectionViewModel.StartResult.STARTED -> {
+                                                            val intent = Intent(context, AutomationForegroundService::class.java)
+                                                            context.startForegroundService(intent)
+                                                            onNavigateToMonitoring()
+                                                        }
+                                                        AppSelectionViewModel.StartResult.BUSY ->
+                                                            Toast.makeText(context, "Masih ada proses berjalan. Hentikan dulu di layar Monitor.", Toast.LENGTH_SHORT).show()
+                                                        AppSelectionViewModel.StartResult.EMPTY -> Unit
                                                     }
                                                 },
                                                 modifier = Modifier.height(36.dp),

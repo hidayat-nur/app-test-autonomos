@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.appautomation.data.model.AppInfo
 import com.appautomation.data.model.AppSortOption
 import com.appautomation.data.model.AppTask
+import com.appautomation.data.repository.TestedTodayStore
 import com.appautomation.service.AppLauncher
 import com.appautomation.service.AutomationManager
 import com.appautomation.util.Constants
@@ -24,8 +25,12 @@ import javax.inject.Inject
 class AppSelectionViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appLauncher: AppLauncher,
-    private val automationManager: AutomationManager
+    private val automationManager: AutomationManager,
+    private val testedTodayStore: TestedTodayStore
 ) : ViewModel() {
+
+    /** Outcome of a Test start request, so the screen can explain why nothing happened. */
+    enum class StartResult { STARTED, EMPTY, BUSY }
     
     companion object {
         private const val PREF_SELECTED_APPS = "selected_apps"
@@ -61,8 +66,8 @@ class AppSelectionViewModel @Inject constructor(
     private val _sortOption = MutableStateFlow(AppSortOption.INSTALL_OLDEST)
     val sortOption: StateFlow<AppSortOption> = _sortOption.asStateFlow()
     
-    private val _testedAppsToday = MutableStateFlow<Set<String>>(emptySet())
-    val testedAppsToday: StateFlow<Set<String>> = _testedAppsToday.asStateFlow()
+    // B7: marked by AutomationManager when an app's run actually completes.
+    val testedAppsToday: StateFlow<Set<String>> = testedTodayStore.tested
     
     init {
         // Prefs reads do disk I/O; keep them off the main thread. Order matters:
@@ -95,33 +100,11 @@ class AppSelectionViewModel @Inject constructor(
     }
     
     private fun loadTestedAppsToday() {
-        val today = getTodayDate()
-        val lastTestDate = prefs.getString(Constants.PREF_LAST_TEST_DATE, "")
-        
-        if (today == lastTestDate) {
-            // Same day - load tested apps
-            val tested = prefs.getStringSet(Constants.PREF_TESTED_APPS_TODAY, emptySet()) ?: emptySet()
-            _testedAppsToday.value = tested
-        } else {
-            // New day - clear tested apps and reset batch index so user starts fresh each day
-            _testedAppsToday.value = emptySet()
+        // New day → the store clears itself; we also restart from batch 1.
+        if (testedTodayStore.refresh()) {
             _currentBatchIndex.value = 0
-            prefs.edit().apply {
-                putStringSet(Constants.PREF_TESTED_APPS_TODAY, emptySet())
-                putString(Constants.PREF_LAST_TEST_DATE, today)
-                putInt(Constants.PREF_CURRENT_BATCH_INDEX, 0)
-                apply()
-            }
+            prefs.edit().putInt(Constants.PREF_CURRENT_BATCH_INDEX, 0).apply()
         }
-    }
-    
-    private fun getTodayDate(): String {
-        val calendar = java.util.Calendar.getInstance()
-        return "%04d-%02d-%02d".format(
-            calendar.get(java.util.Calendar.YEAR),
-            calendar.get(java.util.Calendar.MONTH) + 1,
-            calendar.get(java.util.Calendar.DAY_OF_MONTH)
-        )
     }
     
     fun loadInstalledApps(includeSystemApps: Boolean = false) {
@@ -238,10 +221,13 @@ class AppSelectionViewModel @Inject constructor(
         _searchQuery.value = query
     }
     
-    fun startAutomation(): Boolean {
+    fun startAutomation(): StartResult {
+        // B5: never stack a Test run on top of a running Test/Rating batch.
+        if (automationManager.isRunning()) return StartResult.BUSY
+
         val allTasks = _selectedApps.value.values.toList()
         if (allTasks.isEmpty()) {
-            return false
+            return StartResult.EMPTY
         }
         
         // Get current batch
@@ -250,14 +236,12 @@ class AppSelectionViewModel @Inject constructor(
             // No more batches - reset to beginning
             _currentBatchIndex.value = 0
             prefs.edit().putInt(Constants.PREF_CURRENT_BATCH_INDEX, 0).apply()
-            return false
+            return StartResult.EMPTY
         }
         
-        // Mark current batch as tested today
-        markAppsAsTested(batchTasks.map { it.packageName }.toSet())
-        
+        // B7: "tested today" is now written by AutomationManager per completed app.
         automationManager.startAutomation(batchTasks)
-        return true
+        return StartResult.STARTED
     }
     
     private fun getCurrentBatch(allTasks: List<AppTask>): List<AppTask> {
@@ -295,21 +279,8 @@ class AppSelectionViewModel @Inject constructor(
         return _currentBatchIndex.value < totalBatches - 1
     }
     
-    fun markAppsAsTested(packageNames: Set<String>) {
-        val currentTested = _testedAppsToday.value.toMutableSet()
-        currentTested.addAll(packageNames)
-        _testedAppsToday.value = currentTested
-        
-        val today = getTodayDate()
-        prefs.edit().apply {
-            putStringSet(Constants.PREF_TESTED_APPS_TODAY, currentTested)
-            putString(Constants.PREF_LAST_TEST_DATE, today)
-            apply()
-        }
-    }
-    
     fun isAppTestedToday(packageName: String): Boolean {
-        return _testedAppsToday.value.contains(packageName)
+        return testedAppsToday.value.contains(packageName)
     }
 
     /**

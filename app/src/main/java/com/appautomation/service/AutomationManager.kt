@@ -6,6 +6,7 @@ import com.appautomation.R
 import com.appautomation.data.model.AppTask
 import com.appautomation.data.model.AutomationLog
 import com.appautomation.data.repository.AppRepository
+import com.appautomation.data.repository.TestedTodayStore
 import com.appautomation.util.ReviewPicker
 import com.appautomation.util.SoundPlayer
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,7 +22,8 @@ class AutomationManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appLauncher: AppLauncher,
     private val appMonitor: AppMonitor,
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val testedTodayStore: TestedTodayStore
 ) {
 
     companion object {
@@ -198,6 +200,8 @@ class AutomationManager @Inject constructor(
 
                 if (isActive) {
                     completedCount++
+                    // B7: only a run that actually finished counts as "tested today".
+                    testedTodayStore.markTested(appTask.packageName)
 
                     // Log success
                     repository.logAutomation(
@@ -333,10 +337,15 @@ class AutomationManager @Inject constructor(
      * positive review). Sequential, best-effort: a failed app is logged and the
      * batch continues. Reuses automationJob so the existing Stop button works.
      */
-    fun startRatingAll(apps: List<AppTask>) {
+    fun startRatingAll(apps: List<AppTask>): Boolean {
         if (apps.isEmpty()) {
             Log.w(TAG, "No apps to rate")
-            return
+            return false
+        }
+        // B5: refuse to start while a Test/Rating batch is still running.
+        if (isRunning()) {
+            Log.w(TAG, "Rating refused: another run is active")
+            return false
         }
 
         resetForNewRun() // reset flags/interactions; launchRun-style join below
@@ -361,6 +370,7 @@ class AutomationManager @Inject constructor(
                 _automationState.value = AutomationState.Error(e.message ?: "Unknown error")
             }
         }
+        return true
     }
 
     private suspend fun CoroutineScope.runRating(apps: List<AppTask>, templates: List<String>) {
