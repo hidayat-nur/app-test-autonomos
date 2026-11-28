@@ -1,21 +1,9 @@
-# TODO — Fase 2 Agen Layar (checklist eksekusi; detail di `tasks/plan.md`)
+# TODO — Fase 2 Agen Layar (disederhanakan; detail di `tasks/plan.md`)
 
-## Fondasi (paralel aman)
-- [x] T1 domain/agent: AgentAction, AgentResponseParser, AgentGuard, ScreenDigest + ≥20 unit test
-- [x] T2 DeepSeekClient + AgentPrompt + AgentRequestBuilder + BuildConfig key (local.properties)
-- [ ] T5 DeviceProfile (DataStore) + layar Izin "Profil daftar akun" + kartu izin SMS
-
-## Login AI
-- [x] T3 Observation (digest + screenshot API≥30) + ScreenAgent loop + AgentLoopPolicy test
-- [x] T4 LoginStep → agen; Room v3 agent_steps + migrasi + schema 3.json; Riwayat "AI n langkah · ≈Rp"
-- [ ] CHECKPOINT 2 (A71): OREBITRA & Platinum via agen; Liqaa regresi 0 API
-
-## Daftar otomatis
-- [ ] T6 OtpSmsReceiver + wait_otp + test ekstraksi kode
-- [ ] T7 RegisterStep + ChooseGoogleAccount (scope gms) + wiring InstallStep
-- [ ] T8 generatedCredentials tersimpan + "Lihat login" + pakai ulang hari berikutnya
-
-## Penutup
-- [ ] T9 uji A71 (daftar uji di `tasks/uji-hp.md` §Fase 2) + perbaikan
-- [ ] CHECKPOINT 3 owner: hasil + biaya/app
-- [ ] T10 review 5 sumbu, lint, SPEC.md §F3, memori handoff
+- [x] T1–T4 login dengan AI (domain, klien DeepSeek, loop + screenshot, LoginStep → agen, Room v3, Riwayat)
+- [x] Fix A71: tunggu layar berubah; captcha via type_text
+- [ ] S1 uji login AI di A71: Platinum, OREBITRA, Liqaa regresi
+- [ ] S2 daftar dengan AI (Google → email → manual), profil otomatis, hapus aksi OTP/pilih akun
+- [ ] S3 akun hasil daftar di "Lihat login" + dipakai ulang
+- [ ] S4 (nanti) AI untuk langkah lain yang terbukti sering mentok
+- [ ] S5 review 5 sumbu, lint, memori
