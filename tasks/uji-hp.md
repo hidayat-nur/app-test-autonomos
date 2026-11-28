@@ -69,3 +69,19 @@ dijalankan per task lewat pemicu debug.
 
 Teks tombol dialog Samsung (Android 13): "Oke" — sudah ada di kamus `UNINSTALL_CONFIRM`. HP merek lain bisa berbeda;
 bila tidak cocok kartu jadi merah "Tombol konfirmasi hapus tidak ditemukan" dan pipeline lanjut.
+
+## Tahap Rating di HP asli · A71, 28 Nov 2026 22.34–22.43
+
+- App task Rating hari itu berstatus **Akses Awal** (uji tertutup): Play hanya menyediakan **"Masukan pribadi untuk developer"**
+  (bintang + teks, hanya dilihat developer), bukan ulasan publik.
+- Tidak satu pun dari 9 app Rating terpasang di A71 → tanpa dipasang dulu, semua task Rating akan **merah** ("App tidak terpasang").
+- Bug yang ditemukan & diperbaiki (commit di atas): bintang diketuk di luar layar; ketuk buta dekat tombol Uninstal; teks ulasan
+  dianggap gagal karena penghitung terlambat; dialog "Terima kasih" dianggap gagal.
+
+| App | Hasil | Bukti |
+|---|---|---|
+| LoketPro (dipasang untuk uji) | **Selesai**, 5 bintang + ulasan template | Halaman Play: "Masukan pribadi Anda · Bordertech 0019 · Nilai bintang 5.0 · 28/11/26" |
+| LoketPro dijalankan ulang | **Selesai** tanpa kirim ulang ("sudah diulas") | log |
+| WASIAT (dipasang untuk uji) | **Selesai** dalam ±4 detik setelah halaman terbuka | Halaman Play: "Masukan pribadi Anda · Bordertech 0019" |
+
+LoketPro dan WASIAT dibiarkan terpasang di A71.

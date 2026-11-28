@@ -9,3 +9,4 @@
 - [x] S5 review 5 sumbu (0 kritis; 8 penting diperbaiki di b53f2bf kecuali API key di APK → keputusan owner), lint 0 error, memori
 
 - [x] Uji tahap Hapus di A71: 2 app (dipasang dari Play lalu dihapus) → "Oke" otomatis, Selesai, 4 detik total
+- [x] Uji tahap Rating di A71: diperbaiki (5 bug), LoketPro + WASIAT masukan pribadi 5★ terkirim; 7 app Rating lain belum terpasang di A71
