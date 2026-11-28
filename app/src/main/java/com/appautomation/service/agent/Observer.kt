@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import android.view.Display
 import androidx.annotation.RequiresApi
+import androidx.core.graphics.scale
 import com.appautomation.domain.agent.ScreenDigest
 import com.appautomation.service.AutomationAccessibilityService
 import com.appautomation.service.daily.DailyRunTimings
@@ -68,7 +69,7 @@ object Observer {
         return withContext(Dispatchers.Default) {
             try {
                 val scale = IMAGE_WIDTH.toFloat() / bitmap.width
-                val scaled = Bitmap.createScaledBitmap(bitmap, IMAGE_WIDTH, (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+                val scaled = bitmap.scale(IMAGE_WIDTH, (bitmap.height * scale).toInt().coerceAtLeast(1))
                 val out = ByteArrayOutputStream()
                 scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
                 if (scaled !== bitmap) scaled.recycle()

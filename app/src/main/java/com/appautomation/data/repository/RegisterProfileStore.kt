@@ -2,6 +2,7 @@ package com.appautomation.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.appautomation.domain.agent.RegisterProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +41,9 @@ class RegisterProfileStore @Inject constructor(@ApplicationContext context: Cont
     }
 
     private fun save(p: RegisterProfile) {
-        prefs.edit().putString(K_NAME, p.name).putString(K_USER, p.username).putString(K_PASS, p.password)
-            .putString(K_EMAIL, p.email).apply()
+        prefs.edit {
+            putString(K_NAME, p.name); putString(K_USER, p.username); putString(K_PASS, p.password); putString(K_EMAIL, p.email)
+        }
     }
 
     private companion object {
