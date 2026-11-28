@@ -7,7 +7,7 @@
 
 ## Login AI
 - [x] T3 Observation (digest + screenshot API≥30) + ScreenAgent loop + AgentLoopPolicy test
-- [ ] T4 LoginStep → agen; Room v3 agent_steps + migrasi + schema 3.json; Riwayat "AI n langkah · ≈Rp"
+- [x] T4 LoginStep → agen; Room v3 agent_steps + migrasi + schema 3.json; Riwayat "AI n langkah · ≈Rp"
 - [ ] CHECKPOINT 2 (A71): OREBITRA & Platinum via agen; Liqaa regresi 0 API
 
 ## Daftar otomatis

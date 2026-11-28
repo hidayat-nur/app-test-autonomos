@@ -1,7 +1,9 @@
 package com.appautomation.service.daily
 
 import com.appautomation.data.model.DailyTask
+import com.appautomation.domain.agent.AgentGoal
 import com.appautomation.domain.daily.LoginState
+import com.appautomation.service.agent.ScreenAgent
 
 /** Outcome of one pipeline step. Reasons are operator-facing Indonesian sentences. */
 sealed class StepResult {
@@ -18,7 +20,11 @@ class StepContext(
     val isInstalled: (String) -> Boolean,
     val openUrlInChrome: (String) -> Boolean,
     /** Called when the step moves to a new sub-step, for the progress UI/notification. */
-    val onStep: (String) -> Unit
+    val onStep: (String) -> Unit,
+    /** Screen agent (fase 2) for this run, or null when no API key is configured. */
+    val agentFactory: (() -> ScreenAgent)? = null,
+    /** Persists one agent step as it happens. */
+    val onAgentStep: suspend (AgentGoal, ScreenAgent.AgentStep) -> Unit = { _, _ -> }
 )
 
 interface PipelineStep {

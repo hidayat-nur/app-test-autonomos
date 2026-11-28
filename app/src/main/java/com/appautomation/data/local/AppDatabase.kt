@@ -7,13 +7,14 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.appautomation.data.model.AgentStepLog
 import com.appautomation.data.model.AutomationLog
 import com.appautomation.data.model.AutomationSession
 import com.appautomation.data.model.TaskRunStatus
 
 @Database(
-    entities = [AutomationSession::class, AutomationLog::class, TaskRunStatus::class],
-    version = 2,
+    entities = [AutomationSession::class, AutomationLog::class, TaskRunStatus::class, AgentStepLog::class],
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(RunStatusConverters::class)
@@ -21,6 +22,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun automationDao(): AutomationDao
     abstract fun taskRunStatusDao(): TaskRunStatusDao
+    abstract fun agentStepDao(): AgentStepDao
 
     companion object {
         @Volatile
@@ -40,6 +42,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 -> v3 (fase 2): agent_steps trail + generated credentials on task_run_status (mirrors schemas/…/3.json). */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `task_run_status` ADD COLUMN `generatedCredentials` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `agent_steps` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` TEXT NOT NULL, `date` TEXT NOT NULL, " +
+                        "`goal` TEXT NOT NULL, `stepNo` INTEGER NOT NULL, `action` TEXT NOT NULL, `verdict` TEXT NOT NULL, " +
+                        "`tokensIn` INTEGER NOT NULL, `tokensOut` INTEGER NOT NULL, `latencyMs` INTEGER NOT NULL, `at` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_agent_steps_taskId` ON `agent_steps` (`taskId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_agent_steps_date` ON `agent_steps` (`date`)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -48,7 +65,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "app_automation_database"
                 )
                     // Task status must survive upgrades (SPEC §8): explicit migrations only.
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance

@@ -1,6 +1,7 @@
 package com.appautomation.di
 
 import android.content.Context
+import com.appautomation.data.local.AgentStepDao
 import com.appautomation.data.local.AppDatabase
 import com.appautomation.data.local.AutomationDao
 import com.appautomation.data.local.TaskRunStatusDao
@@ -31,5 +32,11 @@ object DatabaseModule {
     @Singleton
     fun provideTaskRunStatusDao(database: AppDatabase): TaskRunStatusDao {
         return database.taskRunStatusDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideAgentStepDao(database: AppDatabase): AgentStepDao {
+        return database.agentStepDao()
     }
 }

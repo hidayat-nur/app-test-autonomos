@@ -1,6 +1,8 @@
 package com.appautomation.service.daily.steps
 
 import android.util.Log
+import com.appautomation.domain.agent.AgentGoal
+import com.appautomation.domain.agent.FieldRole
 import com.appautomation.domain.daily.LoginFormHeuristics
 import com.appautomation.domain.daily.LoginScreen
 import com.appautomation.domain.daily.LoginState
@@ -9,11 +11,13 @@ import com.appautomation.service.daily.PipelineStep
 import com.appautomation.service.daily.ScreenActions
 import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
+import com.appautomation.service.agent.ScreenAgent
 import kotlinx.coroutines.delay
 
 /**
- * Best-effort username/password login (SPEC §F3). The app being installed is the goal; a
- * login that cannot be recognised yields NEEDS_MANUAL, never FAILED.
+ * Best-effort username/password login (SPEC §F3): the free heuristics first, then — when the form
+ * was not recognised and the app is still in front — the screen agent (spec fase 2). A login that
+ * cannot be completed yields NEEDS_MANUAL, never FAILED.
  */
 class LoginStep : PipelineStep {
 
@@ -22,9 +26,51 @@ class LoginStep : PipelineStep {
         private const val ROUNDS = 5
         private const val PERMISSION_CONTROLLER = "com.google.android.permissioncontroller"
         private const val PACKAGE_INSTALLER = "com.android.packageinstaller"
+
+        /**
+         * The agent only helps where recognition failed: not when the app never opened, not when the
+         * credentials were typed and refused (LoginState.FAILED — AI cannot fix a wrong password).
+         */
+        fun agentShouldTakeOver(heuristic: StepResult, appInFront: Boolean): Boolean =
+            appInFront && heuristic is StepResult.NeedsManual && heuristic.step == "login" && heuristic.loginState == LoginState.NEEDS_MANUAL
+
+        fun agentReason(reason: String, steps: Int): String = "Login AI: $steps langkah, berhenti: $reason"
+
+        /** Roles the device can fill from "user:pass". The username doubles as email/phone, whichever the form asks. */
+        fun rolesFor(username: String, password: String): Set<FieldRole> = buildSet {
+            if (username.isNotEmpty()) { add(FieldRole.USERNAME); add(FieldRole.EMAIL); add(FieldRole.PHONE) }
+            if (password.isNotEmpty()) add(FieldRole.PASSWORD)
+        }
     }
 
     override suspend fun run(ctx: StepContext): StepResult {
+        val first = heuristic(ctx)
+        val factory = ctx.agentFactory ?: return first
+        if (!agentShouldTakeOver(first, appInFront = ctx.screen.currentPackage() == ctx.task.packageName)) return first
+        Log.d(TAG, "heuristics gave up (${first}); handing over to the screen agent")
+        val task = ctx.task
+        val outcome = factory().run(
+            ScreenAgent.Request(
+                goal = AgentGoal.LOGIN, appName = task.appName, packageName = task.packageName,
+                availableRoles = rolesFor(task.credentialUsername, task.credentialPassword),
+                filler = { role ->
+                    when (role) {
+                        FieldRole.USERNAME, FieldRole.EMAIL, FieldRole.PHONE -> task.credentialUsername
+                        FieldRole.PASSWORD -> task.credentialPassword
+                        else -> null
+                    }
+                },
+                onStep = ctx.onStep,
+                onLog = { step -> ctx.onAgentStep(AgentGoal.LOGIN, step) }
+            )
+        )
+        return when (outcome) {
+            is ScreenAgent.Outcome.Success -> StepResult.Done(LoginState.DONE)
+            is ScreenAgent.Outcome.Failure -> StepResult.NeedsManual("login", agentReason(outcome.reason, outcome.steps), LoginState.NEEDS_MANUAL)
+        }
+    }
+
+    private suspend fun heuristic(ctx: StepContext): StepResult {
         val task = ctx.task
         val pkg = task.packageName
         ctx.onStep("Membuka app untuk login")

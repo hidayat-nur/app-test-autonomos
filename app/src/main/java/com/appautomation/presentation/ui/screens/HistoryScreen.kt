@@ -97,7 +97,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = hiltViewModel()) {
                         items(rows, key = { it.taskId }) { row ->
                             TaskCard(
                                 title = row.appName.ifBlank { row.packageName },
-                                subtitle = "${stageName(row.taskType)} · ${row.packageName}",
+                                subtitle = listOfNotNull("${stageName(row.taskType)} · ${row.packageName}", state.agentByTask[row.taskId]).joinToString("\n"),
                                 status = row.status,
                                 reason = row.errorMessage
                             )

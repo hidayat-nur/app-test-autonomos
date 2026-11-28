@@ -23,7 +23,14 @@ data class TaskRunStatus(
     val step: String? = null,      // last step label, e.g. "install:wait"
     val errorMessage: String? = null,
     val attempts: Int = 0,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** "user:pass" created by the register agent (fase 2); shown under "Lihat login", reused next day. */
+    val generatedCredentials: String? = null
 ) {
     fun toProgress() = TaskProgress(status, loginState)
+
+    /** Never print a credential (data-class toString would). */
+    override fun toString(): String =
+        "TaskRunStatus(taskId=$taskId, date=$date, status=$status, loginState=$loginState, step=$step, " +
+            "generatedCredentials=${if (generatedCredentials.isNullOrBlank()) "" else "***"})"
 }

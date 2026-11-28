@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import com.appautomation.R
 import com.appautomation.data.model.DailyTask
+import com.appautomation.data.repository.AgentStepRepository
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.domain.daily.DailyRunPlanner
@@ -20,6 +21,8 @@ import com.appautomation.domain.daily.TaskStatusDerivation
 import com.appautomation.service.AppLauncher
 import com.appautomation.service.AutomationAccessibilityService
 import com.appautomation.service.RunLock
+import com.appautomation.service.agent.DeepSeekClient
+import com.appautomation.service.agent.ScreenAgent
 import com.appautomation.service.daily.steps.InstallStep
 import com.appautomation.service.daily.steps.RateStep
 import com.appautomation.service.daily.steps.UninstallStep
@@ -76,7 +79,9 @@ class DailyRunManager @Inject constructor(
     private val taskRepository: DailyTaskRepository,
     private val statusRepository: TaskStatusRepository,
     private val launcher: AppLauncher,
-    private val runLock: RunLock
+    private val runLock: RunLock,
+    private val deepSeek: DeepSeekClient,
+    private val agentSteps: AgentStepRepository
 ) {
     companion object {
         private const val TAG = "DailyRunManager"
@@ -211,13 +216,16 @@ class DailyRunManager @Inject constructor(
         val result: StepResult = if (service == null) {
             StepResult.Failed(item.stage.name.lowercase(), "Accessibility service mati di tengah jalan")
         } else {
+            val screen = ScreenActions(service)
             val ctx = StepContext(
                 task = task,
-                screen = ScreenActions(service),
+                screen = screen,
                 launcher = launcher,
                 isInstalled = launcher::isAppInstalled,
                 openUrlInChrome = ::openInChrome,
-                onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } }
+                onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } },
+                agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen) }) else null,
+                onAgentStep = { goal, step -> runCatching { agentSteps.log(task, goal, step) }.onFailure { Log.w(TAG, "agent step log", it) } }
             )
             try {
                 stepFor(item.stage).run(ctx)
