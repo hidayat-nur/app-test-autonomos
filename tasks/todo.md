@@ -1,17 +1,17 @@
 # TODO — Rombak v2 (checklist eksekusi; detail di `tasks/plan.md`)
 
 ## Phase A — Bug & mesin
-- [ ] A1 guard relaunch browser
-- [ ] A2 openUrlSafely + Locale.US
-- [ ] A3 POST_NOTIFICATIONS
-- [ ] A4 guard isRunning + tested-today saat sukses
-- [ ] A5 Room TaskRunStatus
-- [ ] A6 domain login/tombol + test
-- [ ] A7 domain planner/status/progres + test
-- [ ] A8 helper accessibility
-- [ ] A9 steps
-- [ ] A10 DailyRunManager + FG service
-- [ ] Checkpoint A: build + test hijau
+- [x] A1 guard relaunch browser
+- [x] A2 openUrlSafely + Locale.US
+- [x] A3 POST_NOTIFICATIONS
+- [x] A4 guard isRunning + tested-today saat sukses
+- [x] A5 Room TaskRunStatus
+- [x] A6 domain login/tombol + test
+- [x] A7 domain planner/status/progres + test
+- [x] A8 helper accessibility
+- [x] A9 steps
+- [x] A10 DailyRunManager + FG service
+- [x] Checkpoint A: build + test hijau
 
 ## Phase B — Visual
 - [ ] B1 tokens/theme/font
