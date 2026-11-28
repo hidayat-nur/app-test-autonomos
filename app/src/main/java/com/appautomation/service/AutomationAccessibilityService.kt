@@ -76,8 +76,12 @@ class AutomationAccessibilityService : AccessibilityService() {
                 
                 Log.d(TAG, "Window changed: $packageName (target: $currentTargetPackage)")
                 
-                // CRITICAL: Check if it's a BROWSER!
-                if (packageName != null && BROWSER_PACKAGES.contains(packageName)) {
+                // B1: only police the browser while a random-interaction session is
+                // running. Outside a session (no target package) the user — or the
+                // daily pipeline's opt-in step — may legitimately be in Chrome, and
+                // pressing BACK on them closed the Play "Become a tester" page.
+                val sessionActive = currentTargetPackage != null && gestureJob?.isActive == true
+                if (sessionActive && packageName != null && BROWSER_PACKAGES.contains(packageName)) {
                     Log.e(TAG, "🚫 BROWSER DETECTED: $packageName - BLOCKING NOW!")
                     isGesturePaused = true
                     // Route through the shared debounced/single-flighted helper so this
