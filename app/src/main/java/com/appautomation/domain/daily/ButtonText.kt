@@ -19,6 +19,8 @@ object ButtonText {
     val ACCOUNT_SETUP_SKIP = setOf("skip", "lewati", "no thanks", "tidak, terima kasih", "not now", "lain kali", "nanti saja")
     /** Entry buttons on an app's landing page; matched with `contains` ("Sudah punya akun? Masuk"). */
     val LOGIN_ENTRY = setOf("masuk", "login", "log in", "sign in")
+    /** Whole-phrase entry buttons ("Saya sudah punya akun", "Already have an account"); matched with `contains`. */
+    val LOGIN_ENTRY_PHRASES = setOf("sudah punya akun", "already have an account", "have an account", "punya akun? masuk")
     /** "Next" buttons of a two-step login (username first, password on the next page). */
     val LOGIN_NEXT = setOf("lanjut", "lanjutkan", "continue", "next", "berikutnya", "selanjutnya")
 

@@ -97,7 +97,9 @@ object LoginFormHeuristics {
         // never a Google/social button and never a heading like "Masuk ke Akun Liqaa".
         ButtonText.findClickable(nodes, ButtonText.LOGIN_ENTRY, maxHops = 2)?.let { return it }
         val social = nodes.filter { ButtonText.matches(it, ButtonText.GOOGLE_SIGN_IN, contains = true) }.map { it.id }.toSet()
-        return ButtonText.findClickableEndingWith(nodes.filter { it.id !in social }, ButtonText.LOGIN_ENTRY)
+        val nonSocial = nodes.filter { it.id !in social }
+        return ButtonText.findClickableEndingWith(nonSocial, ButtonText.LOGIN_ENTRY)
+            ?: ButtonText.findClickable(nonSocial, ButtonText.LOGIN_ENTRY_PHRASES, contains = true, maxHops = 2)
     }
 
     private fun looksLikePassword(n: NodeSnapshot): Boolean {

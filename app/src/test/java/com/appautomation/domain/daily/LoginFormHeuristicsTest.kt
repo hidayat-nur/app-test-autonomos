@@ -112,4 +112,10 @@ class TwoStepLoginTest {
         val k = LoginFormHeuristics.classify(page) as LoginScreen.PasswordOnly
         org.junit.Assert.assertEquals(3, k.submit?.id)
     }
+
+    @org.junit.Test
+    fun `'Saya sudah punya akun' is an entry button`() {
+        val landing = listOf(NodeSnapshot(0, null), text(1, 900, "Daftar Sekarang", clickable = true), text(2, 1100, "Saya sudah punya akun", clickable = true))
+        org.junit.Assert.assertEquals(2, LoginFormHeuristics.findEntryButton(landing)?.id)
+    }
 }
