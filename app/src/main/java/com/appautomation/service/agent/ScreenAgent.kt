@@ -10,6 +10,7 @@ import com.appautomation.domain.agent.AgentResponseParser
 import com.appautomation.domain.agent.DoneOutcome
 import com.appautomation.domain.agent.ScreenDigest
 import com.appautomation.domain.agent.FieldRole
+import com.appautomation.domain.agent.InputCommit
 import com.appautomation.domain.agent.ScrollDir
 import com.appautomation.service.AutomationAccessibilityService
 import com.appautomation.service.daily.DailyRunTimings
@@ -132,10 +133,12 @@ class ScreenAgent(
                     val value = (if (action.role == FieldRole.OTP) otp else null) ?: req.filler(action.role)
                     if (value.isNullOrEmpty()) { policy.recordRejected(action, "nilai ${action.role.name.lowercase()} tidak tersedia"); continue }
                     if (!screen.setText(obs.screen, e.node, value)) { policy.recordRejected(action, "field tidak bisa diisi"); continue }
+                    if (InputCommit.commitWithEnter(obs.digest, e.id)) screen.commitInput(obs.screen, e.node)
                 }
                 is AgentAction.TypeText -> {
                     val e = obs.digest.find(action.node) ?: continue
                     if (!screen.setText(obs.screen, e.node, action.text)) { policy.recordRejected(action, "field tidak bisa diisi"); continue }
+                    if (InputCommit.commitWithEnter(obs.digest, e.id)) screen.commitInput(obs.screen, e.node)
                 }
                 is AgentAction.Scroll -> if (action.dir == ScrollDir.DOWN) screen.scrollDown() else service.scrollUp()
                 AgentAction.Back -> screen.pressBack()

@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.appautomation.domain.daily.Bounds
 import com.appautomation.domain.daily.ButtonText
 import com.appautomation.domain.daily.NodeSnapshot
@@ -37,12 +38,20 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
         service.rootInActiveWindow?.packageName?.toString()
     } catch (e: Exception) { null }
 
-    /** Walk every interactive window (dialogs included), active window first. */
+    /**
+     * Walk every interactive window (dialogs included), active window first. Skipped: the keyboard
+     * (its keys misled the agent on OREBITRA) and this app's own overlay windows (timer bubble).
+     */
     fun snapshot(): Screen {
         val roots = mutableListOf<AccessibilityNodeInfo>()
         try {
-            service.rootInActiveWindow?.let { roots.add(it) }
-            service.windows?.forEach { w -> w.root?.let { r -> if (roots.none { it == r }) roots.add(r) } }
+            val own = service.packageName
+            service.rootInActiveWindow?.let { if (it.packageName?.toString() != own) roots.add(it) }
+            service.windows?.forEach { w ->
+                if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return@forEach
+                // Our own floating bubble (⏸️/⛔) must never be read or tapped: the agent once stopped the run with it (A71).
+                w.root?.let { r -> if (r.packageName?.toString() != own && roots.none { it == r }) roots.add(r) }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "windows unavailable", e)
         }
@@ -134,6 +143,25 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
     }
 
     fun pressBack() = service.pressBack()
+
+    fun isKeyboardShown(): Boolean = try {
+        service.windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+    } catch (e: Exception) { false }
+
+    /**
+     * Confirm typed text with the keyboard's Enter (API 30+ ACTION_IME_ENTER), for game-engine input
+     * overlays. Falls back to Back, which at least closes the keyboard so the screen can be seen.
+     */
+    suspend fun commitInput(screen: Screen, node: NodeSnapshot) {
+        val live = screen.live(node)
+        val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && live != null &&
+            try { live.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) } catch (e: Exception) { false }
+        delay(500)
+        if (!entered || isKeyboardShown()) {
+            if (isKeyboardShown()) pressBack()
+        }
+        Log.d(TAG, "commitInput enter=$entered keyboard=${isKeyboardShown()}")
+    }
 
     fun scrollDown() = service.scrollDown()
 
