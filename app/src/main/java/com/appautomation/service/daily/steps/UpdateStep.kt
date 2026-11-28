@@ -12,7 +12,11 @@ import com.appautomation.service.daily.StepResult
 class UpdateStep : PipelineStep {
     override suspend fun run(ctx: StepContext): StepResult {
         val pkg = ctx.task.packageName
-        if (!ctx.isInstalled(pkg)) return StepResult.Failed("update", "App belum terpasang, tidak bisa di-update")
+        // Not on the phone yet: a fresh install from Play is the latest version, which is what "update" wants (audit R4).
+        if (!ctx.isInstalled(pkg)) {
+            ctx.onStep("Belum terpasang, memasang versi terbaru")
+            return ensureInstalled(ctx) ?: StepResult.Done()
+        }
         ctx.onStep("Membuka Play Store")
         if (!ctx.launcher.openInPlayStore(pkg)) return StepResult.Failed("update", "Play Store tidak bisa dibuka")
 

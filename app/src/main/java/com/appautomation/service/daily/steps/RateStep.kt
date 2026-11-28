@@ -14,7 +14,11 @@ class RateStep(
 ) : PipelineStep {
     override suspend fun run(ctx: StepContext): StepResult {
         val pkg = ctx.task.packageName
-        if (!ctx.isInstalled(pkg)) return StepResult.Failed("rating", "App tidak terpasang, Play Store tidak mengizinkan rating")
+        // Play only lets installed apps be rated: install first instead of skipping the task (audit R4).
+        if (!ctx.isInstalled(pkg)) {
+            ctx.onStep("Memasang dulu agar bisa diberi rating")
+            ensureInstalled(ctx)?.let { r -> return if (r is StepResult.Failed) StepResult.Failed("rating", "Belum terpasang dan gagal dipasang: ${r.reason}") else r }
+        }
         val service = AutomationAccessibilityService.getInstance()
             ?: return StepResult.Failed("rating", "Accessibility service tidak aktif")
         ctx.onStep("Membuka Play Store")
