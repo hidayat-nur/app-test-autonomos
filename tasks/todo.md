@@ -2,7 +2,7 @@
 
 - [x] T1–T4 login dengan AI (domain, klien DeepSeek, loop + screenshot, LoginStep → agen, Room v3, Riwayat)
 - [x] Fix A71: tunggu layar berubah; captcha via type_text
-- [ ] S1 uji login AI di A71: Platinum, OREBITRA, Liqaa regresi
+- [x] S1 uji login AI di A71: Platinum Selesai (≈Rp 39), OREBITRA → manual (≈Rp 52), Liqaa 0 AI — `tasks/uji-hp.md` §Fase 2
 - [ ] S2 daftar dengan AI (Google → email → manual), profil otomatis, hapus aksi OTP/pilih akun
 - [ ] S3 akun hasil daftar di "Lihat login" + dipakai ulang
 - [ ] S4 (nanti) AI untuk langkah lain yang terbukti sering mentok

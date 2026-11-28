@@ -25,3 +25,19 @@ Siapkan: 1 HP tester dengan Chrome + Play Store login akun tester, tanggal denga
 | 15 | HP kecil / font besar (setelan aksesibilitas 1.3×) | Tidak ada teks terpotong di Hari ini & Progres | |
 
 Catat yang gagal + screenshot → masuk ke sesi berikutnya sebagai temuan.
+
+## Fase 2 — Login dengan AI (DeepSeek) · A71, 28 Nov 2026 malam
+
+Cara uji: kartu "Perlu manual" → **Coba lagi** (tahap Install + login). Rating/Hapus tidak disentuh.
+
+| App | Sebelum (v2) | Dengan AI | Langkah AI | Biaya |
+|---|---|---|---|---|
+| Liqaa Taaruf | Login heuristik OK | Tetap heuristik, 0 panggilan AI | 0 | Rp 0 |
+| Platinum | "Form login tidak dikenali" (login di menu) | AI buka menu → tombol login → isi → captcha "47WZ9" dijawab benar → **Selesai** | 8 total (3 run) | ≈Rp 39 |
+| OREBITRA (game landscape) | "Form login tidak dikenali" | AI isi email, game hampir tak membuka elemen layar → **Perlu manual** "Login AI: 4 langkah, berhenti: layar tidak berubah" | 14 total (4 run) | ≈Rp 52 |
+| Axolotlku | "Login dikirim tapi form masih tampil" | Tidak diserahkan ke AI (form biasa user+sandi ditolak = cek kredensial) | 0 | Rp 0 |
+
+Catatan:
+- Platinum: tekan Masuk terakhir dilakukan heuristik karena jawaban captcha dari AI masih tersimpan di field; urutan "isi captcha → tekan Masuk" oleh AI diverifikasi di smoke test layar Platinum asli.
+- Bug yang ditemukan & sudah diperbaiki: layar dianggap "tidak berubah" sebelum halaman selesai dimuat; AI mengetik ulang captcha terus; AI membaca tombol keyboard; AI mengetuk tombol ⏸️/⛔ bubble timer app sendiri (pipeline berhenti).
+- Rata-rata 1 detik per langkah AI, screenshot jalan di Android 13.
