@@ -20,9 +20,16 @@
 - [x] B4 RunScreen
 - [x] B5 nav + TestScreen + Izin
 - [x] B6 HistoryScreen
-- [~] CHECKPOINT 1 owner — screenshot emulator di `ss/v2/` (Hari ini light/dark, sheet, progres, selesai, riwayat, test, izin); menunggu ACC owner
+- [~] CHECKPOINT 1 owner — screenshot emulator `ss/v2/` + HP asli `ss/a71/` (Hari ini light/dark, sheet, progres, selesai, riwayat, test, izin); menunggu ACC owner
 
 ## Phase C
 - [x] C1 review 5 sumbu — 10 temuan diperbaiki (commit 11bbeb5..5134e04)
 - [x] C2 lint bersih, hex/fontSize di luar tokens = 0
 - [x] C3 handoff memori + daftar uji HP
+
+## Uji HP asli A71 (28 Nov 2026)
+- [x] Tahap Install: 8/8 terpasang otomatis (opt-in Chrome + Install Play Store)
+- [x] Login otomatis Liqaa (2 langkah) berhasil
+- [ ] Login Axolotlku: form terisi, Masuk terklik, form tetap tampil → cek kredensial
+- [ ] Login OREBITRA (pohon accessibility minim) & Platinum (login di menu) → manual, di luar jangkauan heuristik
+- [ ] Tahap Hapus & Rating di HP asli → owner yang menekan (destruktif/publik)
