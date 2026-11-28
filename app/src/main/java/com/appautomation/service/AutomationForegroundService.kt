@@ -104,7 +104,10 @@ class AutomationForegroundService : Service() {
                         val text = if (task != null) "$stage ${task.appName} (${state.index + 1}/${state.items.size}) · ${state.stepLabel}" else state.stepLabel
                         nm.notify(NOTIFICATION_ID, createNotification(text, state.progress.percent))
                     }
-                    DailyRunState.Phase.PAUSED -> nm.notify(NOTIFICATION_ID, createNotification("Dijeda · ${state.progress.finished}/${state.items.size}", state.progress.percent, isPaused = true))
+                    DailyRunState.Phase.PAUSED -> nm.notify(
+                        NOTIFICATION_ID,
+                        createNotification(state.pauseReason ?: "Dijeda · ${state.progress.finished}/${state.items.size}", state.progress.percent, isPaused = true)
+                    )
                     DailyRunState.Phase.COMPLETED, DailyRunState.Phase.STOPPED, DailyRunState.Phase.ERROR -> {
                         val p = state.progress
                         val text = when (state.phase) {

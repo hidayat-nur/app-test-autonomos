@@ -85,3 +85,16 @@ Kandidat: tombol Install/opt-in/Update tidak ketemu. Dikerjakan hanya bila uji H
   pertama) + kartu bingkai kuning 2 dp dan baris "⚠ Pernah gagal: \"gagal1\"". Kartu tetap di tahapnya. Task NOTES tidak ditandai.
 - AC: unit test pemetaan (paket cocok, NOTES dilewati, catatan kosong → "gagal", DELETED diabaikan); Firestore gagal dibaca → tanpa
   penanda, layar tetap jalan; screenshot A71 light.
+
+## Audit ketahanan "jangan ada app terlewat" (owner 28 Nov malam)
+Celah yang ditemukan (kode dibaca + uji A71) dan perbaikannya:
+- **R1 Prasyarat tiap task.** Wake lock sekarang PARTIAL (layar boleh mati) → saat layar mati/terkunci, Accessibility mati atau
+  internet putus, semua sisa task merah. Perbaikan: layar dijaga menyala selama run (screen wake lock); sebelum tiap task
+  `RunPreflight` (murni, ber-test) memeriksa Accessibility, layar menyala & tak terkunci, internet (tunggu ≤ 60 dtk) → bila
+  gagal, run **dijeda** dengan alasan ("Layar terkunci — buka kunci lalu Lanjutkan"), task belum disentuh tetap Belum.
+- **R2 Batas waktu per task** 12 menit (install/update besar 4 menit + login AI) → FAILED "macet", run lanjut.
+- **R3 Putaran sapu** sekali di akhir: muat ulang task + status, jalankan yang FAILED (bukan Perlu manual) dan task baru yang
+  ditambah di web selama run; progres dihitung per task unik.
+- **R4 Rating/Update pasang dulu** bila app belum terpasang (opt-in + Install, sama seperti tahap Install), baru rating/update.
+- **Di luar cakupan:** AI untuk tombol Play/opt-in (Install 8/8 jalan tanpa AI; dipakai bila uji menunjukkan perlu); lanjut
+  otomatis setelah HP restart.

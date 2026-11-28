@@ -184,7 +184,7 @@ private fun DailyRunContent(
                         DailyRunState.Phase.COMPLETED -> "Selesai"
                         DailyRunState.Phase.STOPPED -> "Dihentikan"
                         DailyRunState.Phase.ERROR -> "Terhenti karena error"
-                        DailyRunState.Phase.PAUSED -> "Dijeda"
+                        DailyRunState.Phase.PAUSED -> if (state.pauseReason != null) "Dijeda otomatis" else "Dijeda"
                         DailyRunState.Phase.PAUSING -> "Menjeda…"
                         else -> state.stage?.label() ?: "Memulai"
                     }
@@ -197,6 +197,10 @@ private fun DailyRunContent(
                             "${state.stepLabel} · ${formatTime(stepSec * 1000)}",
                             style = MaterialTheme.typography.bodyMedium, color = t.onBrand.copy(alpha = 0.85f)
                         )
+                    }
+                    if (state.phase == DailyRunState.Phase.PAUSED && state.pauseReason != null) {
+                        // What the operator must fix before "Lanjutkan" (screen locked, no internet, …).
+                        Text(state.pauseReason, style = MaterialTheme.typography.titleMedium, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.xs))
                     }
                     if (state.phase == DailyRunState.Phase.ERROR && state.errorMessage != null) {
                         Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.xs))

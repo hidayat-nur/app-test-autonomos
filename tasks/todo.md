@@ -10,3 +10,10 @@
 
 - [x] Uji tahap Hapus di A71: 2 app (dipasang dari Play lalu dihapus) → "Oke" otomatis, Selesai, 4 detik total
 - [x] Uji tahap Rating di A71: diperbaiki (5 bug), LoketPro + WASIAT masukan pribadi 5★ terkirim; 7 app Rating lain belum terpasang di A71
+
+## Audit ketahanan
+- [ ] R1 RunPreflight + jeda dengan alasan + layar tetap menyala
+- [ ] R2 batas waktu per task
+- [ ] R3 putaran sapu (FAILED + task baru)
+- [ ] R4 Rating/Update pasang dulu
+- [ ] Uji A71: internet putus di tengah run, Accessibility mati, sapu

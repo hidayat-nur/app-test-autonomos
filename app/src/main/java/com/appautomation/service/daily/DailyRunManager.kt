@@ -1,6 +1,10 @@
 package com.appautomation.service.daily
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.PowerManager
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -14,7 +18,9 @@ import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.domain.daily.PlannedItem
 import com.appautomation.domain.daily.RunProgress
+import com.appautomation.domain.daily.RunPreflight
 import com.appautomation.domain.daily.RunStatus
+import com.appautomation.domain.daily.RunSweep
 import com.appautomation.domain.daily.Stage
 import com.appautomation.domain.daily.StageToggles
 import com.appautomation.domain.daily.TaskProgress
@@ -58,16 +64,19 @@ data class DailyRunState(
     val reasons: Map<String, String> = emptyMap(),         // taskId -> operator-facing reason
     val startedAt: Long = 0L,
     val stepStartedAt: Long = 0L,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** Why the run paused itself (screen locked, no internet, …); null when the operator paused. */
+    val pauseReason: String? = null
 ) {
     enum class Phase { IDLE, STARTING, RUNNING, PAUSING, PAUSED, COMPLETED, STOPPED, ERROR }
 
     val isActive: Boolean get() = phase == Phase.STARTING || phase == Phase.RUNNING || phase == Phase.PAUSING || phase == Phase.PAUSED
     val current: PlannedItem? get() = items.getOrNull(index)
     val stage: Stage? get() = current?.stage
-    val progress: RunProgress get() = RunProgress.of(items.map { results[it.task.id]?.status ?: RunStatus.PENDING })
-    val failed: List<PlannedItem> get() = items.filter { results[it.task.id]?.status == RunStatus.FAILED }
-    val manual: List<PlannedItem> get() = items.filter { results[it.task.id]?.status == RunStatus.NEEDS_MANUAL }
+    /** Per distinct task: the end-of-run sweep may queue a task a second time. */
+    val progress: RunProgress get() = RunSweep.progress(items, results.mapValues { it.value.status })
+    val failed: List<PlannedItem> get() = items.distinctBy { it.task.id }.filter { results[it.task.id]?.status == RunStatus.FAILED }
+    val manual: List<PlannedItem> get() = items.distinctBy { it.task.id }.filter { results[it.task.id]?.status == RunStatus.NEEDS_MANUAL }
 }
 
 /**
@@ -112,6 +121,11 @@ class DailyRunManager @Inject constructor(
     }
     @Volatile private var pauseRequested = false
     private var lastReview: String? = null
+    // What this run covers, for the end-of-run sweep; reset by every start.
+    private var runToggles = StageToggles()
+    private var runOnly: Set<String>? = null
+    private var sweepDone = false
+    private var screenLock: PowerManager.WakeLock? = null
 
     /** Plan from Firestore + Room + PackageManager, then run. Safe to call from the main thread. */
     suspend fun start(date: String, toggles: StageToggles = StageToggles(), onlyTaskIds: Set<String>? = null): StartResult {
@@ -133,8 +147,12 @@ class DailyRunManager @Inject constructor(
             return StartResult.Error(e.message ?: "Gagal menyiapkan pipeline")
         }
         if (items.isEmpty()) { runLock.release(LOCK_OWNER); return StartResult.NothingToDo }
+        if (!isOnline()) { runLock.release(LOCK_OWNER); return StartResult.Error(RunPreflight.message(RunPreflight.Blocker.OFFLINE)) }
 
         pauseRequested = false
+        runToggles = toggles
+        runOnly = onlyTaskIds
+        sweepDone = false
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -157,6 +175,8 @@ class DailyRunManager @Inject constructor(
         if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
         val items = listOf(PlannedItem(task, stage))
         pauseRequested = false
+        runOnly = setOf(taskId)
+        sweepDone = true   // a debug re-run is exactly one task
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -176,7 +196,7 @@ class DailyRunManager @Inject constructor(
         val s = _state.value
         if (s.phase != DailyRunState.Phase.PAUSED) return
         pauseRequested = false
-        _state.update { it.copy(phase = DailyRunState.Phase.RUNNING, stepLabel = "Melanjutkan") }
+        _state.update { it.copy(phase = DailyRunState.Phase.RUNNING, stepLabel = "Melanjutkan", pauseReason = null) }
         job = scope.launch { runFrom(s.items, s.index) }
     }
 
@@ -188,6 +208,7 @@ class DailyRunManager @Inject constructor(
         pauseRequested = false
         // Flip the phase synchronously so the UI reacts at once and no late write can land after it.
         _state.update { it.copy(phase = DailyRunState.Phase.STOPPED, stepLabel = "Dihentikan") }
+        releaseScreen()
         runLock.release(LOCK_OWNER)
         scope.launch {
             // The task that was interrupted goes back to PENDING so "Lanjutkan" picks it up.
@@ -202,26 +223,110 @@ class DailyRunManager @Inject constructor(
 
     private suspend fun runAll(items: List<PlannedItem>) = runFrom(items, 0)
 
-    private suspend fun runFrom(items: List<PlannedItem>, startIndex: Int) {
+    private suspend fun runFrom(startItems: List<PlannedItem>, startIndex: Int) {
+        var items = startItems
+        var i = startIndex
         try {
-            for (i in startIndex until items.size) {
-                if (pauseRequested) {
-                    _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda") }
-                    return
+            keepScreenOn()
+            while (true) {
+                while (i < items.size) {
+                    if (pauseRequested) {
+                        _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda", pauseReason = null) }
+                        releaseScreen()
+                        return
+                    }
+                    // A locked screen, a dead accessibility service or no internet would fail every task
+                    // left: pause with the reason instead, the untouched tasks stay "Belum" (audit R1).
+                    preflight()?.let { blocker ->
+                        val reason = RunPreflight.message(blocker)
+                        Log.w(TAG, "auto-pause before ${items[i].task.appName}: $reason")
+                        _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda otomatis", pauseReason = reason) }
+                        SoundPlayer.playSuccess(context)
+                        releaseScreen()
+                        return
+                    }
+                    runOne(items, i)
+                    i++
+                    if (i < items.size) delay(DailyRunTimings.BETWEEN_TASKS)
                 }
-                runOne(items, i)
-                if (i < items.lastIndex) delay(DailyRunTimings.BETWEEN_TASKS)
+                // One sweep: FAILED tasks get a second try, tasks added in the admin web meanwhile join (audit R3).
+                if (sweepDone) break
+                sweepDone = true
+                val extra = sweepItems(_state.value.date)
+                if (extra.isEmpty()) break
+                Log.d(TAG, "sweep: ${extra.size} task(s) — ${extra.joinToString { it.task.appName }}")
+                items = items + extra
+                _state.update { it.copy(items = items, stepLabel = "Putaran ulang: ${extra.size} task") }
+                delay(DailyRunTimings.BETWEEN_TASKS)
             }
             _state.update { it.copy(phase = DailyRunState.Phase.COMPLETED, index = items.size, stepLabel = "Selesai") }
             SoundPlayer.playSuccess(context)
+            releaseScreen()
             runLock.release(LOCK_OWNER)
         } catch (e: CancellationException) {
             Log.d(TAG, "pipeline cancelled")
         } catch (e: Exception) {
             Log.e(TAG, "pipeline crashed", e)
             _state.update { it.copy(phase = DailyRunState.Phase.ERROR, errorMessage = e.message ?: "Kesalahan tak terduga") }
+            releaseScreen()
             runLock.release(LOCK_OWNER)
         }
+    }
+
+    /** FAILED + new tasks for the end-of-run sweep; any load error simply means no sweep. */
+    private suspend fun sweepItems(date: String): List<PlannedItem> = try {
+        val tasks = withTimeoutOrNull(FIRESTORE_TIMEOUT) { taskRepository.getTasksByDate(date).first() } ?: emptyList()
+        val stored = statusRepository.getByDate(date).associate { it.taskId to it.toProgress() }
+        val installed = tasks.map { it.packageName }.filter { launcher.isAppInstalled(it) }.toSet()
+        RunSweep.items(tasks, TaskStatusDerivation.deriveAll(tasks, stored, installed), runToggles, runOnly)
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        Log.w(TAG, "sweep load failed", e); emptyList()
+    }
+
+    /** Null when the next task can run; waits up to [DailyRunTimings.OFFLINE_WAIT] for the network. */
+    private suspend fun preflight(): RunPreflight.Blocker? {
+        keepScreenOn()
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val deadline = System.currentTimeMillis() + DailyRunTimings.OFFLINE_WAIT
+        while (true) {
+            val blocker = RunPreflight.blocker(
+                RunPreflight.Checks(
+                    accessibilityOn = AutomationAccessibilityService.getInstance() != null,
+                    screenOn = pm.isInteractive,
+                    keyguardLocked = km.isKeyguardLocked,
+                    online = isOnline()
+                )
+            )
+            if (blocker != RunPreflight.Blocker.OFFLINE || System.currentTimeMillis() > deadline) return blocker
+            _state.update { it.copy(stepLabel = "Menunggu internet…") }
+            delay(5_000)
+        }
+    }
+
+    private fun isOnline(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (e: Exception) { true }   // cannot tell: let the step itself find out
+
+    /**
+     * Keep the screen on for the whole run: the old PARTIAL lock let it time out mid-install, and a dark
+     * screen cannot be tapped. SCREEN_DIM + ACQUIRE_CAUSES_WAKEUP is deprecated but is the only way a
+     * service (no window of its own) can do this.
+     */
+    @Suppress("DEPRECATION")
+    private fun keepScreenOn() {
+        if (screenLock?.isHeld == true) return
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            screenLock = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "AppAutomation::DailyRunScreen")
+                .apply { acquire(DailyRunTimings.SCREEN_LOCK_MAX) }
+        } catch (e: Exception) { Log.w(TAG, "screen wake lock", e) }
+    }
+
+    private fun releaseScreen() {
+        try { screenLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { Log.w(TAG, "release screen lock", e) }
+        screenLock = null
     }
 
     private suspend fun runOne(items: List<PlannedItem>, i: Int) {
@@ -257,7 +362,9 @@ class DailyRunManager @Inject constructor(
                 previousLogin = { pkg -> statusRepository.latestGeneratedCredentials(pkg) }
             )
             try {
-                stepFor(item.stage).run(ctx)
+                // Hard cap per task: no single app may hold the queue (audit R2).
+                withTimeoutOrNull(DailyRunTimings.TASK_MAX) { stepFor(item.stage).run(ctx) }
+                    ?: StepResult.Failed(item.stage.name.lowercase(), "Task macet lebih dari ${DailyRunTimings.TASK_MAX / 60_000} menit, dilewati")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
