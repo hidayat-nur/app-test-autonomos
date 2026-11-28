@@ -9,8 +9,9 @@
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- FOREGROUND_SERVICE_SPECIAL_USE only for Android 14+, OPPO F7 can't use this -->
-    <!-- <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" /> -->
+    <!-- Android 14+ (targetSdk 34) throws MissingForegroundServiceTypeException without a type.
+         The attribute/permission are ignored on older OS versions, so OPPO F7 (Android 8/10) is unaffected. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13+: foreground-service progress notification is hidden without this -->
@@ -58,7 +59,12 @@
         <!-- Foreground Service - Compatible with Android 8+ (OPPO F7) -->
         <service
             android:name=".service.AutomationForegroundService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Drives the accessibility-based app testing pipeline on operator phones" />
+        </service>
         
         <!-- Floating Timer Service -->
         <service

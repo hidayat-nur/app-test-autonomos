@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.appautomation.R
 import com.appautomation.presentation.ui.MainActivity
 import com.appautomation.service.daily.DailyRunManager
@@ -46,7 +48,13 @@ class AutomationForegroundService : Service() {
             FirebaseCrashlytics.getInstance().log("ForegroundService onCreate - Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             
             createNotificationChannel()
-            startForeground(NOTIFICATION_ID, createNotification("Initializing...", 0))
+            // ServiceCompat passes the type only where the OS supports it (API 29+).
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                createNotification("Initializing...", 0),
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+            )
             android.util.Log.d(TAG, "✅ Foreground service started")
             
         } catch (e: Exception) {
