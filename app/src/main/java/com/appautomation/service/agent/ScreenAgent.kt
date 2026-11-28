@@ -8,6 +8,7 @@ import com.appautomation.domain.agent.AgentLoopPolicy
 import com.appautomation.domain.agent.AgentRequestBuilder
 import com.appautomation.domain.agent.AgentResponseParser
 import com.appautomation.domain.agent.DoneOutcome
+import com.appautomation.domain.agent.ScreenDigest
 import com.appautomation.domain.agent.FieldRole
 import com.appautomation.domain.agent.ScrollDir
 import com.appautomation.service.AutomationAccessibilityService
@@ -126,6 +127,10 @@ class ScreenAgent(
                     if (value.isNullOrEmpty()) { policy.recordRejected(action, "nilai ${action.role.name.lowercase()} tidak tersedia"); continue }
                     if (!screen.setText(obs.screen, e.node, value)) { policy.recordRejected(action, "field tidak bisa diisi"); continue }
                 }
+                is AgentAction.TypeText -> {
+                    val e = obs.digest.find(action.node) ?: continue
+                    if (!screen.setText(obs.screen, e.node, action.text)) { policy.recordRejected(action, "field tidak bisa diisi"); continue }
+                }
                 is AgentAction.Scroll -> if (action.dir == ScrollDir.DOWN) screen.scrollDown() else service.scrollUp()
                 AgentAction.Back -> screen.pressBack()
                 AgentAction.ChooseGoogleAccount -> {
@@ -139,7 +144,21 @@ class ScreenAgent(
                 }
             }
             policy.recordExecuted(action, executedLabel)
-            delay(DailyRunTimings.AGENT_SETTLE)
+            awaitScreenChange(obs.digest.hash)
         }
+    }
+
+    /**
+     * Verify step of the loop: give the app up to [DailyRunTimings.AGENT_SETTLE_MAX] to react
+     * (page loads, drawers), then a short pause for animations. Nodes only — no screenshot here.
+     */
+    private suspend fun awaitScreenChange(previousHash: Int) {
+        val deadline = System.currentTimeMillis() + DailyRunTimings.AGENT_SETTLE_MAX
+        while (System.currentTimeMillis() < deadline) {
+            delay(DailyRunTimings.AGENT_SETTLE_POLL)
+            val hash = ScreenDigest.of(screen.snapshot().nodes).hash
+            if (hash != previousHash) break
+        }
+        delay(DailyRunTimings.AGENT_SETTLE)
     }
 }

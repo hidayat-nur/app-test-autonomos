@@ -99,4 +99,12 @@ class AgentGuardTest {
         val r = rejected(AgentAction.Tap(99))
         assertEquals("node 99 tidak ada di layar", r.reason)
     }
+
+    @Test fun `type_text allowed into a plain edit field with short text`() = assertTrue(allowed(AgentAction.TypeText(1, "12")))
+    @Test fun `type_text rejected into password field, long text, or a button`() {
+        rejected(AgentAction.TypeText(2, "12"))
+        rejected(AgentAction.TypeText(1, "a".repeat(AgentGuard.MAX_TYPE_TEXT + 1)))
+        rejected(AgentAction.TypeText(3, "12"))
+        rejected(AgentAction.TypeText(1, "rahasia@x.com"))   // looks like an email/credential, not a captcha answer
+    }
 }

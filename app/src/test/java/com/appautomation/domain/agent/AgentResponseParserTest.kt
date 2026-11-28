@@ -67,4 +67,10 @@ class AgentResponseParserTest {
         assertTrue(AgentResponseParser.parse("""{"action":"type","node":2,"role":"credit_card"}""") is AgentAction.GiveUp)
         assertTrue(AgentResponseParser.parse("") is AgentAction.GiveUp)
     }
+
+    @Test
+    fun `type_text carries short literal text for captcha-like fields`() {
+        assertEquals(AgentAction.TypeText(7, "12"), AgentResponseParser.parse("""{"action":"type_text","node":7,"text":"12"}"""))
+        assertTrue(AgentResponseParser.parse("""{"action":"type_text","node":7}""") is AgentAction.GiveUp)
+    }
 }

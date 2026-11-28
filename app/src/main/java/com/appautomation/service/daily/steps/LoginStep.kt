@@ -28,11 +28,19 @@ class LoginStep : PipelineStep {
         private const val PACKAGE_INSTALLER = "com.android.packageinstaller"
 
         /**
-         * The agent only helps where recognition failed: not when the app never opened, not when the
-         * credentials were typed and refused (LoginState.FAILED — AI cannot fix a wrong password).
+         * The agent only helps where the heuristics could not: the form was not recognised, or the
+         * login was refused on a form with extra fields (captcha / OTP — seen on Platinum: "8 + 4 = ?").
+         * Never when the app did not open, and never after a refused login on a plain user+password
+         * form (AI cannot fix a wrong password; the operator checks the credentials).
          */
-        fun agentShouldTakeOver(heuristic: StepResult, appInFront: Boolean): Boolean =
-            appInFront && heuristic is StepResult.NeedsManual && heuristic.step == "login" && heuristic.loginState == LoginState.NEEDS_MANUAL
+        fun agentShouldTakeOver(heuristic: StepResult, appInFront: Boolean, extraFields: Boolean): Boolean {
+            if (!appInFront || heuristic !is StepResult.NeedsManual || heuristic.step != "login") return false
+            return when (heuristic.loginState) {
+                LoginState.NEEDS_MANUAL -> true
+                LoginState.FAILED -> extraFields
+                else -> false
+            }
+        }
 
         fun agentReason(reason: String, steps: Int): String = "Login AI: $steps langkah, berhenti: $reason"
 
@@ -46,7 +54,9 @@ class LoginStep : PipelineStep {
     override suspend fun run(ctx: StepContext): StepResult {
         val first = heuristic(ctx)
         val factory = ctx.agentFactory ?: return first
-        if (!agentShouldTakeOver(first, appInFront = ctx.screen.currentPackage() == ctx.task.packageName)) return first
+        val inFront = ctx.screen.currentPackage() == ctx.task.packageName
+        val extraFields = inFront && ctx.screen.snapshot().nodes.count { it.isVisible && it.isEditField } > 2
+        if (!agentShouldTakeOver(first, appInFront = inFront, extraFields = extraFields)) return first
         Log.d(TAG, "heuristics gave up (${first}); handing over to the screen agent")
         val task = ctx.task
         val outcome = factory().run(

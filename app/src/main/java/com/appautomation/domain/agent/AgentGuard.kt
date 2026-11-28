@@ -11,6 +11,8 @@ object AgentGuard {
 
     const val MAX_STEPS = 12
     const val MAX_BACKS = 2
+    /** type_text is for captcha answers ("12", "k7x9"): short and never something that looks like a credential. */
+    const val MAX_TYPE_TEXT = 8
 
     data class State(
         val goal: AgentGoal,
@@ -54,6 +56,14 @@ object AgentGuard {
                 val secretRole = action.role == FieldRole.PASSWORD || action.role == FieldRole.PASSWORD_CONFIRM
                 if (secretRole && !(e.password || looksLikePassword(e))) return Verdict.Reject("node ${action.node} bukan field sandi")
                 if (!secretRole && e.password) return Verdict.Reject("node ${action.node} adalah field sandi, bukan $roleName")
+                Verdict.Allow
+            }
+            is AgentAction.TypeText -> {
+                val e = digest.find(action.node) ?: return Verdict.Reject("node ${action.node} tidak ada di layar")
+                if (!e.editable) return Verdict.Reject("node ${action.node} bukan field")
+                if (e.password || looksLikePassword(e)) return Verdict.Reject("type_text tidak boleh ke field sandi")
+                if (action.text.length > MAX_TYPE_TEXT) return Verdict.Reject("type_text hanya untuk jawaban pendek (captcha)")
+                if (action.text.any { it == '@' || it == ' ' }) return Verdict.Reject("type_text bukan untuk email/kalimat")
                 Verdict.Allow
             }
             is AgentAction.Scroll -> Verdict.Allow

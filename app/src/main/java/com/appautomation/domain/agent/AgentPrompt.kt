@@ -43,6 +43,7 @@ object AgentPrompt {
             OUTPUT: exactly ONE JSON object, nothing else. One of:
               {"action":"tap","node":<id>,"why":"<short>"}      tap a node that has the click flag
               {"action":"type","node":<id>,"role":"<role>"}     fill a node that has the edit flag; role ∈ ${roles.joinToString(" | ")}
+              {"action":"type_text","node":<id>,"text":"<≤8 chars>"}  ONLY for a captcha / arithmetic challenge shown on screen (e.g. "8 + 4 = ?" → "12"); never for credentials
               {"action":"scroll","direction":"down"|"up"}
               {"action":"back"}                                 Android back (max 2 per run)
               {"action":"tap_xy","x":<px>,"y":<px>}             ONLY if the node list has no click/edit nodes at all; coordinates in ${ctx.screenWidth}x${ctx.screenHeight} screen pixels$google$otp

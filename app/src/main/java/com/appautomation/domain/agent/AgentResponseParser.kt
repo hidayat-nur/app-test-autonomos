@@ -26,6 +26,11 @@ object AgentResponseParser {
                 val role = FieldRole.parse(json.str("role")) ?: return giveUp("peran field tidak dikenal: ${json.str("role")}")
                 AgentAction.Type(node, role)
             }
+            "type_text" -> {
+                val node = json.int("node") ?: return giveUp("type_text tanpa node")
+                val text = json.str("text")?.trim()?.takeIf { it.isNotEmpty() } ?: return giveUp("type_text tanpa teks")
+                AgentAction.TypeText(node, text)
+            }
             "scroll" -> AgentAction.Scroll(if (json.str("direction")?.lowercase() == "up") ScrollDir.UP else ScrollDir.DOWN)
             "back" -> AgentAction.Back
             "choose_google_account" -> AgentAction.ChooseGoogleAccount

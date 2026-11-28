@@ -87,4 +87,16 @@ class AgentLoopPolicyTest {
         assertEquals(1, s.backsUsed)
         assertTrue(!s.hasScreenshot)
     }
+
+    /** Seen on the A71: tap(menu) → same hash once → rejected action → screen changed → tap(login) → slow page → stop at "2". */
+    @Test
+    fun `a screen change on a rejected iteration also resets the unchanged counter`() {
+        val p = policy()
+        p.onScreen(1); p.recordExecuted(AgentAction.Tap(10), "tap menu")
+        p.onScreen(1); p.recordRejected(AgentAction.TapXy(1, 1), "pakai id node")
+        p.onScreen(2); p.recordExecuted(AgentAction.Tap(36), "tap login")
+        p.onScreen(2)
+        assertNull(p.stopReason())
+        assertEquals(1, p.guardState(true).sameDigestCount)
+    }
 }

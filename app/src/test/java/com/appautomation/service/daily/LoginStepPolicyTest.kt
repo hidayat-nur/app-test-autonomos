@@ -14,22 +14,28 @@ class LoginStepPolicyTest {
 
     @Test
     fun `agent takes over when the form was not recognised and the app is in front`() =
-        assertTrue(LoginStep.agentShouldTakeOver(unrecognised, appInFront = true))
+        assertTrue(LoginStep.agentShouldTakeOver(unrecognised, appInFront = true, extraFields = false))
 
     @Test
     fun `no agent when the app is not in front`() =
-        assertFalse(LoginStep.agentShouldTakeOver(unrecognised, appInFront = false))
+        assertFalse(LoginStep.agentShouldTakeOver(unrecognised, appInFront = false, extraFields = true))
 
     @Test
-    fun `no agent when credentials were typed and refused`() {
+    fun `no agent when credentials were typed and refused on a plain two-field form`() {
         val refused = StepResult.NeedsManual("login", "Login dikirim tapi form masih tampil (cek kredensial)", LoginState.FAILED)
-        assertFalse(LoginStep.agentShouldTakeOver(refused, appInFront = true))
+        assertFalse(LoginStep.agentShouldTakeOver(refused, appInFront = true, extraFields = false))
+    }
+
+    @Test
+    fun `agent takes over a refused login when the form has extra fields such as a captcha`() {
+        val refused = StepResult.NeedsManual("login", "Login dikirim tapi form masih tampil (cek kredensial)", LoginState.FAILED)
+        assertTrue(LoginStep.agentShouldTakeOver(refused, appInFront = true, extraFields = true))
     }
 
     @Test
     fun `no agent after a heuristic success or an opt-in problem`() {
-        assertFalse(LoginStep.agentShouldTakeOver(StepResult.Done(LoginState.DONE), appInFront = true))
-        assertFalse(LoginStep.agentShouldTakeOver(StepResult.NeedsManual("opt-in", "Chrome belum login"), appInFront = true))
+        assertFalse(LoginStep.agentShouldTakeOver(StepResult.Done(LoginState.DONE), appInFront = true, extraFields = true))
+        assertFalse(LoginStep.agentShouldTakeOver(StepResult.NeedsManual("opt-in", "Chrome belum login"), appInFront = true, extraFields = true))
     }
 
     @Test

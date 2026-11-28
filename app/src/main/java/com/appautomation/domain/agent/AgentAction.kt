@@ -41,6 +41,8 @@ sealed class AgentAction {
     data class TapXy(val x: Int, val y: Int) : AgentAction()
     /** Fill a field with the local value for [role]. */
     data class Type(val node: Int, val role: FieldRole) : AgentAction()
+    /** Short literal text the model composes itself — captcha answers only, never credentials (guarded). */
+    data class TypeText(val node: Int, val text: String) : AgentAction()
     data class Scroll(val dir: ScrollDir) : AgentAction()
     data object Back : AgentAction()
     /** Pick the profile's Google account in the system account chooser (REGISTER only). */

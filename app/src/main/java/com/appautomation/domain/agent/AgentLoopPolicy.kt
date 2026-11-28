@@ -25,8 +25,9 @@ class AgentLoopPolicy(
 
     /** Call once per loop iteration with the digest hash of the freshly observed screen. */
     fun onScreen(hash: Int) {
-        if (lastExecuted) {
-            if (hash == lastHash) sameDigestCount++ else sameDigestCount = 0
+        when {
+            hash != lastHash -> sameDigestCount = 0          // any change counts, even after a rejected action
+            lastExecuted -> sameDigestCount++               // we acted and nothing moved
         }
         lastHash = hash
         lastExecuted = false
@@ -73,6 +74,7 @@ class AgentLoopPolicy(
         is AgentAction.Tap -> "tap[${action.node}]"
         is AgentAction.TapXy -> "tap_xy(${action.x},${action.y})"
         is AgentAction.Type -> "type[${action.node}] ${action.role.name.lowercase()}"
+        is AgentAction.TypeText -> "type_text[${action.node}]"
         is AgentAction.Scroll -> "scroll ${action.dir.name.lowercase()}"
         AgentAction.Back -> "back"
         AgentAction.ChooseGoogleAccount -> "choose_google_account"
