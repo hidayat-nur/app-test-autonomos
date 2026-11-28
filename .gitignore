@@ -119,3 +119,6 @@ app/release-signing.jks
 # rahasia lokal (jangan di-commit)
 ss/cred.MD
 ss/*firebase-adminsdk*.json
+
+# screenshot & catatan lokal
+ss/

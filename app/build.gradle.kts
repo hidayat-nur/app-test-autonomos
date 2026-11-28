@@ -65,6 +65,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Room schema history, so future migrations can be written against the real SQL.
+    ksp {
+        arg("room.schemaLocation", "$projectDir/schemas")
+    }
     
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.4"
