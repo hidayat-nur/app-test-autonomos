@@ -50,6 +50,8 @@ data class TodayUiState(
     val tasks: List<DailyTask> = emptyList(),
     val effective: Map<String, TaskProgress> = emptyMap(),
     val reasons: Map<String, String> = emptyMap(),
+    /** taskId -> login the register agent created ("user:pass" or "<account> (Google)"). */
+    val generated: Map<String, String> = emptyMap(),
     val installed: Set<String> = emptySet(),
     val permissionsOk: Boolean = false,
     val runActive: Boolean = false,
@@ -64,6 +66,8 @@ data class TodayUiState(
     val summaries: List<StageSummary> get() = DailyRunPlanner.summarize(tasks, effective)
     fun tasksOf(stage: Stage): List<DailyTask> = tasks.filter { DailyRunPlanner.stageOf(it.taskType) == stage }
     fun status(task: DailyTask): RunStatus = effective[task.id]?.status ?: RunStatus.PENDING
+    /** Task credentials, else the account the AI created for this task. Blank = none. */
+    fun login(task: DailyTask): String = task.credentials.ifBlank { generated[task.id].orEmpty() }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -126,10 +130,11 @@ class TodayViewModel @Inject constructor(
                 }
                 val storedMap = stored.associate { it.taskId to it.toProgress() }
                 val reasons = stored.filter { !it.errorMessage.isNullOrBlank() }.associate { it.taskId to it.errorMessage!! }
+                val generated = stored.filter { !it.generatedCredentials.isNullOrBlank() }.associate { it.taskId to it.generatedCredentials!! }
                 TodayUiState(
                     date = d, loading = false, fromCache = load.fromCache, tasks = load.tasks,
                     effective = TaskStatusDerivation.deriveAll(load.tasks, storedMap, installed),
-                    reasons = reasons, installed = installed, permissionsOk = perms,
+                    reasons = reasons, generated = generated, installed = installed, permissionsOk = perms,
                     runActive = runActive, otherRunActive = otherRunning
                 )
             }

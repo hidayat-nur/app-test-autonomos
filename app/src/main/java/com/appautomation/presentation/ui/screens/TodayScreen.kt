@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
@@ -143,6 +144,7 @@ fun TodayScreen(
                         TextButton(onClick = { viewModel.goToday() }) { Text("Hari ini", color = t.brand) }
                     }
                     IconButton(onClick = { viewModel.shiftDate(1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "Hari berikutnya", tint = t.ink) }
+                    IconButton(onClick = onNavigateToPermissions) { Icon(Icons.Default.Settings, contentDescription = "Izin & profil daftar", tint = t.ink) }
                 }
             )
         }
@@ -200,7 +202,7 @@ fun TodayScreen(
                                 onRetry = { scope.launch { handleStart(viewModel.retry(task)) } },
                                 onMarkDone = { viewModel.markDone(task) },
                                 onReset = { viewModel.resetStatus(task) },
-                                onShowCredentials = { credentialTask = task }
+                                onShowCredentials = { credentialTask = task.copy(credentials = state.login(task)) }
                             )
                         }
                     }
@@ -326,9 +328,12 @@ private fun TaskRow(
             ?: if (status == RunStatus.NEEDS_MANUAL && task.hasCredentials) "Login belum diverifikasi" else null
         else -> null
     }
+    val login = state.login(task)
+    val aiAccount = !task.hasCredentials && login.isNotBlank()
     val subtitle = buildString {
         append(task.packageName.ifBlank { "—" })
         if (stage == Stage.INSTALL && task.hasCredentials) append(" · login")
+        if (stage == Stage.INSTALL && aiAccount) append(" · akun dibuat AI")
         if (!installed && (stage == Stage.UPDATE || stage == Stage.RATE)) append(" · tidak terpasang")
     }
     TaskCard(
@@ -353,7 +358,7 @@ private fun TaskRow(
                     } else {
                         OutlinedButton(onClick = { if (!openApp(context, task.packageName)) UrlOpener.openPlayStore(context, task.packageName) }) { Text("Buka app") }
                     }
-                    if (task.hasCredentials) TextButton(onClick = onShowCredentials) { Text("Lihat login") }
+                    if (login.isNotBlank()) TextButton(onClick = onShowCredentials) { Text("Lihat login") }
                     if (task.hasCredentials && installed && status != RunStatus.DONE && status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Sudah login") }
                 }
                 Stage.UPDATE, Stage.RATE -> {

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.appautomation.data.repository.AppRepository
+import com.appautomation.data.repository.RegisterProfileStore
+import com.appautomation.domain.agent.RegisterProfile
 import com.appautomation.util.PermissionHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,8 +18,16 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val repository: AppRepository
+    private val repository: AppRepository,
+    private val registerProfiles: RegisterProfileStore
 ) : ViewModel() {
+
+    /** This phone's sign-up identity for the AI (generated on first open of the Izin screen). */
+    val registerProfile: StateFlow<RegisterProfile?> = registerProfiles.profile
+
+    fun saveRegisterEmail(email: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerProfiles.setEmail(email) }
+    }
     
     private val _permissionsState = MutableStateFlow(PermissionsState())
     val permissionsState: StateFlow<PermissionsState> = _permissionsState.asStateFlow()
@@ -31,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     )
     
     init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerProfiles.get() }
         checkPermissions()
     }
     

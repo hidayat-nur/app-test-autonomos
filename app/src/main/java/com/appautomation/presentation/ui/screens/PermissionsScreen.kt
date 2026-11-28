@@ -32,10 +32,16 @@ fun PermissionsScreen(
     onPermissionsGranted: () -> Unit
 ) {
     val permissionsState by viewModel.permissionsState.collectAsState()
+    val registerProfile by viewModel.registerProfile.collectAsState()
     
-    // Auto-navigate when all permissions granted
+    // Auto-continue only when the screen was opened to grant something; opened from the
+    // Today screen's settings icon (all granted) it stays, so the sign-up profile can be edited.
+    val openedIncomplete = remember {
+        !(permissionsState.accessibilityEnabled && permissionsState.usageStatsGranted && permissionsState.overlayPermissionGranted)
+    }
     LaunchedEffect(permissionsState) {
-        if (permissionsState.accessibilityEnabled && 
+        if (openedIncomplete &&
+            permissionsState.accessibilityEnabled && 
             permissionsState.usageStatsGranted && 
             permissionsState.overlayPermissionGranted) {
             onPermissionsGranted()
@@ -143,6 +149,11 @@ fun PermissionsScreen(
             
             Spacer(modifier = Modifier.height(16.dp))
             
+            registerProfile?.let { profile ->
+                RegisterProfileCard(profile = profile, onSaveEmail = viewModel::saveRegisterEmail)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             // Not a permission, but the pipeline silently fails without it.
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -288,5 +299,68 @@ fun PermissionCard(
                 }
             }
         }
+    }
+}
+
+/**
+ * The identity the AI uses when an app without credentials asks for an account (fase 2).
+ * Generated per phone; the operator may add an email so email sign-ups work too.
+ */
+@Composable
+private fun RegisterProfileCard(profile: com.appautomation.domain.agent.RegisterProfile, onSaveEmail: (String) -> Unit) {
+    val t = AppTheme.tokens
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var email by remember(profile.email) { mutableStateOf(profile.email.orEmpty()) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = t.surface, contentColor = t.ink),
+        border = androidx.compose.foundation.BorderStroke(1.dp, t.border)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
+                Spacer(modifier = Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Daftar akun otomatis", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Dipakai AI bila app tanpa login minta daftar. Urutan: Google, lalu email. Mentok → Perlu manual.",
+                        style = MaterialTheme.typography.bodySmall, color = t.muted
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            ProfileRow("Nama", profile.name)
+            ProfileRow("Username", profile.username)
+            ProfileRow("Sandi", profile.password) {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(profile.password))
+                android.widget.Toast.makeText(context, "Sandi disalin", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = email,
+                onValueChange = { email = it },
+                label = { Text("Email untuk daftar (opsional)") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { onSaveEmail(email) },
+                enabled = email.trim() != profile.email.orEmpty() && (email.isBlank() || email.contains('@')),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Simpan email") }
+        }
+    }
+}
+
+@Composable
+private fun ProfileRow(label: String, value: String, onCopy: (() -> Unit)? = null) {
+    val t = AppTheme.tokens
+    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = t.muted, modifier = Modifier.width(88.dp))
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = t.ink, modifier = Modifier.weight(1f))
+        if (onCopy != null) TextButton(onClick = onCopy) { Text("Salin") }
     }
 }
