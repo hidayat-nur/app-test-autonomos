@@ -15,7 +15,10 @@ import kotlinx.coroutines.delay
  * page, (c) wait for the package, then (d) hand over to [LoginStep] when credentials exist.
  * A missed opt-in does not stop the install attempt: the page may already be joined.
  */
-class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
+class InstallStep(
+    private val login: LoginStep = LoginStep(),
+    private val register: RegisterStep = RegisterStep()
+) : PipelineStep {
 
     companion object {
         private const val TAG = "InstallStep"
@@ -31,8 +34,11 @@ class InstallStep(private val login: LoginStep = LoginStep()) : PipelineStep {
             // Installed. If opt-in needed the operator, surface that but keep going with login.
             if (optIn != null) Log.w(TAG, "opt-in needs manual for $pkg: ${optIn.reason}")
         }
-        if (!ctx.task.hasCredentials) return StepResult.Done()
-        return login.run(ctx)
+        if (ctx.task.hasCredentials) return login.run(ctx)
+        // No credentials: reuse an account the agent created on an earlier day, else try to sign up.
+        val previous = ctx.previousLogin(ctx.task.packageName)
+        if (previous != null && previous.contains(':')) return login.run(ctx, previous)
+        return register.run(ctx)
     }
 
     /** Returns a NeedsManual to report (non-blocking), or null when opted in / nothing to do. */

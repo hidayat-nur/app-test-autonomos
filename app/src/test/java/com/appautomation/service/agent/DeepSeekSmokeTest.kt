@@ -63,7 +63,7 @@ class DeepSeekSmokeTest {
             "[2] Button \"Daftar dengan email\" click @540,1850",
             "[3] TextView \"Sudah punya akun? Masuk\" click @540,2000"
         )
-        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.REGISTER, lines, setOf(FieldRole.EMAIL, FieldRole.NAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM)), null))
+        val reply = DeepSeekClient(key).complete(AgentRequestBuilder.build(ctx(AgentGoal.REGISTER, lines, setOf(FieldRole.NAME, FieldRole.USERNAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM)), null))
         println("reply: ${reply.content}")
         assertEquals(AgentAction.Tap(1), AgentResponseParser.parse(reply.content))
     }

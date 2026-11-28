@@ -51,14 +51,17 @@ class LoginStep : PipelineStep {
         }
     }
 
-    override suspend fun run(ctx: StepContext): StepResult {
-        val first = heuristic(ctx)
+    override suspend fun run(ctx: StepContext): StepResult = run(ctx, ctx.task.credentials)
+
+    /** [credentials] "user:pass": the task's own, or one the register agent created on an earlier day. */
+    suspend fun run(ctx: StepContext, credentials: String): StepResult {
+        val task = ctx.task.copy(credentials = credentials)
+        val first = heuristic(ctx, task)
         val factory = ctx.agentFactory ?: return first
-        val inFront = ctx.screen.currentPackage() == ctx.task.packageName
+        val inFront = ctx.screen.currentPackage() == task.packageName
         val extraFields = inFront && ctx.screen.snapshot().nodes.count { it.isVisible && it.isEditField } > 2
         if (!agentShouldTakeOver(first, appInFront = inFront, extraFields = extraFields)) return first
         Log.d(TAG, "heuristics gave up (${first}); handing over to the screen agent")
-        val task = ctx.task
         val outcome = factory().run(
             ScreenAgent.Request(
                 goal = AgentGoal.LOGIN, appName = task.appName, packageName = task.packageName,
@@ -80,21 +83,10 @@ class LoginStep : PipelineStep {
         }
     }
 
-    private suspend fun heuristic(ctx: StepContext): StepResult {
-        val task = ctx.task
+    private suspend fun heuristic(ctx: StepContext, task: com.appautomation.data.model.DailyTask): StepResult {
         val pkg = task.packageName
         ctx.onStep("Membuka app untuk login")
-        // Right after an install the package can be "installed" while the launcher entry is
-        // still being registered (seen on the A71): give it a moment and try twice.
-        delay(DailyRunTimings.APP_SETTLE)
-        var inFront = false
-        repeat(2) { attempt ->
-            if (inFront) return@repeat
-            if (!ctx.launcher.launchApp(pkg)) { if (attempt == 1) return manual("App tidak bisa dibuka untuk login") else return@repeat }
-            inFront = ctx.screen.awaitPackage(pkg, DailyRunTimings.APP_LAUNCH)
-        }
-        if (!inFront) return manual("App tidak muncul di depan (sekarang: ${ctx.screen.currentPackage() ?: "?"})")
-        delay(DailyRunTimings.APP_SETTLE)
+        bringAppToFront(ctx)?.let { return manual("$it untuk login") }
 
         var usernameTyped = false
         var entryClicked = false

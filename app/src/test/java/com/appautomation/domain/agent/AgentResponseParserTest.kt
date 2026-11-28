@@ -37,12 +37,11 @@ class AgentResponseParserTest {
     }
 
     @Test
-    fun `scroll back google otp give_up`() {
+    fun `scroll back give_up, removed actions give up`() {
         assertEquals(AgentAction.Scroll(ScrollDir.DOWN), AgentResponseParser.parse("""{"action":"scroll","direction":"down"}"""))
         assertEquals(AgentAction.Scroll(ScrollDir.UP), AgentResponseParser.parse("""{"action":"scroll","direction":"up"}"""))
         assertEquals(AgentAction.Back, AgentResponseParser.parse("""{"action":"back"}"""))
-        assertEquals(AgentAction.ChooseGoogleAccount, AgentResponseParser.parse("""{"action":"choose_google_account"}"""))
-        assertEquals(AgentAction.WaitOtp, AgentResponseParser.parse("""{"action":"wait_otp"}"""))
+        assertTrue(AgentResponseParser.parse("""{"action":"wait_otp"}""") is AgentAction.GiveUp)
         assertEquals(AgentAction.GiveUp("tidak ada form"), AgentResponseParser.parse("""{"action":"give_up","reason":"tidak ada form"}"""))
     }
 

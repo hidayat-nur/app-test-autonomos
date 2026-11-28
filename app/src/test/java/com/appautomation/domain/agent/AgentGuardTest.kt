@@ -43,7 +43,7 @@ class AgentGuardTest {
 
     @Test fun `type into editable with available role allowed`() = assertTrue(allowed(AgentAction.Type(1, FieldRole.EMAIL)))
     @Test fun `type into button rejected`() { rejected(AgentAction.Type(3, FieldRole.EMAIL)) }
-    @Test fun `type with unavailable role rejected`() = assertTrue(rejected(AgentAction.Type(1, FieldRole.OTP)).reason.contains("otp"))
+    @Test fun `type with unavailable role rejected`() = assertTrue(rejected(AgentAction.Type(1, FieldRole.NAME)).reason.contains("name"))
     @Test fun `type password into non-password field rejected`() { rejected(AgentAction.Type(1, FieldRole.PASSWORD)) }
 
     @Test fun `tap_xy rejected when interactive nodes exist`() { rejected(AgentAction.TapXy(500, 500)) }
@@ -80,14 +80,6 @@ class AgentGuardTest {
         rejected(AgentAction.Done(DoneOutcome.REGISTERED), s = state(goal = AgentGoal.LOGIN))
         val home = ScreenDigest.of(listOf(node(1, text = "Beranda", clickable = true)))
         assertTrue(allowed(AgentAction.Done(DoneOutcome.REGISTERED), home, state(goal = AgentGoal.REGISTER)))
-    }
-
-    @Test fun `google account and otp only for register with the role available`() {
-        rejected(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.LOGIN))
-        assertTrue(allowed(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.EMAIL))))
-        rejected(AgentAction.ChooseGoogleAccount, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.PHONE)))
-        rejected(AgentAction.WaitOtp, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.EMAIL)))
-        assertTrue(allowed(AgentAction.WaitOtp, s = state(goal = AgentGoal.REGISTER, roles = setOf(FieldRole.OTP))))
     }
 
     @Test fun `give_up and scroll always allowed`() {

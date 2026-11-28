@@ -9,7 +9,7 @@ enum class AgentGoal { LOGIN, REGISTER }
  * receives the value itself.
  */
 enum class FieldRole {
-    USERNAME, EMAIL, PHONE, PASSWORD, PASSWORD_CONFIRM, OTP, NAME;
+    USERNAME, EMAIL, PHONE, PASSWORD, PASSWORD_CONFIRM, NAME;
 
     companion object {
         private val ALIASES = mapOf(
@@ -18,7 +18,6 @@ enum class FieldRole {
             "phone" to PHONE, "phone_number" to PHONE, "nomor" to PHONE, "hp" to PHONE, "tel" to PHONE,
             "password" to PASSWORD, "sandi" to PASSWORD, "pass" to PASSWORD, "pin" to PASSWORD,
             "password_confirm" to PASSWORD_CONFIRM, "confirm_password" to PASSWORD_CONFIRM, "repeat_password" to PASSWORD_CONFIRM,
-            "otp" to OTP, "code" to OTP, "kode" to OTP, "verification_code" to OTP,
             "name" to NAME, "nama" to NAME, "full_name" to NAME, "fullname" to NAME
         )
 
@@ -45,10 +44,6 @@ sealed class AgentAction {
     data class TypeText(val node: Int, val text: String) : AgentAction()
     data class Scroll(val dir: ScrollDir) : AgentAction()
     data object Back : AgentAction()
-    /** Pick the profile's Google account in the system account chooser (REGISTER only). */
-    data object ChooseGoogleAccount : AgentAction()
-    /** Wait for an SMS verification code (REGISTER only, needs RECEIVE_SMS). */
-    data object WaitOtp : AgentAction()
     data class Done(val outcome: DoneOutcome) : AgentAction()
     data class GiveUp(val reason: String) : AgentAction()
 }

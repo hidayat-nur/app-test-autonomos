@@ -2,12 +2,14 @@ package com.appautomation.service.daily
 
 import com.appautomation.data.model.DailyTask
 import com.appautomation.domain.agent.AgentGoal
+import com.appautomation.domain.agent.RegisterProfile
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.agent.ScreenAgent
 
 /** Outcome of one pipeline step. Reasons are operator-facing Indonesian sentences. */
 sealed class StepResult {
-    data class Done(val loginState: LoginState? = null) : StepResult()
+    /** [generatedCredentials]: login created by the register agent, "user:pass" or "<account> (Google)". */
+    data class Done(val loginState: LoginState? = null, val generatedCredentials: String? = null) : StepResult()
     data class Failed(val step: String, val reason: String) : StepResult()
     data class NeedsManual(val step: String, val reason: String, val loginState: LoginState? = null) : StepResult()
 }
@@ -24,7 +26,11 @@ class StepContext(
     /** Screen agent (fase 2) for this run, or null when no API key is configured. */
     val agentFactory: (() -> ScreenAgent)? = null,
     /** Persists one agent step as it happens. */
-    val onAgentStep: suspend (AgentGoal, ScreenAgent.AgentStep) -> Unit = { _, _ -> }
+    val onAgentStep: suspend (AgentGoal, ScreenAgent.AgentStep) -> Unit = { _, _ -> },
+    /** This phone's sign-up identity (created on first use), or null to skip registering. */
+    val registerProfile: suspend () -> RegisterProfile? = { null },
+    /** Login the register agent created earlier for this package ("user:pass"), if any. */
+    val previousLogin: suspend (String) -> String? = { null }
 )
 
 interface PipelineStep {

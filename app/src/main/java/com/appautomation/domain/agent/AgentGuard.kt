@@ -68,16 +68,6 @@ object AgentGuard {
             }
             is AgentAction.Scroll -> Verdict.Allow
             AgentAction.Back -> if (state.backsUsed >= MAX_BACKS) Verdict.Reject("Back sudah $MAX_BACKS kali") else Verdict.Allow
-            AgentAction.ChooseGoogleAccount -> when {
-                state.goal != AgentGoal.REGISTER -> Verdict.Reject("pilih akun Google hanya untuk daftar")
-                FieldRole.EMAIL !in state.availableRoles -> Verdict.Reject("profil HP belum punya akun Google")
-                else -> Verdict.Allow
-            }
-            AgentAction.WaitOtp -> when {
-                state.goal != AgentGoal.REGISTER -> Verdict.Reject("OTP hanya untuk daftar")
-                FieldRole.OTP !in state.availableRoles -> Verdict.Reject("izin SMS belum diberikan")
-                else -> Verdict.Allow
-            }
             is AgentAction.Done -> when {
                 action.outcome == DoneOutcome.LOGGED_IN && state.goal != AgentGoal.LOGIN -> Verdict.Reject("outcome logged_in tidak cocok dengan tujuan daftar")
                 action.outcome == DoneOutcome.REGISTERED && state.goal != AgentGoal.REGISTER -> Verdict.Reject("outcome registered tidak cocok dengan tujuan login")

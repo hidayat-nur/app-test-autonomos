@@ -8,6 +8,7 @@ import com.appautomation.R
 import com.appautomation.data.model.DailyTask
 import com.appautomation.data.repository.AgentStepRepository
 import com.appautomation.data.repository.DailyTaskRepository
+import com.appautomation.data.repository.RegisterProfileStore
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.LoginState
@@ -81,7 +82,8 @@ class DailyRunManager @Inject constructor(
     private val launcher: AppLauncher,
     private val runLock: RunLock,
     private val deepSeek: DeepSeekClient,
-    private val agentSteps: AgentStepRepository
+    private val agentSteps: AgentStepRepository,
+    private val registerProfiles: RegisterProfileStore
 ) {
     companion object {
         private const val TAG = "DailyRunManager"
@@ -225,7 +227,9 @@ class DailyRunManager @Inject constructor(
                 openUrlInChrome = ::openInChrome,
                 onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } },
                 agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen) }) else null,
-                onAgentStep = { goal, step -> runCatching { agentSteps.log(task, goal, step) }.onFailure { Log.w(TAG, "agent step log", it) } }
+                onAgentStep = { goal, step -> runCatching { agentSteps.log(task, goal, step) }.onFailure { Log.w(TAG, "agent step log", it) } },
+                registerProfile = { registerProfiles.get() },
+                previousLogin = { pkg -> statusRepository.latestGeneratedCredentials(pkg) }
             )
             try {
                 stepFor(item.stage).run(ctx)
@@ -239,7 +243,7 @@ class DailyRunManager @Inject constructor(
 
         val (progress, reason) = when (result) {
             is StepResult.Done -> {
-                statusRepository.markDone(task, result.loginState)
+                statusRepository.markDone(task, result.loginState, result.generatedCredentials)
                 TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE) to null
             }
             is StepResult.Failed -> {

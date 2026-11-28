@@ -33,8 +33,6 @@ object AgentResponseParser {
             }
             "scroll" -> AgentAction.Scroll(if (json.str("direction")?.lowercase() == "up") ScrollDir.UP else ScrollDir.DOWN)
             "back" -> AgentAction.Back
-            "choose_google_account" -> AgentAction.ChooseGoogleAccount
-            "wait_otp" -> AgentAction.WaitOtp
             "done" -> when (json.str("outcome")?.lowercase()) {
                 "logged_in" -> AgentAction.Done(DoneOutcome.LOGGED_IN)
                 "registered" -> AgentAction.Done(DoneOutcome.REGISTERED)

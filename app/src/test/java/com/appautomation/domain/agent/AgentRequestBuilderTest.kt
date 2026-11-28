@@ -48,11 +48,13 @@ class AgentRequestBuilderTest {
         val login = AgentPrompt.system(ctx)
         assertTrue(login.contains("username"))
         assertTrue(login.contains("password"))
-        assertFalse(login.contains("otp"))
-        val register = AgentPrompt.system(ctx.copy(goal = AgentGoal.REGISTER, availableRoles = setOf(FieldRole.EMAIL, FieldRole.NAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM)))
-        assertTrue(register.contains("choose_google_account"))
-        assertFalse(register.contains("wait_otp"))
-        assertTrue(register.contains("email"))
+        assertFalse(login.contains("password_confirm"))
+        val register = AgentPrompt.system(ctx.copy(goal = AgentGoal.REGISTER, availableRoles = setOf(FieldRole.NAME, FieldRole.USERNAME, FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM)))
+        assertTrue(register.contains("Continue with Google"))
+        assertFalse(register.contains("sign up with email"))
+        assertTrue(register.contains("give_up"))
+        val withEmail = AgentPrompt.system(ctx.copy(goal = AgentGoal.REGISTER, availableRoles = setOf(FieldRole.EMAIL, FieldRole.NAME, FieldRole.PASSWORD)))
+        assertTrue(withEmail.contains("sign up with email"))
     }
 
     @Test

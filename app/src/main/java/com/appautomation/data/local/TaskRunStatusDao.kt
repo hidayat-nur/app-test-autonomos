@@ -28,6 +28,9 @@ interface TaskRunStatusDao {
     @Query("SELECT * FROM task_run_status WHERE date >= :fromDate ORDER BY date DESC, updatedAt DESC")
     fun observeSince(fromDate: String): Flow<List<TaskRunStatus>>
 
+    @Query("SELECT generatedCredentials FROM task_run_status WHERE packageName = :packageName AND generatedCredentials IS NOT NULL ORDER BY updatedAt DESC LIMIT 1")
+    suspend fun latestGeneratedCredentials(packageName: String): String?
+
     @Query("DELETE FROM task_run_status WHERE taskId = :taskId")
     suspend fun delete(taskId: String)
 

@@ -15,25 +15,20 @@ object AgentPrompt {
                 - Reply done with outcome "logged_in" ONLY when the app's main content is visible and no login form, password field or sign-in button remains.
             """
             AgentGoal.REGISTER -> {
-                val paths = buildList {
-                    if (FieldRole.EMAIL in ctx.availableRoles) add("1) a \"Continue with Google\" / \"Lanjutkan dengan Google\" button: tap it, then on the account chooser reply choose_google_account (the device picks the account).")
-                    if (FieldRole.PHONE in ctx.availableRoles) add("${size + 1}) sign up with phone number: type role phone, continue; when the app asks for an SMS code reply wait_otp, then type role otp into the code field.")
-                    if (FieldRole.EMAIL in ctx.availableRoles) add("${size + 1}) sign up with email: type roles email, name, password, password_confirm as the form asks.")
-                }
+                val email = if (FieldRole.EMAIL in ctx.availableRoles) "\n                2) sign up with email: type roles name, email, username, password, password_confirm as the form asks." else ""
                 """
                 GOAL: create a NEW account in the app "${ctx.appName}" for a QA tester, then reach the main content.
                 - If the app shows a Register/Daftar/Sign up/Buat akun button, tap it. If it only shows Login, look for a "Daftar"/"Sign up" link on that page.
-                - Preferred sign-up paths, in this order (use the first one the screen offers):
-                ${paths.joinToString("\n                ")}
-                - Tick mandatory terms/privacy checkboxes. Skip optional fields, promotions, referral codes, profile photos.
-                - If the app asks for date of birth, gender or address, pick any plausible adult value by tapping options; never type payment or ID-card data.
+                - Sign-up paths, in this order (use the first one the screen offers):
+                1) a "Continue with Google" / "Lanjutkan dengan Google" button: tap it; on the Google account chooser tap the FIRST account listed.$email
+                - If the app ONLY offers sign-up by phone number, SMS/OTP code, ID card (KTP) or payment, reply give_up.
+                - Tick mandatory terms/privacy checkboxes. Skip optional fields, promotions, referral codes, profile photos, onboarding slides ("Lewati"/"Skip").
+                - If the app asks for date of birth, gender or address, pick any plausible adult value by tapping options.
                 - If the app does not require an account at all (main content already visible), reply done with outcome "no_account_needed".
                 - Reply done with outcome "registered" ONLY when the app's main content is visible and no sign-up form remains.
                 """
             }
         }
-        val otp = if (FieldRole.OTP in ctx.availableRoles) "\n  {\"action\":\"wait_otp\"}                         wait for the SMS verification code (then type role otp)" else ""
-        val google = if (ctx.goal == AgentGoal.REGISTER && FieldRole.EMAIL in ctx.availableRoles) "\n  {\"action\":\"choose_google_account\"}           on the Google account chooser dialog" else ""
         return """
             You control an Android phone through its accessibility tree on behalf of a QA tester. You never see or type real values: for any input you only name the field's ROLE and the device fills the real value itself.
             ${goal.trimIndent()}
@@ -46,7 +41,7 @@ object AgentPrompt {
               {"action":"type_text","node":<id>,"text":"<≤8 chars>"}  ONLY for a captcha / arithmetic challenge shown on screen (e.g. "8 + 4 = ?" → "12"); never for credentials
               {"action":"scroll","direction":"down"|"up"}
               {"action":"back"}                                 Android back (max 2 per run)
-              {"action":"tap_xy","x":<px>,"y":<px>}             ONLY if the node list has no click/edit nodes at all; coordinates in ${ctx.screenWidth}x${ctx.screenHeight} screen pixels$google$otp
+              {"action":"tap_xy","x":<px>,"y":<px>}             ONLY if the node list has no click/edit nodes at all; coordinates in ${ctx.screenWidth}x${ctx.screenHeight} screen pixels
               {"action":"done","outcome":"${if (ctx.goal == AgentGoal.LOGIN) "logged_in" else "registered\"|\"no_account_needed"}"}
               {"action":"give_up","reason":"<Indonesian, short>"}
 

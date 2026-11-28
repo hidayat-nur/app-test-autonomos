@@ -95,8 +95,6 @@ class AgentLoopPolicy(
         is AgentAction.TypeText -> "type_text[${action.node}]"
         is AgentAction.Scroll -> "scroll ${action.dir.name.lowercase()}"
         AgentAction.Back -> "back"
-        AgentAction.ChooseGoogleAccount -> "choose_google_account"
-        AgentAction.WaitOtp -> "wait_otp"
         is AgentAction.Done -> "done ${action.outcome.name.lowercase()}"
         is AgentAction.GiveUp -> "give_up"
     }
