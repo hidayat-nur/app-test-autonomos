@@ -10,6 +10,10 @@ data class LoginForm(
 sealed class LoginScreen {
     /** A username + password form is on screen. */
     data class Form(val form: LoginForm) : LoginScreen()
+    /** Two-step login, page 1: one field (phone/email) + a Next/Lanjut button. */
+    data class UsernameOnly(val username: NodeSnapshot, val next: NodeSnapshot) : LoginScreen()
+    /** Two-step login, page 2: only the password field (+ submit). */
+    data class PasswordOnly(val password: NodeSnapshot, val submit: NodeSnapshot?) : LoginScreen()
     /** Landing page with a Login/Masuk entry button but no form yet — tap it and look again. */
     data class Entry(val button: NodeSnapshot) : LoginScreen()
     /** Only social sign-in (Google) is offered; the operator must do it. */
@@ -28,10 +32,38 @@ object LoginFormHeuristics {
 
     fun classify(nodes: List<NodeSnapshot>): LoginScreen {
         findForm(nodes)?.let { return LoginScreen.Form(it) }
+        findPasswordOnly(nodes)?.let { return it }
+        findUsernameOnly(nodes)?.let { return it }
         // A landing page that offers BOTH "Masuk" and "Lanjutkan dengan Google" still has a form behind "Masuk".
         findEntryButton(nodes)?.let { return LoginScreen.Entry(it) }
         if (ButtonText.anyVisible(nodes, ButtonText.GOOGLE_SIGN_IN, contains = true)) return LoginScreen.GoogleOnly
         return LoginScreen.Unknown
+    }
+
+    /** Exactly one visible, non-password edit field plus a Next/Login button below it. */
+    fun findUsernameOnly(nodes: List<NodeSnapshot>): LoginScreen.UsernameOnly? {
+        val visible = nodes.filter { it.isVisible && it.isEnabled }
+        val fields = visible.filter { it.isEditField }
+        if (fields.size != 1 || fields[0].isPassword || looksLikePassword(fields[0])) return null
+        val field = fields[0]
+        val below = nodes.filter { it.bounds.top >= field.bounds.top }
+        val next = ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2)
+            ?: ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2)
+            ?: return null
+        return LoginScreen.UsernameOnly(field, next)
+    }
+
+    /** A password field with no other edit field (page 2 of a two-step login). */
+    fun findPasswordOnly(nodes: List<NodeSnapshot>): LoginScreen.PasswordOnly? {
+        val visible = nodes.filter { it.isVisible && it.isEnabled }
+        val fields = visible.filter { it.isEditField }
+        if (fields.size != 1) return null
+        val pw = fields[0]
+        if (!(pw.isPassword || looksLikePassword(pw))) return null
+        val below = nodes.filter { it.bounds.top >= pw.bounds.top }
+        val submit = ButtonText.findClickable(below, ButtonText.LOGIN_SUBMIT, maxHops = 2)
+            ?: ButtonText.findClickable(below, ButtonText.LOGIN_NEXT, contains = true, maxHops = 2)
+        return LoginScreen.PasswordOnly(pw, submit)
     }
 
     fun findForm(nodes: List<NodeSnapshot>): LoginForm? {
@@ -57,10 +89,11 @@ object LoginFormHeuristics {
     /** A Login/Masuk button on a page that has no password field yet. */
     fun findEntryButton(nodes: List<NodeSnapshot>): NodeSnapshot? {
         if (nodes.any { it.isVisible && it.isPassword }) return null
-        // Exact first ("Masuk"), then contains ("Sudah punya akun? Masuk") but never a Google/social button.
-        ButtonText.findClickable(nodes, ButtonText.LOGIN_ENTRY)?.let { return it }
+        // Exact first ("Masuk"), then labels ENDING with the word ("Sudah punya akun? Masuk"),
+        // never a Google/social button and never a heading like "Masuk ke Akun Liqaa".
+        ButtonText.findClickable(nodes, ButtonText.LOGIN_ENTRY, maxHops = 2)?.let { return it }
         val social = nodes.filter { ButtonText.matches(it, ButtonText.GOOGLE_SIGN_IN, contains = true) }.map { it.id }.toSet()
-        return ButtonText.findClickable(nodes.filter { it.id !in social }, ButtonText.LOGIN_ENTRY, contains = true)
+        return ButtonText.findClickableEndingWith(nodes.filter { it.id !in social }, ButtonText.LOGIN_ENTRY)
     }
 
     private fun looksLikePassword(n: NodeSnapshot): Boolean {

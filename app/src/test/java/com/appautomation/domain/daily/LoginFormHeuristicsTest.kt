@@ -66,3 +66,35 @@ class LoginFormHeuristicsTest {
         assertEquals(LoginScreen.Unknown, LoginFormHeuristics.classify(listOf(button(1, 100, "Beranda"))))
     }
 }
+
+class TwoStepLoginTest {
+    private fun edit(id: Int, top: Int, password: Boolean = false, hint: String? = null) =
+        NodeSnapshot(id = id, parentId = 0, className = "android.widget.EditText", isEditable = true,
+            isPassword = password, text = hint, bounds = Bounds(0, top, 1080, top + 120))
+    private fun text(id: Int, top: Int, text: String, clickable: Boolean = false, parent: Int = 0) =
+        NodeSnapshot(id = id, parentId = parent, text = text, isClickable = clickable, bounds = Bounds(0, top, 1080, top + 140))
+
+    @org.junit.Test
+    fun `heading containing masuk is not an entry button, trailing masuk is`() {
+        val page = listOf(NodeSnapshot(0, null, isClickable = true), text(1, 100, "Masuk ke Akun Liqaa", parent = 0))
+        org.junit.Assert.assertNull(LoginFormHeuristics.findEntryButton(page))
+        val landing = listOf(NodeSnapshot(0, null), text(1, 900, "Daftar Akun Baru", clickable = true), text(2, 1100, "Sudah Punya Akun? Masuk", clickable = true))
+        org.junit.Assert.assertEquals(2, LoginFormHeuristics.findEntryButton(landing)?.id)
+    }
+
+    @org.junit.Test
+    fun `username-only page with Lanjut button is step one`() {
+        val page = listOf(NodeSnapshot(0, null), edit(1, 600, hint = "Contoh: 0812"), text(2, 900, "Lanjut Masukkan Kata Sandi", clickable = true))
+        val k = LoginFormHeuristics.classify(page)
+        org.junit.Assert.assertTrue(k is LoginScreen.UsernameOnly)
+        org.junit.Assert.assertEquals(2, (k as LoginScreen.UsernameOnly).next.id)
+    }
+
+    @org.junit.Test
+    fun `password-only page is step two`() {
+        val page = listOf(NodeSnapshot(0, null), edit(1, 600, password = true), text(2, 900, "Masuk", clickable = true))
+        val k = LoginFormHeuristics.classify(page)
+        org.junit.Assert.assertTrue(k is LoginScreen.PasswordOnly)
+        org.junit.Assert.assertEquals(2, (k as LoginScreen.PasswordOnly).submit?.id)
+    }
+}

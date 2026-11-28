@@ -19,7 +19,7 @@ class LoginStep : PipelineStep {
 
     companion object {
         private const val TAG = "LoginStep"
-        private const val ROUNDS = 3
+        private const val ROUNDS = 5
         private const val PERMISSION_CONTROLLER = "com.google.android.permissioncontroller"
         private const val PACKAGE_INSTALLER = "com.android.packageinstaller"
     }
@@ -40,6 +40,8 @@ class LoginStep : PipelineStep {
         if (!inFront) return manual("App tidak muncul di depan (sekarang: ${ctx.screen.currentPackage() ?: "?"})")
         delay(DailyRunTimings.APP_SETTLE)
 
+        var usernameTyped = false
+        var entryClicked = false
         repeat(ROUNDS) { round ->
             var current = ctx.screen.currentPackage()
             if (current == PERMISSION_CONTROLLER || current == PACKAGE_INSTALLER) {
@@ -70,7 +72,32 @@ class LoginStep : PipelineStep {
                     return if (gone) StepResult.Done(LoginState.DONE)
                     else StepResult.NeedsManual("login", "Login dikirim tapi form masih tampil (cek kredensial)", LoginState.FAILED)
                 }
+                is LoginScreen.UsernameOnly -> {
+                    if (usernameTyped) return manual("Halaman username muncul lagi setelah Lanjut (cek nomor/email)")
+                    ctx.onStep("Mengisi username, lanjut")
+                    if (!ctx.screen.setText(screen, kind.username, task.credentialUsername)) return manual("Field username tidak bisa diisi")
+                    usernameTyped = true
+                    delay(400)
+                    ctx.screen.click(screen, kind.next)
+                    delay(DailyRunTimings.APP_SETTLE)
+                }
+                is LoginScreen.PasswordOnly -> {
+                    ctx.onStep("Mengisi kata sandi")
+                    if (!ctx.screen.setText(screen, kind.password, task.credentialPassword)) return manual("Field password tidak bisa diisi")
+                    delay(400)
+                    val submit = kind.submit ?: return manual("Tombol login tidak ditemukan (data sudah terisi)")
+                    val fresh = ctx.screen.snapshot()
+                    ctx.screen.click(fresh, fresh.nodes.firstOrNull { it.label == submit.label && it.isVisible } ?: submit)
+                    ctx.onStep("Menunggu login")
+                    val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT, ScreenActions.app(pkg)) { s ->
+                        if (s.nodes.none { it.isVisible && it.isPassword }) true else null
+                    } ?: false
+                    return if (gone) StepResult.Done(LoginState.DONE)
+                    else StepResult.NeedsManual("login", "Login dikirim tapi form masih tampil (cek kredensial)", LoginState.FAILED)
+                }
                 is LoginScreen.Entry -> {
+                    if (entryClicked) return manual("Tombol Masuk sudah ditekan tapi form tidak muncul")
+                    entryClicked = true
                     ctx.onStep("Membuka halaman login")
                     ctx.screen.click(screen, kind.button)
                     delay(DailyRunTimings.APP_SETTLE)

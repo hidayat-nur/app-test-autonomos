@@ -19,6 +19,8 @@ object ButtonText {
     val ACCOUNT_SETUP_SKIP = setOf("skip", "lewati", "no thanks", "tidak, terima kasih", "not now", "lain kali", "nanti saja")
     /** Entry buttons on an app's landing page; matched with `contains` ("Sudah punya akun? Masuk"). */
     val LOGIN_ENTRY = setOf("masuk", "login", "log in", "sign in")
+    /** "Next" buttons of a two-step login (username first, password on the next page). */
+    val LOGIN_NEXT = setOf("lanjut", "lanjutkan", "continue", "next", "berikutnya", "selanjutnya")
 
     /** Labels that must never be tapped, whatever the step. Checked before any click. */
     val NEVER = setOf("buy", "beli", "subscribe", "berlangganan", "purchase", "cancel", "batal", "uninstall app", "delete account", "hapus akun")
@@ -29,14 +31,30 @@ object ButtonText {
         return candidates.any { c -> labels.any { l -> if (contains) c.contains(l) else c == l } }
     }
 
+    /** "Sudah punya akun? Masuk" yes; "Masuk ke Akun Liqaa" (a heading) no: the label must END with the word. */
+    fun endsWith(node: NodeSnapshot, labels: Set<String>): Boolean {
+        val candidates = listOf(NodeSnapshot.normalize(node.text), NodeSnapshot.normalize(node.desc)).filter { it.isNotEmpty() }
+        return candidates.any { c -> labels.any { l -> c == l || c.endsWith(" $l") || c.endsWith("?$l") || c.endsWith("? $l") } }
+    }
+
     fun isForbidden(node: NodeSnapshot): Boolean = matches(node, NEVER)
 
     /** First visible, enabled node whose label is in [labels] and that is clickable itself or via an ancestor. */
-    fun findClickable(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false): NodeSnapshot? {
+    fun findClickable(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false, maxHops: Int = 12): NodeSnapshot? {
         for (n in nodes) {
             if (!n.isVisible || !n.isEnabled) continue
             if (!matches(n, labels, contains) || isForbidden(n)) continue
-            nodes.clickableAncestorOrSelf(n)?.let { return it }
+            nodes.clickableAncestorOrSelf(n, maxHops)?.let { return it }
+        }
+        return null
+    }
+
+    /** Like [findClickable] but with [endsWith] matching and at most 2 hops (a button, not a whole page). */
+    fun findClickableEndingWith(nodes: List<NodeSnapshot>, labels: Set<String>): NodeSnapshot? {
+        for (n in nodes) {
+            if (!n.isVisible || !n.isEnabled) continue
+            if (!endsWith(n, labels) || isForbidden(n)) continue
+            nodes.clickableAncestorOrSelf(n, maxHops = 2)?.let { return it }
         }
         return null
     }
