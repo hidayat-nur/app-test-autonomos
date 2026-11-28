@@ -1,0 +1,43 @@
+package com.appautomation.domain.daily
+
+/**
+ * The ONLY button labels the daily pipeline is allowed to tap (SPEC §8). Indonesian + English,
+ * matched on the normalised text or content description. Exact match by default so that
+ * "Install" never matches "Installed" or "Uninstall".
+ */
+object ButtonText {
+    val INSTALL = setOf("install", "instal", "pasang")
+    val UPDATE = setOf("update", "perbarui", "update app", "perbarui aplikasi")
+    val OPEN = setOf("open", "buka")
+    val UNINSTALL_CONFIRM = setOf("ok", "oke", "uninstall", "uninstal", "copot pemasangan", "hapus", "copot")
+    val BECOME_TESTER = setOf("become a tester", "menjadi penguji", "jadi penguji", "join", "gabung")
+    val ALREADY_TESTER = setOf("you are a tester", "anda adalah penguji", "anda seorang penguji", "anda penguji", "leave the program", "keluar dari program")
+    val LOGIN_SUBMIT = setOf("login", "log in", "masuk", "sign in", "signin", "lanjut", "lanjutkan", "continue", "submit", "kirim")
+    val GOOGLE_SIGN_IN = setOf("sign in with google", "continue with google", "masuk dengan google", "lanjutkan dengan google", "login with google", "login dengan google")
+    val WEB_SIGN_IN = setOf("sign in", "masuk", "login")  // on the Play testing page: Chrome is not logged in
+
+    /** Labels that must never be tapped, whatever the step. Checked before any click. */
+    val NEVER = setOf("buy", "beli", "subscribe", "berlangganan", "purchase", "cancel", "batal", "uninstall app", "delete account", "hapus akun")
+
+    fun matches(node: NodeSnapshot, labels: Set<String>, contains: Boolean = false): Boolean {
+        val candidates = listOf(NodeSnapshot.normalize(node.text), NodeSnapshot.normalize(node.desc)).filter { it.isNotEmpty() }
+        if (candidates.isEmpty()) return false
+        return candidates.any { c -> labels.any { l -> if (contains) c.contains(l) else c == l } }
+    }
+
+    fun isForbidden(node: NodeSnapshot): Boolean = matches(node, NEVER)
+
+    /** First visible, enabled node whose label is in [labels] and that is clickable itself or via an ancestor. */
+    fun findClickable(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false): NodeSnapshot? {
+        for (n in nodes) {
+            if (!n.isVisible || !n.isEnabled) continue
+            if (!matches(n, labels, contains) || isForbidden(n)) continue
+            nodes.clickableAncestorOrSelf(n)?.let { return it }
+        }
+        return null
+    }
+
+    /** True when any visible node carries one of [labels] (no clickability needed). */
+    fun anyVisible(nodes: List<NodeSnapshot>, labels: Set<String>, contains: Boolean = false): Boolean =
+        nodes.any { it.isVisible && matches(it, labels, contains) }
+}
