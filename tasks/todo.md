@@ -23,6 +23,6 @@
 - [~] CHECKPOINT 1 owner — screenshot emulator di `ss/v2/` (Hari ini light/dark, sheet, progres, selesai, riwayat, test, izin); menunggu ACC owner
 
 ## Phase C
-- [ ] C1 review 5 sumbu
-- [ ] C2 lint + simplify
+- [x] C1 review 5 sumbu — 10 temuan diperbaiki (commit 11bbeb5..5134e04)
+- [x] C2 lint bersih, hex/fontSize di luar tokens = 0
 - [x] C3 handoff memori + daftar uji HP
