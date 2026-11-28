@@ -13,6 +13,8 @@
     <!-- <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" /> -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 13+: foreground-service progress notification is hidden without this -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     
     <!-- Firebase Crashlytics - Remote Monitoring -->
     <uses-permission android:name="android.permission.INTERNET" />

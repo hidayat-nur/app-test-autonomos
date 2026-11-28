@@ -1,5 +1,9 @@
 package com.appautomation.presentation.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -126,6 +130,24 @@ fun PermissionsScreen(
             
             Spacer(modifier = Modifier.height(16.dp))
             
+            // Notifications (Android 13+): without it the foreground progress
+            // notification — with its Pause/Stop buttons — is silently hidden.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val notificationLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { viewModel.checkPermissions() }
+                PermissionCard(
+                    title = "Notifications",
+                    description = "Shows progress and Pause/Stop while automation runs",
+                    icon = Icons.Default.Notifications,
+                    isGranted = permissionsState.notificationPermissionGranted,
+                    isOptional = true,
+                    onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             // Overlay Permission (for floating timer)
             PermissionCard(
                 title = "Display over other apps",
