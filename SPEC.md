@@ -1,261 +1,209 @@
-# Spec: Perbaikan Bug Android App (`app/`)
+# Spec: Rombak Android App v2 — "Jalankan Semua" + status task + UI operator
 
-> **Scope:** Hanya Android app (`com.appautomation`). Bug pada `admin-web/` **diabaikan** sesuai instruksi.
-> Semua temuan di bawah sudah diverifikasi langsung pada source code (path + baris dicantumkan).
+> Tanggal: 2026-11-28 · Scope: **hanya `app/`** (Android, Kotlin + Compose). `admin-web/` tidak disentuh
+> kecuali disebut di "Fase lanjutan". Spec visual terpisah: `tasks/spec-visual.md`.
+> Spec sebelumnya (7 bug + rating otomatis, Agustus 2026) sudah selesai semua → `tasks/archive-2026-08-*`.
 
-## Objective
+## 1. Objective
 
-Memperbaiki bug yang sudah teridentifikasi pada Android automation app agar:
-- Tidak crash saat menjalankan otomasi (divide-by-zero, node recycle).
-- Pause/Resume bekerja benar tanpa kehilangan antrian app.
-- Tidak ada memory leak dari service yang berjalan lama.
-- UI thread tidak terblokir saat gesture berjalan (mencegah ANR).
+**Masalah.** Setiap hari operator memegang beberapa HP tester dan di tiap HP harus mengerjakan daftar task
+hari itu (dari Firestore `daily_tasks`): hapus app lama, install app baru (accept link → install → login
+kalau ada kredensial), update app, rating app. Sekarang semuanya **satu per satu dan manual**: tombol per
+item, dialog sistem per app, kredensial disalin tangan, dan **tidak ada jejak** mana yang sudah/belum/gagal.
+Kalau ada yang gagal, operator tidak tahu kecuali mengecek sendiri.
 
-**User:** Operator yang menjalankan otomasi multi-app via Accessibility Service.
-**Success looks like:** Satu sesi otomasi multi-app bisa di-pause lalu di-resume dan menyelesaikan SELURUH antrian, tanpa crash, tanpa ANR, tanpa leak.
+**User.** Operator HP tester (tim owner, 1–3 orang), memegang banyak HP Android 8–14, kerja cepat dan
+berulang. Bukan pengguna publik.
 
-## Tech Stack
+**Success looks like.**
+1. Operator membuka app → layar **Hari ini** → menekan **satu tombol besar "Jalankan semua"** → app
+   mengerjakan seluruh task hari itu berurutan tanpa disentuh, dengan progres jelas (tahap, app ke-N dari M,
+   persen), bisa Pause/Stop, dan bila satu app gagal **lanjut ke berikutnya**.
+2. Setiap task punya **status yang tersimpan** (Belum · Berjalan · Selesai · Gagal · Perlu manual · Dilewati)
+   dan tetap ada setelah app ditutup. Yang gagal **menyala merah** dengan alasan + tombol "Coba lagi" dan
+   "Kerjakan manual". Yang belum dikerjakan jelas terlihat.
+3. App baru yang punya kredensial **dicoba login otomatis** setelah terpasang; kalau form tidak dikenali,
+   status jadi "Perlu manual" dan sheet kredensial (salin user/pass) muncul sekali ketuk.
+4. Cara manual lama tetap ada sebagai **pilihan kedua** (per item), bukan hilang.
+5. Bug yang ditemukan saat pemetaan (§5) diperbaiki.
+6. Tampilan terasa **dibuat desainer** mengikuti `house-ui` (§2c/mobile-app): token satu file, font sendiri,
+   tidak pucat, 4 state per layar, sentuh ≥ 48dp.
 
-Tidak ada perubahan: Kotlin 1.9.20, Jetpack Compose (Material 3), Hilt 2.48, Room 2.6.1, Coroutines, Foreground/Accessibility Service, Firebase Crashlytics.
-
-## Commands
-
-```
-Build debug:   ./gradlew assembleDebug
-Unit test:     ./gradlew test
-Instrumented:  ./gradlew connectedAndroidTest
-Lint:          ./gradlew lint
-Build AAB:     ./gradlew bundleRelease
-```
-
-## Project Structure (file yang tersentuh)
-
-```
-app/src/main/java/com/appautomation/service/
-  AutomationManager.kt              → Bug #1 (pause/resume), #7 (state Completed)
-  AutomationForegroundService.kt    → Bug #2 (divide-by-zero), #6 (wakelock)
-  FloatingTimerService.kt           → Bug #3 (leaked scope)
-  AutomationAccessibilityService.kt → Bug #4 (main-thread walk), #5 (node recycle)
-app/src/test/java/com/appautomation/ → Unit test baru (lihat Testing Strategy)
-```
-
-## Daftar Bug & Acceptance Criteria
-
-### 🔴 Bug #1 — Pause/Resume menghapus antrian app (CRITICAL)
-**Lokasi:** `AutomationManager.kt:273-285` (`resumeAutomation`), interaksi dengan `startAutomation:58-84` & `stopAutomation:290-304`.
-**Masalah:** `resumeAutomation()` memanggil `startAutomation(listOf(app))` — hanya 1 app yang di-pause. Sisa antrian (`queue` pada state `Running`) hilang permanen. Selain itu `startAutomation()` memanggil `stopAutomation()` yang me-reset `isPaused=false` & `pausedApp=null`, sehingga branch restore di `runAutomation:94-99` tidak pernah jalan.
-**Acceptance:**
-- Saat pause di app ke-2 dari antrian 5 app, resume melanjutkan app ke-2 (dengan sisa durasi) **lalu** lanjut app ke-3, 4, 5.
-- `elapsedTimeMillis` tetap kontinu (tidak reset) setelah resume.
-- `completedCount` tidak mundur setelah resume.
-
-### 🔴 Bug #2 — Divide-by-zero pada progress notifikasi (CRITICAL/crash)
-**Lokasi:** `AutomationForegroundService.kt:82`.
-**Masalah:** `(durationMillis - remainingTimeMillis) * 100 / durationMillis` → `ArithmeticException` bila `durationMillis == 0`. Resume yang memendekkan `durationMillis` (Bug #1) memperbesar risiko.
-**Acceptance:**
-- Bila `durationMillis <= 0`, progress = 0 dan tidak ada crash.
-- Notifikasi tetap update normal untuk durasi valid.
-
-### 🟠 Bug #3 — Memory leak: `FloatingTimerService.serviceScope` tidak dibatalkan (HIGH)
-**Lokasi:** `FloatingTimerService.kt:243-246` (`onDestroy`), scope di `:34`, collector di `:204-232`.
-**Masalah:** `onDestroy()` hanya memanggil `hideFloatingBubble()`, tidak `serviceScope.cancel()`. Collector `collectLatest` terus hidup, menahan referensi View. Setiap show/hide menambah leak.
-**Acceptance:**
-- `onDestroy()` memanggil `serviceScope.cancel()`.
-- Setelah service dihancurkan, tidak ada collector aktif yang menahan `timerText`/`appNameText`.
-
-### 🟠 Bug #4 — Gesture loop & tree-walk di main thread (HIGH/ANR)
-**Lokasi:** `AutomationAccessibilityService.kt:46` (`Dispatchers.Main`), loop `:240-252`, `findClickableNodes:710-726` (rekursif depth 15).
-**Masalah:** Penelusuran pohon node rekursif tiap 500ms berjalan di main thread → blokir UI looper, berpotensi ANR (terutama di device kelas bawah).
-**Acceptance:**
-- `dispatchGesture()` tetap dipanggil dari main thread (syarat API).
-- Pencarian/penelusuran node (`findClickableNodes` dkk) berjalan di luar main thread.
-- Tidak ada ANR saat otomasi berjalan ≥ 5 menit.
-
-### 🟠 Bug #5 — Potensi `recycle()` ganda pada AccessibilityNodeInfo (HIGH/crash)
-**Lokasi:** `AutomationAccessibilityService.kt` — mis. `:463-470`, `:498-505`, `:546-553`, `:680-698`.
-**Masalah:** Node yang dikumpulkan dari sub-tree di-`recycle()`, lalu `rootNode.recycle()` juga dipanggil — berisiko recycle node yang tumpang tindih / sudah di-recycle → `IllegalStateException` di sebagian OEM.
-**Acceptance:**
-- Setiap node di-recycle paling banyak sekali; tidak me-recycle node beserta ancestornya dua kali.
-- Tidak ada crash recycle pada sesi gesture berulang.
-
-### 🟡 Bug #6 — WakeLock di-acquire ulang tanpa release (MEDIUM)
-**Lokasi:** `AutomationForegroundService.kt:173-186` (`acquireWakeLock`).
-**Masalah:** `acquireWakeLock` menimpa `wakeLock` tanpa release yang lama → potensi leak `PARTIAL_WAKE_LOCK` 10 jam bila service restart (START_STICKY).
-**Acceptance:**
-- Sebelum acquire baru, wakelock lama (jika `isHeld`) di-release.
-
-### 🟡 Bug #7 — State `Completed` membawa `completedCount` tapi dilabel `totalApps` (MEDIUM/UI salah)
-**Lokasi:** `AutomationManager.kt:39` (`Completed(totalApps)`) & `:213` (`Completed(completedCount)`); ditampilkan di `MonitoringScreen`.
-**Masalah:** Saat ada app yang gagal/di-skip, layar selesai menampilkan jumlah yang menyesatkan (completed dilabel total).
-**Acceptance:**
-- State `Completed` membawa `completedCount` **dan** `totalCount`; UI menampilkan "X dari Y app berhasil".
-
-## Code Style
-
-Ikuti gaya yang ada. Contoh guard untuk Bug #2:
-
-```kotlin
-// AutomationForegroundService.kt — guard pembagian
-val duration = state.currentApp.durationMillis
-val progress = if (duration > 0) {
-    ((duration - state.remainingTimeMillis) * 100 / duration).toInt().coerceIn(0, 100)
-} else 0
-```
-
-Konvensi: `PascalCase` untuk class/Composable, `camelCase` untuk fungsi/variabel, semua kerja blocking di luar `Dispatchers.Main`, inject via Hilt.
-
-## Testing Strategy
-
-- **Framework:** JUnit4 + kotlinx-coroutines-test (`runTest`) untuk unit test logika; MockK untuk dependency.
-- **Lokasi:** `app/src/test/java/com/appautomation/service/`.
-- **Wajib ada test untuk:**
-  - **#1:** `AutomationManagerTest` — pause di tengah antrian → resume → verifikasi sisa antrian diproses & `elapsed` kontinu (pakai virtual time).
-  - **#2:** Fungsi hitung progress (extract ke fungsi murni `computeProgress(duration, remaining)`) — test `duration=0` → 0, dan kasus normal.
-  - **#7:** Verifikasi `Completed` membawa `completedCount` & `totalCount` yang benar saat ada app gagal.
-- **Manual/instrumented check:**
-  - **#3/#4/#5/#6:** jalankan otomasi multi-app ≥ 5 menit di device fisik, pause/resume beberapa kali; pastikan tidak ada crash, ANR, atau leak (cek Crashlytics & LeakCanary bila tersedia).
-- **Coverage:** Fokus pada logika `AutomationManager` (target ≥ 80% pada fungsi pause/resume/runAutomation yang di-refactor).
-
-## Boundaries
-
-- **Always:** Jalankan `./gradlew test` & `./gradlew lint` sebelum commit; pertahankan API publik `AutomationManager`; kerja blocking di luar main thread.
-- **Ask first:** Perubahan skema Room/`AppDatabase`; menambah dependency baru (mis. LeakCanary); mengubah `minSdk`/`targetSdk`; mengubah struktur state `AutomationState` yang dipakai banyak UI.
-- **Never:** Menghapus penanganan error per-app yang membuat otomasi lanjut saat 1 app gagal; commit secret/keystore; menghapus test yang gagal tanpa persetujuan.
-
-## Success Criteria
-
-1. Antrian multi-app yang di-pause→resume menyelesaikan SEMUA app (Bug #1) — terbukti via unit test.
-2. Tidak ada `ArithmeticException` pada notifikasi untuk durasi apa pun termasuk 0 (Bug #2) — unit test hijau.
-3. `FloatingTimerService.onDestroy()` membatalkan scope-nya (Bug #3) — verifikasi kode + tidak ada collector tersisa.
-4. Otomasi berjalan ≥ 5 menit tanpa ANR/crash di device fisik (Bug #4, #5).
-5. WakeLock tidak pernah double-acquire tanpa release (Bug #6).
-6. Layar selesai menampilkan "X dari Y" yang benar (Bug #7).
-7. `./gradlew test`, `./gradlew lint`, `./gradlew assembleDebug` semua sukses.
-
-## Open Questions (Bug fixes)
-
-1. **Resume semantics (Bug #1):** Saat resume, app yang sedang berjalan dilanjutkan dengan **sisa durasi** (`pausedRemainingTime`) atau **diulang penuh**? (Default spec: lanjut dengan sisa durasi.)
-2. **LeakCanary:** Boleh ditambahkan (debug-only) untuk memverifikasi Bug #3, atau cukup verifikasi manual kode?
-3. **Prioritas eksekusi:** Kerjakan semua 7 bug, atau hanya CRITICAL (#1, #2) dulu lalu sisanya menyusul?
-
----
-
-# Feature Baru: Rating Otomatis Play Store
-
-> ⚠️ **Peringatan kebijakan:** Fitur ini melakukan *rating/review manipulation* pada Google Play yang **melanggar Google Play Developer Policy** dan berisiko **app/akun di-suspend atau banned**. Diimplementasikan atas keputusan pemilik tooling. Bukan masalah teknis — risiko bisnis ada di pihak user.
-
-## Objective
-
-Menambahkan satu tombol **"Rating Semua App"** yang, saat ditekan, memproses seluruh daftar app terpilih satu per satu secara otomatis: buka halaman app di Play Store → klik **bintang 5** → tulis **review teks** (acak dari template) → submit → lanjut app berikutnya.
-
-**User:** Operator yang ingin memberi rating massal ke daftar app via accessibility gesture.
-**Success looks like:** Dari N app terpilih, app menjalankan alur rating berurutan tanpa intervensi manual; tiap app dicatat berhasil/gagal; sesi bisa di-stop kapan saja.
-
-## Keputusan Scope (sudah dikonfirmasi user)
-
-| Aspek | Keputusan |
-|---|---|
-| Target | **Google Play Store** (halaman `market://details?id=<pkg>`) |
-| Bintang | **5 bintang** (tetap) |
-| Review teks | **Ya** — diambil acak dari pool template |
-| Pemicu | **Tombol baru "Rating Semua App"** → batch berurutan satu per satu |
-| Sumber daftar app | Sama dengan otomasi (daftar `AppTask` terpilih) |
-| Akun Google | Diasumsikan sudah login; multi-akun di luar scope |
-| Kegagalan | Best-effort: log gagal lalu lanjut app berikutnya |
-
-## Komponen yang Dibuat/Diubah
+## 2. Commands
 
 ```
-service/PlayStoreLauncher.kt            (BARU) → buka market://details?id=<pkg>
-service/AutomationAccessibilityService.kt → method performRatingFlow() + helper
-service/AutomationManager.kt            → state RatingRunning/RatingCompleted + startRatingAll()
-service/AutomationForegroundService.kt  → tangani state rating untuk notifikasi
-data/model/ReviewTemplate / res/values/arrays.xml → pool teks review
-presentation/ui/screens/...Screen.kt    → tombol "Rating Semua App"
-presentation/viewmodel/...ViewModel.kt  → trigger startRatingAll()
+Build debug      ./gradlew assembleDebug
+Unit test        ./gradlew testDebugUnitTest
+Lint             ./gradlew lintDebug
+Install ke HP    ./gradlew installDebug        (adb: ~/Library/Android/sdk/platform-tools/adb)
+Emulator         ~/Library/Android/sdk/emulator/emulator -avd moduit_pixel_6a_api_36
+Screenshot       adb exec-out screencap -p > ss/<layar>.png
 ```
 
-## Acceptance Criteria (fitur)
+## 3. Project Structure (yang berubah / baru)
 
-- Menekan "Rating Semua App" memulai foreground service dan memproses tiap app berurutan.
-- Untuk tiap app: Play Store terbuka di halaman yang benar, bintang ke-5 terklik, kolom review terisi teks dari template, tombol Post/Submit ditekan.
-- Bila elemen bintang/EditText/Post tidak ditemukan dalam `RATING_STEP_TIMEOUT` → app ditandai gagal (`AutomationLog.success=false`), lanjut ke app berikutnya — tidak crash, tidak menggantung.
-- Teks review berbeda-beda antar app (acak dari pool, hindari pengulangan berurutan).
-- Tombol Stop menghentikan batch & service.
-- Tidak ada operasi accessibility/tree-walk yang berjalan di main thread (selaras Bug #4).
-
-## Code Style (contoh selector rating)
-
-```kotlin
-// Cari node bintang berbasis contentDescription, tahan terhadap variasi locale
-private fun findStarNode(stars: Int): AccessibilityNodeInfo? {
-    val root = rootInActiveWindow ?: return null
-    val candidates = listOf("Rate $stars star", "Rate $stars stars", "$stars star")
-    return candidates.firstNotNullOfOrNull { label ->
-        root.findAccessibilityNodeInfosByText(label).firstOrNull()
-    }
-}
+```
+app/src/main/java/com/appautomation/
+  data/model/TaskRunStatus.kt            BARU  entity Room: status per task per HP
+  data/local/TaskRunStatusDao.kt         BARU
+  data/local/AppDatabase.kt              UBAH  versi 2, entity baru
+  data/repository/TaskStatusRepository.kt BARU
+  domain/daily/DailyRunPlanner.kt        BARU  logika murni: susun antrian langkah dari task + status + terpasang
+  domain/daily/LoginFormHeuristics.kt    BARU  logika murni: pilih field user/pass/tombol dari snapshot node
+  domain/daily/ButtonText.kt             BARU  kamus teks tombol id/en (Install, Uninstall, OK, Update, Login…)
+  service/daily/DailyRunManager.kt       BARU  orkestrator "Jalankan semua" (StateFlow<DailyRunState>)
+  service/daily/steps/*.kt               BARU  UninstallStep, OptInStep, InstallStep, LoginStep, UpdateStep, RateStep
+  service/AutomationAccessibilityService.kt UBAH  helper umum: clickButton(texts), awaitPackage, snapshot node, guard browser
+  service/AutomationForegroundService.kt UBAH  observe DailyRunState juga; notifikasi tahap; POST_NOTIFICATIONS
+  presentation/ui/theme/Tokens.kt        BARU  satu-satunya tempat hex (light+dark, kontras dicatat)
+  presentation/ui/theme/{Theme,Type}.kt  UBAH  dynamic color OFF, font bundel res/font/
+  presentation/ui/components/*.kt        BARU  StatusChip, TaskCard, StageRail, RunButton, EmptyState, ErrorState, Skeleton, CredentialSheet
+  presentation/ui/screens/TodayScreen.kt BARU  ganti DailyTaskScreen (home baru)
+  presentation/ui/screens/RunScreen.kt   BARU  progres pipeline (ganti Monitoring untuk daily run)
+  presentation/ui/screens/TestScreen.kt  UBAH  = AppSelectionScreen dipoles (tab "Test")
+  presentation/ui/screens/HistoryScreen.kt BARU  riwayat status + log gagal
+  presentation/ui/MainActivity.kt        UBAH  bottom nav: Hari ini · Test · Riwayat
+  presentation/viewmodel/TodayViewModel.kt, RunViewModel.kt, HistoryViewModel.kt  BARU
+app/src/main/res/font/                   BARU  font identitas (lihat spec visual)
+app/src/main/res/values/strings.xml      UBAH  string baru (id)
+app/src/test/java/com/appautomation/domain/daily/*Test.kt  BARU
 ```
 
-## Testing Strategy (fitur)
+## 4. Fitur & Acceptance Criteria
 
-- **Unit (JUnit + MockK):** logika pemilihan template (acak, non-repeat berurutan) dan iterasi batch di `AutomationManager` (mock accessibility → verifikasi urutan app & penanganan gagal-lanjut).
-- **Instrumented/manual:** di device fisik dengan akun login — jalankan batch 2-3 app, verifikasi bintang & review benar-benar terkirim; uji kasus elemen tak ditemukan (mis. app tidak ada di Play Store) → harus skip.
-- Selector Play Store **wajib** diuji manual karena UI eksternal & rapuh.
+### F1 — Tombol besar "Jalankan semua" (pipeline harian)
+Urutan tahap (keputusan D1, rekomendasi): **Hapus → Install baru (accept → install → login) → Update → Rating**.
+Alasan: hapus dulu membebaskan ruang; rating terakhir karena paling rapuh (UI Play Store) dan tidak
+memblokir yang lain.
 
-## Boundaries (tambahan)
+- Tombol hanya aktif bila Accessibility + Usage Stats aktif; kalau tidak, tombol berubah jadi
+  "Aktifkan izin dulu" yang membuka layar izin.
+- Menekan tombol membuka **sheet ringkas** 1 layar: jumlah per tahap ("Hapus 3 · Install 5 (2 login) ·
+  Update 1 · Rating 4"), saklar per tahap (default semua ON), lalu **Mulai**. Tidak ada dialog konfirmasi
+  kedua.
+- Pipeline berjalan di `AutomationForegroundService` (wakelock, notifikasi tahap + progres + Pause/Stop).
+- Satu task gagal → status `GAGAL` + alasan, **lanjut** ke task berikutnya. Pipeline tidak berhenti karena
+  satu app.
+- Pause: selesaikan langkah atomik yang sedang berjalan (mis. tunggu install) lalu tahan; Resume lanjut
+  dari task berikutnya yang belum selesai. Stop: hentikan, status task yang sedang jalan → `BELUM`.
+- Setelah selesai: bunyi sukses (sudah ada), layar ringkasan "N selesai · M gagal · K perlu manual" dengan
+  daftar yang gagal langsung bisa "Coba lagi (semua gagal)".
+- **Lanjutkan**: bila masih ada task `BELUM`/`GAGAL` untuk tanggal itu, tombol besar berbunyi
+  "Lanjutkan (7 tersisa)" dan hanya mengerjakan yang belum selesai.
+- Overlap dijaga: `DailyRunManager` dan `AutomationManager` tidak boleh jalan bersamaan (tombol lain
+  disabled saat salah satu jalan, dengan keterangan).
 
-- **Always:** Best-effort + log per app; jalankan tree-walk di luar main thread; timeout tiap langkah agar tak menggantung.
-- **Ask first:** Menyimpan/menyebar daftar akun Google; menambah dependency untuk otomasi Play Store; mengubah `AutomationState` yang dipakai UI lain.
-- **Never:** Hardcode kredensial akun; meng-commit pool review yang berisi data sensitif; mem-bypass mekanisme login Google.
+### F2 — Langkah otomatis per tipe task
+| Tipe | Langkah otomatis | Verifikasi selesai | Bila gagal |
+|---|---|---|---|
+| DELETE_APP | `ACTION_DELETE` → accessibility klik tombol konfirmasi dialog sistem (`OK`/`Uninstall`/`Copot pemasangan`/`Hapus`) | package tidak terpasang (poll ≤ 20 dtk) | `GAGAL` "dialog tidak terkonfirmasi" → manual = buka dialog sistem |
+| TEST_APP | (a) buka `acceptUrl` di Chrome → klik `Become a tester`/`Menjadi penguji` (lewati bila sudah "You are a tester"); (b) buka Play Store → klik `Install`/`Instal`/`Pasang`; (c) tunggu terpasang (poll ≤ 4 mnt); (d) bila ada kredensial → LoginStep | package terpasang; login = tombol submit terklik & form hilang | per sub-langkah: `GAGAL` dengan alasan spesifik ("tombol Install tidak ditemukan", "login: form tidak dikenali" → `PERLU_MANUAL`) |
+| UPDATE_APP | buka Play Store → klik `Update`/`Perbarui` → tunggu tombol `Open`/`Buka` muncul (≤ 4 mnt); bila tidak ada tombol Update → `SELESAI` (sudah terbaru) | tombol Update hilang | `GAGAL` |
+| RATE_APP | alur rating yang sudah ada (`performRatingOnCurrentScreen`) | return true | `GAGAL` "rating UI tidak ditemukan" |
+| NOTES | tidak dieksekusi; ditampilkan sebagai catatan | — | — |
 
-## Tasks — Rating Otomatis (Phase 3)
+- Semua klik berbasis teks pakai kamus `ButtonText` (id + en), cocokkan `text`/`contentDescription`
+  case-insensitive, node `isVisibleToUser` & clickable (atau ancestor clickable).
+- Tiap langkah punya timeout; tidak ada loop tanpa batas.
+- Syarat eksternal (ditulis di layar izin/onboarding): Chrome dan Play Store di HP **login akun tester
+  yang sama**. Accept otomatis hanya bekerja di Chrome (`com.android.chrome`); browser lain → `PERLU_MANUAL`.
 
-> Urutan berdasarkan dependency. Tiap task ≤ ~5 file, punya acceptance + verifikasi.
+### F3 — Login otomatis (LoginStep, best-effort)
+- Buka app, tunggu ≤ 8 dtk, ambil snapshot node. Heuristik murni (`LoginFormHeuristics`):
+  password = EditText `isPassword`; username = EditText non-password terdekat di atasnya; tombol = node
+  clickable dengan teks dalam kamus (`Login`, `Masuk`, `Sign in`, `Log in`, `Lanjut`, `Continue`).
+- Bila ada tombol "Login"/"Masuk" tapi belum ada form (landing page) → klik dulu, ulangi snapshot sekali.
+- Isi via `ACTION_SET_TEXT`; fallback clipboard+paste bila gagal.
+- Berhasil = tombol terklik dan field password hilang dalam 8 dtk. Selain itu → `PERLU_MANUAL` + sheet
+  kredensial. Tidak pernah mengubah status jadi `GAGAL` hanya karena login (app tetap terpasang = tujuan
+  utama tercapai; login dicatat sebagai sub-status `loginState`).
 
-- [ ] **T1: PlayStoreLauncher** — buka halaman Play Store sebuah package.
-  - Acceptance: `openPlayStorePage(pkg)` membuka `market://details?id=<pkg>`, fallback ke URL https bila Play Store app tidak ada; return Boolean sukses.
-  - Verify: unit test intent yang dibentuk; manual buka 1 app.
-  - Files: `service/PlayStoreLauncher.kt`, `di/AppModule.kt`.
+### F4 — Status task tersimpan & ditampilkan
+- Room `task_run_status(taskId PK, date, taskType, packageName, status, loginState, errorMessage,
+  attempts, updatedAt)`. Status: `PENDING, RUNNING, DONE, FAILED, NEEDS_MANUAL, SKIPPED`.
+- Status **turunan** saat layar dibuka (agar kerja manual juga terhitung): DELETE_APP & package tidak
+  terpasang → `DONE`; TEST_APP & terpasang (tanpa kredensial) → `DONE`; TEST_APP & terpasang + kredensial
+  tanpa catatan login → `NEEDS_MANUAL` (login belum diverifikasi). Turunan tidak menimpa `FAILED` yang
+  ditulis pipeline pada hari yang sama kecuali kondisi fisik sudah terpenuhi.
+- Kartu task: strip status kiri 4dp + chip solid. `FAILED` = permukaan `errorContainer` + alasan +
+  tombol "Coba lagi" & "Manual". `NEEDS_MANUAL` = permukaan `warningContainer`. `PENDING` = netral
+  dengan ikon lingkaran kosong. `DONE` = redup + centang.
+- Header tiap tahap menampilkan "3/5 selesai · 1 gagal".
+- Tombol manual per item tetap ada (buka Play Store / Accept / dialog hapus / lihat kredensial).
 
-- [ ] **T2: Pool template review** — sumber teks review.
-  - Acceptance: ada string-array `review_templates` berisi **10 teks positif statis** (mis. "Aplikasi bagus dan membantu", "Mantap, sangat berguna", dst); fungsi `pickReview(excludeLast)` mengembalikan teks **acak** tanpa mengulang yang barusan.
-  - Verify: unit test `pickReview` (acak, non-repeat berurutan); cek array berisi 10 entri.
-  - Files: `res/values/arrays.xml`, util pemilih (mis. `util/ReviewPicker.kt`), test.
+### F5 — Layar
+- **Hari ini** (home): pemilih tanggal (kemarin/besok + tanggal), ringkasan progres hari itu, tombol
+  besar, daftar task per tahap (urutan = urutan pipeline), catatan di bawah. 4 state: skeleton,
+  kosong ("Tidak ada task <tanggal>"), error Firestore (+ coba lagi), offline (banner, data cache Firestore
+  tetap tampil).
+- **Jalankan** (progres): tahap aktif (rail tahap), app yang sedang dikerjakan + langkah ("Menunggu
+  install… 01:12"), progres total, daftar hasil berjalan, Pause/Stop. Juga dipakai untuk Test & Rating
+  lama (state `AutomationManager`) agar hanya ada satu layar progres.
+- **Test**: layar App Selection sekarang, dipoles dengan token & komponen baru; logika batch tidak diubah.
+- **Riwayat**: status task 14 hari terakhir + log gagal (`AutomationLog`), filter "hanya gagal".
+- **Izin**: dipoles; tambah baris "Chrome & Play Store login akun tester" sebagai checklist informatif.
 
-- [ ] **T3: Helper accessibility rating** — primitive untuk alur rating.
-  - Acceptance: `findStarNode(stars)`, `setTextOnNode(node, text)` (pakai `ACTION_SET_TEXT`), `findPostButton()`; semua tree-walk di luar main thread; tiap langkah ada timeout `RATING_STEP_TIMEOUT`.
-  - Verify: build + manual log node ditemukan di halaman Play Store nyata.
-  - Files: `service/AutomationAccessibilityService.kt`.
+### F6 — Bug yang diperbaiki (ditemukan saat pemetaan, diverifikasi di kode)
+- **B1** `AutomationAccessibilityService.onAccessibilityEvent`: browser terdeteksi → `scheduleExitAndRelaunch`
+  **walau tidak ada otomasi** (`currentTargetPackage == null`) → setiap kali Chrome dibuka (termasuk tombol
+  Accept), service menekan BACK. Fix: guard hanya saat `gestureJob` aktif dan target ada.
+- **B2** `DailyTaskScreen` Accept/App/Update: `Uri.parse("")` + `startActivity` tanpa try/catch → crash
+  `ActivityNotFoundException` bila URL kosong atau tak ada handler. Fix: validasi URL + fallback + toast.
+- **B3** `POST_NOTIFICATIONS` tidak dideklarasikan/diminta → Android 13+ notifikasi foreground tidak tampil;
+  `lintDebug` gagal 6 error. Fix: deklarasi + minta di layar izin.
+- **B4** Kunci tanggal pakai `SimpleDateFormat(..., Locale.getDefault())` → di locale berdigit non-Latin
+  kunci Firestore tidak cocok. Fix: `Locale.US` untuk kunci; tampilan tetap `id-ID`.
+- **B5** "Rating Semua" / "Test" bisa dimulai saat run lain berjalan (tidak cek `isRunning()`). Fix: guard + pesan.
+- **B6** Antrian hapus di `DailyTaskScreen` memicu dialog berikutnya di `ON_RESUME` apa pun penyebabnya
+  (termasuk user batal) dan tidak menyimpan hasil. Digantikan UninstallStep + status.
+- **B7** `AppSelectionViewModel.startAutomation` menandai batch "tested today" **sebelum** run selesai →
+  batch gagal tetap berlabel Completed. Fix: tandai saat `Completed` per app sukses.
 
-- [ ] **T4: performRatingFlow()** — orkestrasi 1 app.
-  - Acceptance: `suspend fun performRatingFlow(pkg, stars=5, reviewText): Boolean` menjalankan buka→tunggu→klik bintang→isi teks→Post; return false bila langkah mana pun timeout (tanpa crash).
-  - Verify: manual 1 app berhasil end-to-end; kasus app invalid → return false.
-  - Files: `service/AutomationAccessibilityService.kt`.
+## 5. Keputusan (diajukan sekaligus; rekomendasi = yang dipakai bila owner tidak menjawab)
 
-- [ ] **T5: Batch di AutomationManager** — state & loop.
-  - Acceptance: tambah `AutomationState.RatingRunning(currentApp, completed, total)` & `RatingCompleted(completed, total)`; `fun startRatingAll(apps)` iterasi tiap app **berurutan tanpa delay khusus** (langsung lanjut setelah satu selesai), panggil `performRatingFlow`, log sukses/gagal, lanjut saat gagal, hormati stop/cancel.
-  - Verify: unit test urutan & gagal-lanjut (mock accessibility).
-  - Files: `service/AutomationManager.kt`.
+| # | Keputusan | Rekomendasi (dipakai) | Alternatif |
+|---|---|---|---|
+| D1 | Urutan pipeline | Hapus → Install+login → Update → Rating | Install dulu, hapus terakhir |
+| D2 | Konfirmasi dialog hapus otomatis lewat accessibility | Ya (fallback manual) | Tetap manual per dialog |
+| D3 | Accept link otomatis di Chrome | Ya, best-effort; syarat Chrome login akun tester | Accept tetap manual, sisanya otomatis |
+| D4 | Penyimpanan status | Lokal (Room) sekarang; tulis balik ke Firestore per HP = fase lanjutan | Langsung Firestore (butuh rules + deviceId) |
+| D5 | Home & navigasi | Home = Hari ini; bottom nav Hari ini · Test · Riwayat | Tetap App Selection sebagai home |
+| D6 | Identitas visual | Arah A "Papan Operator" (lihat spec visual) | Arah B / C di spec visual |
+| D7 | Tahap "Test" (interaksi acak N menit) ikut pipeline | Belum; fase lanjutan (saklar opsional, set app = app yang sedang diuji 20 hari terakhir) | Masuk sekarang |
 
-- [ ] **T6: Foreground service tangani state rating** — notifikasi & lifecycle.
-  - Acceptance: notifikasi menampilkan "Rating <app> (i/N)"; tombol Stop bekerja; service stop saat `RatingCompleted`.
-  - Verify: manual — notifikasi update, Stop menghentikan.
-  - Files: `service/AutomationForegroundService.kt`.
+## 6. Code Style
+- Ikuti gaya repo: Hilt untuk semua manager/repo, `StateFlow` + `collectAsStateWithLifecycle`, Material 3.
+- **Logika yang bisa murni dipisah dari Android** (`domain/daily/*`): tanpa `android.*` import agar bisa
+  unit test JVM. Accessibility node dibungkus `NodeSnapshot(text, desc, className, isPassword, clickable,
+  bounds, id)`.
+- Tidak ada hex di luar `Tokens.kt`; tidak ada `fontSize = N.sp` lepas di layar (pakai `MaterialTheme.typography`).
+- Teks UI bahasa Indonesia, lewat `strings.xml`.
+- Timeout & delay sebagai konstanta bernama di satu `object DailyRunTimings`.
 
-- [ ] **T7: Tombol UI "Rating Semua App"** — pemicu.
-  - Acceptance: tombol diletakkan di **top bar `AppSelectionScreen.kt`** dekat tombol Uninstall/Clear yang sudah ada (`:125-139`), muncul saat `selectedApps.isNotEmpty()`; memanggil `viewModel.startRatingAll(selectedApps)`; disabled bila accessibility belum aktif.
-  - Verify: manual — tap memulai batch; build + lint hijau.
-  - Files: `presentation/ui/screens/AppSelectionScreen.kt`, `presentation/viewmodel/AppSelectionViewModel.kt`.
+## 7. Testing Strategy
+- **Unit (JVM, wajib hijau):** `DailyRunPlannerTest` (urutan tahap, lewati DONE, sertakan FAILED saat
+  "lanjutkan", saklar tahap), `LoginFormHeuristicsTest` (pilih user/pass/tombol dari snapshot; tanpa
+  password → null), `ButtonTextTest` (kamus id/en, case), `RunProgressTest` (persen & label), `TaskStatusDerivationTest`
+  (status turunan dari terpasang/kredensial).
+- **Instrumented ringan:** Room DAO status (insert/upsert/query per tanggal).
+- **Manual di HP fisik (owner/operator):** 1 hari task campuran (≥1 per tipe, 1 dengan kredensial), cek
+  pipeline tuntas, pause/resume, satu app sengaja gagal (package salah) → merah + lanjut. Screenshot semua
+  layar light+dark untuk review visual.
+- Lint `lintDebug` bersih (B3 menghilangkan error lama).
 
-- [ ] **T8: Integrasi & uji end-to-end** — rangkai semuanya.
-  - Acceptance: dari UI, batch 2-3 app berjalan otomatis, rating & review terkirim, log tercatat, Stop berfungsi.
-  - Verify: `./gradlew assembleDebug`, `./gradlew test`, `./gradlew lint`; uji manual di device.
-  - Files: (verifikasi lintas file).
+## 8. Boundaries
+**Selalu:** commit per task; jalankan `assembleDebug` + `testDebugUnitTest` sebelum commit; status task tidak
+pernah hilang karena crash (tulis ke Room sebelum langkah dimulai); setiap langkah otomatis punya timeout;
+gagal → lanjut, bukan berhenti.
+**Tanya dulu:** mengubah skema Firestore / rules; menulis dari HP ke Firestore (D4); menambah dependensi
+pihak ketiga selain font; mengubah logika batch Test; menghapus layar lama sebelum pengganti diverifikasi di HP.
+**Jangan:** menyentuh `admin-web/`; menyimpan kredensial di log/Crashlytics; melakukan klik "beli"/izin
+sistem lain lewat accessibility (kamus tombol dibatasi pada Install/Update/Open/Uninstall/OK/Become a
+tester/Login); menekan BACK/HOME di luar sesi otomasi; menambah splash/animasi dekoratif.
 
-## Open Questions (fitur rating) — RESOLVED
-
-1. **Sumber teks review:** ✅ String-array statis berisi **10 teks positif**, ambil **acak**. (Bukan dari Firestore.)
-2. **Jeda antar app:** ✅ **Berurutan langsung**, tanpa delay khusus.
-3. **Penempatan tombol:** ✅ Di top bar `AppSelectionScreen`, **dekat tombol Uninstall/Clear** yang sudah ada.
-4. **Hubungan dengan otomasi lama:** ✅ **Fitur baru yang terpisah penuh** — tidak terkait dengan flow "random interactions".
+## 9. Fase lanjutan (di luar scope v2, dicatat agar tidak hilang)
+- Tulis status per HP ke Firestore (`daily_tasks/{id}/devices/{deviceId}`) → admin web lihat progres tiap HP
+  (menyambung ke ekosistem: memori `project-ekosistem-jasa-tester`).
+- Tahap Test ikut pipeline (D7).
+- Jadwal otomatis (WorkManager jam 20.00) menjalankan pipeline tanpa ditekan.
+- Deteksi opt-in sudah/belum dari halaman testing (hemat langkah).

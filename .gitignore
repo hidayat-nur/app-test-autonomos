@@ -115,3 +115,7 @@ app/release/baselineProfiles/
 **/*.dm
 keystore.properties
 app/release-signing.jks
+
+# rahasia lokal (jangan di-commit)
+ss/cred.MD
+ss/*firebase-adminsdk*.json
