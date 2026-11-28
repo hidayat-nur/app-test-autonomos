@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.appautomation.presentation.viewmodel.SettingsViewModel
+import com.appautomation.presentation.ui.theme.AppTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,19 +56,19 @@ fun PermissionsScreen(
         }
     }
     
+    val t = AppTheme.tokens
     Scaffold(
+        containerColor = t.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
                 title = {
                     Column {
+                        Text("Izin", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "BorderTech",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            "Setup",
+                            "Sekali di tiap HP tester",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = t.muted
                         )
                     }
                 }
@@ -82,36 +83,19 @@ fun PermissionsScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                Icons.Default.Settings,
-                contentDescription = null,
-                modifier = Modifier.size(80.dp),
-                tint = MaterialTheme.colorScheme.primary
+            Text(
+                "Pipeline butuh tiga izin ini untuk menekan tombol di Play Store dan app lain.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = t.muted,
+                modifier = Modifier.fillMaxWidth()
             )
             
             Spacer(modifier = Modifier.height(24.dp))
             
-            Text(
-                "Welcome to BorderTech",
-                style = MaterialTheme.typography.headlineSmall,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                "Grant the following permissions to enable automatic app launching and monitoring.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            
-            Spacer(modifier = Modifier.height(32.dp))
-            
             // Accessibility Service Permission
             PermissionCard(
                 title = "Accessibility Service",
-                description = "Required to control and interact with other apps automatically",
+                description = "Menekan Install, Update, konfirmasi hapus, dan mengisi form login",
                 icon = Icons.Default.Accessibility,
                 isGranted = permissionsState.accessibilityEnabled,
                 onClick = { viewModel.openAccessibilitySettings() }
@@ -121,8 +105,8 @@ fun PermissionsScreen(
             
             // Usage Stats Permission
             PermissionCard(
-                title = "Usage Stats Access",
-                description = "Required to detect which app is currently running",
+                title = "Usage Stats",
+                description = "Mendeteksi app mana yang sedang di depan",
                 icon = Icons.Default.Analytics,
                 isGranted = permissionsState.usageStatsGranted,
                 onClick = { viewModel.openUsageStatsSettings() }
@@ -137,8 +121,8 @@ fun PermissionsScreen(
                     ActivityResultContracts.RequestPermission()
                 ) { viewModel.checkPermissions() }
                 PermissionCard(
-                    title = "Notifications",
-                    description = "Shows progress and Pause/Stop while automation runs",
+                    title = "Notifikasi",
+                    description = "Progres + tombol Jeda/Hentikan saat pipeline berjalan",
                     icon = Icons.Default.Notifications,
                     isGranted = permissionsState.notificationPermissionGranted,
                     isOptional = true,
@@ -150,8 +134,8 @@ fun PermissionsScreen(
 
             // Overlay Permission (for floating timer)
             PermissionCard(
-                title = "Display over other apps",
-                description = "Required to show floating timer during testing",
+                title = "Tampil di atas app lain",
+                description = "Timer mengambang saat Test, dan membawa app kembali ke depan",
                 icon = Icons.Default.BubbleChart,
                 isGranted = permissionsState.overlayPermissionGranted,
                 onClick = { viewModel.openOverlaySettings() }
@@ -159,14 +143,31 @@ fun PermissionsScreen(
             
             Spacer(modifier = Modifier.height(16.dp))
             
+            // Not a permission, but the pipeline silently fails without it.
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = t.warnSoft, contentColor = t.onWarnSoft)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("Akun tester", style = MaterialTheme.typography.titleMedium)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        "Chrome dan Play Store di HP ini harus login dengan akun tester yang sama. Tanpa itu, tombol \"Become a tester\" dan Install tidak muncul.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             if (permissionsState.accessibilityEnabled && 
                 permissionsState.usageStatsGranted && 
                 permissionsState.overlayPermissionGranted) {
                 Button(
                     onClick = onPermissionsGranted,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text("Continue")
+                    Text("Lanjut")
                 }
             } else {
                 Card(
@@ -186,7 +187,7 @@ fun PermissionsScreen(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
-                            "Please grant required permissions above",
+                            "Aktifkan izin di atas dulu",
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -209,11 +210,13 @@ fun PermissionCard(
         modifier = Modifier.fillMaxWidth(),
         colors = if (isGranted) {
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
+                containerColor = AppTheme.tokens.okSoft,
+                contentColor = AppTheme.tokens.onOkSoft
             )
         } else {
-            CardDefaults.cardColors()
-        }
+            CardDefaults.cardColors(containerColor = AppTheme.tokens.surface)
+        },
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (isGranted) AppTheme.tokens.ok else AppTheme.tokens.border)
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
@@ -227,7 +230,7 @@ fun PermissionCard(
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
                     tint = if (isGranted) 
-                        MaterialTheme.colorScheme.onPrimaryContainer 
+                        AppTheme.tokens.onOkSoft 
                     else 
                         MaterialTheme.colorScheme.onSurface
                 )
@@ -241,14 +244,14 @@ fun PermissionCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (isGranted) 
-                                MaterialTheme.colorScheme.onPrimaryContainer 
+                                AppTheme.tokens.onOkSoft 
                             else 
                                 MaterialTheme.colorScheme.onSurface
                         )
                         if (isOptional) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "(Optional)",
+                                "(opsional)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -259,7 +262,7 @@ fun PermissionCard(
                         description,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isGranted) 
-                            MaterialTheme.colorScheme.onPrimaryContainer 
+                            AppTheme.tokens.onOkSoft 
                         else 
                             MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -268,8 +271,8 @@ fun PermissionCard(
                 if (isGranted) {
                     Icon(
                         Icons.Default.CheckCircle,
-                        contentDescription = "Granted",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        contentDescription = "Aktif",
+                        tint = AppTheme.tokens.onOkSoft,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -281,7 +284,7 @@ fun PermissionCard(
                     onClick = onClick,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Open Settings")
+                    Text("Buka pengaturan")
                 }
             }
         }

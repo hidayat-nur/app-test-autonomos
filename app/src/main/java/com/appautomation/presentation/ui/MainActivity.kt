@@ -1,47 +1,58 @@
 package com.appautomation.presentation.ui
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.appautomation.presentation.ui.screens.AppSelectionScreen
-import com.appautomation.presentation.ui.screens.MonitoringScreen
+import com.appautomation.presentation.ui.screens.HistoryScreen
 import com.appautomation.presentation.ui.screens.PermissionsScreen
+import com.appautomation.presentation.ui.screens.RunScreen
+import com.appautomation.presentation.ui.screens.TodayScreen
 import com.appautomation.presentation.ui.theme.AppAutomationTheme
+import com.appautomation.presentation.ui.theme.AppTheme
 import com.appautomation.presentation.viewmodel.SettingsViewModel
-import com.appautomation.service.AutomationForegroundService
-import com.appautomation.util.PermissionHelper
 import dagger.hilt.android.AndroidEntryPoint
-import com.appautomation.presentation.ui.screens.DailyTaskScreen
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
         setContent {
             AppAutomationTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     MainNavigation()
                 }
             }
@@ -49,80 +60,98 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private object Routes {
+    const val PERMISSIONS = "permissions"
+    const val TODAY = "today"
+    const val TEST = "test"
+    const val HISTORY = "history"
+    const val RUN = "run"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.TODAY, "Hari ini", Icons.Default.Today),
+    Tab(Routes.TEST, "Test", Icons.Default.PlayCircle),
+    Tab(Routes.HISTORY, "Riwayat", Icons.Default.History)
+)
+
 @Composable
 fun MainNavigation() {
     val navController = rememberNavController()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     val permissionsState by settingsViewModel.permissionsState.collectAsState()
-    
-    // Check if all permissions are granted
-    val allPermissionsGranted = permissionsState.accessibilityEnabled && 
-                                permissionsState.usageStatsGranted &&
-                                permissionsState.overlayPermissionGranted
-    
-    android.util.Log.d("MainActivity", "🚦 Navigation check:")
-    android.util.Log.d("MainActivity", "  All granted: $allPermissionsGranted")
-    android.util.Log.d("MainActivity", "  Accessibility: ${permissionsState.accessibilityEnabled}")
-    android.util.Log.d("MainActivity", "  Usage Stats: ${permissionsState.usageStatsGranted}")
-    android.util.Log.d("MainActivity", "  Overlay: ${permissionsState.overlayPermissionGranted}")
-    
-    // Refresh permissions when activity resumes
+    val t = AppTheme.tokens
+
+    val allPermissionsGranted = permissionsState.accessibilityEnabled &&
+        permissionsState.usageStatsGranted &&
+        permissionsState.overlayPermissionGranted
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                settingsViewModel.checkPermissions()
-            }
-        }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) settingsViewModel.checkPermissions() }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    
-    NavHost(
-        navController = navController,
-        startDestination = if (allPermissionsGranted) "selection" else "permissions"
-    ) {
-        composable("permissions") {
-            PermissionsScreen(
-                viewModel = settingsViewModel,
-                onPermissionsGranted = {
-                    navController.navigate("selection") {
-                        popUpTo("permissions") { inclusive = true }
+
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val showBar = tabs.any { tab -> backStack?.destination?.hierarchy?.any { it.route == tab.route } == true }
+
+    Scaffold(
+        containerColor = t.background,
+        bottomBar = {
+            if (showBar) {
+                NavigationBar(containerColor = t.surface, tonalElevation = 0.dp) {
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = t.onCta,
+                                selectedTextColor = t.ink,
+                                indicatorColor = t.cta,
+                                unselectedIconColor = t.muted,
+                                unselectedTextColor = t.muted
+                            )
+                        )
                     }
                 }
-            )
+            }
         }
-        
-        composable("selection") {
-            AppSelectionScreen(
-                onNavigateToMonitoring = {
-                    navController.navigate("monitoring")
-                },
-                onNavigateToDailyTasks = {
-                    navController.navigate("daily_tasks")
-                }
-            )
-        }
-        
-        composable("daily_tasks") {
-            DailyTaskScreen(
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onNavigateToMonitoring = {
-                    navController.navigate("monitoring")
-                }
-            )
-        }
-        
-        composable("monitoring") {
-            MonitoringScreen(
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
-            )
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = if (allPermissionsGranted) Routes.TODAY else Routes.PERMISSIONS,
+            modifier = Modifier.fillMaxSize().then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
+        ) {
+            composable(Routes.PERMISSIONS) {
+                PermissionsScreen(
+                    viewModel = settingsViewModel,
+                    onPermissionsGranted = {
+                        navController.navigate(Routes.TODAY) { popUpTo(Routes.PERMISSIONS) { inclusive = true } }
+                    }
+                )
+            }
+            composable(Routes.TODAY) {
+                TodayScreen(
+                    onNavigateToRun = { navController.navigate(Routes.RUN) },
+                    onNavigateToPermissions = { navController.navigate(Routes.PERMISSIONS) }
+                )
+            }
+            composable(Routes.TEST) {
+                AppSelectionScreen(onNavigateToMonitoring = { navController.navigate(Routes.RUN) })
+            }
+            composable(Routes.HISTORY) { HistoryScreen() }
+            composable(Routes.RUN) { RunScreen(onNavigateBack = { navController.popBackStack() }) }
         }
     }
 }

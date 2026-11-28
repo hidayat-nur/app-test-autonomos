@@ -26,15 +26,16 @@ import com.appautomation.data.model.AppSortOption
 import com.appautomation.presentation.viewmodel.AppSelectionViewModel
 import com.appautomation.service.AutomationForegroundService
 import com.appautomation.util.Constants
+import com.appautomation.presentation.ui.theme.AppTheme
 import androidx.compose.material.icons.filled.List
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSelectionScreen(
     viewModel: AppSelectionViewModel = hiltViewModel(),
-    onNavigateToMonitoring: () -> Unit,
-    onNavigateToDailyTasks: () -> Unit
+    onNavigateToMonitoring: () -> Unit
 ) {
     val context = LocalContext.current
+    val t = AppTheme.tokens
     val installedApps by viewModel.installedApps.collectAsState()
     val selectedApps by viewModel.selectedApps.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -73,27 +74,23 @@ fun AppSelectionScreen(
     }
     
     Scaffold(
+        containerColor = t.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink, actionIconContentColor = t.ink),
                 title = {
                     Column {
+                        Text("Test", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "BorderTech",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Text(
-                            "Select Apps",
+                            "Buka app & interaksi acak per batch",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = t.muted
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = { showSettingsMenu = !showSettingsMenu }) {
                         Icon(Icons.Default.Settings, "Settings")
-                    }
-                    IconButton(onClick = { onNavigateToDailyTasks() }) {
-                        Icon(Icons.Default.Checklist, "Daily Tasks")
                     }
                     DropdownMenu(
                         expanded = showSettingsMenu,
@@ -143,6 +140,7 @@ fun AppSelectionScreen(
         bottomBar = {
             if (selectedApps.isNotEmpty()) {
                 Surface(
+                    color = t.surface,
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -159,7 +157,8 @@ fun AppSelectionScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                containerColor = t.brandSoft,
+                                contentColor = t.onBrandSoft
                             )
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
@@ -238,7 +237,7 @@ fun AppSelectionScreen(
                                                                 ) {
                                                                     Text(
                                                                         "Completed",
-                                                                        fontSize = 11.sp,
+                                                                        style = MaterialTheme.typography.labelMedium,
                                                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                                     )
@@ -256,7 +255,7 @@ fun AppSelectionScreen(
 
                                                         Text(
                                                             appsLabel,
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelMedium,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
                                                     }
@@ -279,7 +278,7 @@ fun AppSelectionScreen(
                                                 modifier = Modifier.height(36.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp)
                                             ) {
-                                                Text(if (isTested) "Test again" else "Test", fontSize = 12.sp)
+                                                Text(if (isTested) "Test lagi" else "Test", style = MaterialTheme.typography.labelMedium)
                                             }
                                         }
                                         
@@ -476,20 +475,20 @@ fun AppSelectionScreen(
                         Text(
                             "Apps to uninstall:",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
+                            style = MaterialTheme.typography.labelMedium
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         appsList.take(5).forEach { app ->
                             Text(
                                 "• ${app.appName}",
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                         if (appsList.size > 5) {
                             Text(
                                 "... and ${appsList.size - 5} more",
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontStyle = FontStyle.Italic
                             )
@@ -583,13 +582,13 @@ fun AppSelectionItem(
                         .size(20.dp)
                         .align(Alignment.BottomEnd),
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = AppTheme.tokens.ok,
                     tonalElevation = 4.dp
                 ) {
                     Icon(
                         Icons.Default.Done,
                         contentDescription = "Tested today",
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = androidx.compose.ui.graphics.Color.White,
                         modifier = Modifier
                             .padding(2.dp)
                             .size(16.dp)
@@ -669,8 +668,8 @@ fun DurationPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${Constants.MIN_DURATION_MINUTES} min", fontSize = 12.sp)
-                    Text("${Constants.MAX_DURATION_MINUTES} min", fontSize = 12.sp)
+                    Text("${Constants.MIN_DURATION_MINUTES} min", style = MaterialTheme.typography.labelMedium)
+                    Text("${Constants.MAX_DURATION_MINUTES} min", style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
@@ -717,8 +716,8 @@ fun BatchSizePickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${Constants.MIN_BATCH_SIZE}", fontSize = 12.sp)
-                    Text("${Constants.MAX_BATCH_SIZE}", fontSize = 12.sp)
+                    Text("${Constants.MIN_BATCH_SIZE}", style = MaterialTheme.typography.labelMedium)
+                    Text("${Constants.MAX_BATCH_SIZE}", style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
