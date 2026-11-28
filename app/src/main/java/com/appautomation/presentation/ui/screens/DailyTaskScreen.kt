@@ -64,10 +64,8 @@ import androidx.compose.material3.IconButton
 import com.appautomation.data.model.DailyTask
 import com.appautomation.data.model.TaskType
 import com.appautomation.presentation.viewmodel.DailyTaskViewModel
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
+import com.appautomation.util.DateKeys
+import com.appautomation.util.UrlOpener
 
 // Helper function to check if app is installed
 fun isAppInstalled(packageManager: PackageManager, packageName: String): Boolean {
@@ -163,44 +161,19 @@ fun DailyTaskScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = {
-                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                        val cal = Calendar.getInstance()
-                        try {
-                            cal.time = sdf.parse(selectedDate) ?: cal.time
-                        } catch (e: Exception) { }
-                        cal.add(Calendar.DAY_OF_MONTH, -1)
-                        viewModel.setDate(sdf.format(cal.time))
-                    }) {
+                    IconButton(onClick = { viewModel.setDate(DateKeys.shift(selectedDate, -1)) }) {
                         Icon(Icons.Filled.ChevronLeft, contentDescription = "Previous day")
                     }
 
                     // Format date for display: "2 Des 25"
-                    val displayDate = remember(selectedDate) {
-                        try {
-                            val inputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                            val date = inputFormat.parse(selectedDate)
-                            val outputFormat = SimpleDateFormat("d MMM yy", Locale("id", "ID"))
-                            outputFormat.format(date ?: Date())
-                        } catch (e: Exception) {
-                            selectedDate
-                        }
-                    }
-                    
+                    val displayDate = remember(selectedDate) { DateKeys.display(selectedDate) }
+
                     Text(
                         text = displayDate,
                         modifier = Modifier.padding(horizontal = 4.dp),
                         style = MaterialTheme.typography.titleSmall
                     )
-                    IconButton(onClick = {
-                        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                        val cal = Calendar.getInstance()
-                        try {
-                            cal.time = sdf.parse(selectedDate) ?: cal.time
-                        } catch (e: Exception) { }
-                        cal.add(Calendar.DAY_OF_MONTH, 1)
-                        viewModel.setDate(sdf.format(cal.time))
-                    }) {
+                    IconButton(onClick = { viewModel.setDate(DateKeys.shift(selectedDate, 1)) }) {
                         Icon(Icons.Filled.ChevronRight, contentDescription = "Next day")
                     }
                 }
@@ -324,6 +297,8 @@ fun DailyTaskScreen(
                                     val intent = Intent(context, AutomationForegroundService::class.java)
                                     context.startForegroundService(intent)
                                     onNavigateToMonitoring()
+                                } else {
+                                    Toast.makeText(context, "Masih ada proses berjalan. Hentikan dulu di layar Monitor.", Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier
@@ -336,20 +311,7 @@ fun DailyTaskScreen(
                         }
                     }
                     items(rateApps) { task ->
-                        RateTaskItem(task) {
-                            try {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse("market://details?id=${task.packageName}")
-                                    setPackage("com.android.vending")
-                                }
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse("https://play.google.com/store/apps/details?id=${task.packageName}")
-                                }
-                                context.startActivity(intent)
-                            }
-                        }
+                        RateTaskItem(task) { UrlOpener.openPlayStore(context, task.packageName) }
                     }
                     item { Spacer(modifier = Modifier.height(16.dp)) }
                 }
@@ -363,17 +325,11 @@ fun DailyTaskScreen(
                     items(testApps) { task ->
                         TestTaskItem(
                             task = task,
-                            onAcceptClick = {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse(task.acceptUrl)
-                                }
-                                context.startActivity(intent)
-                            },
+                            onAcceptClick = { UrlOpener.openUrl(context, task.acceptUrl, "Link accept kosong") },
                             onAppClick = {
-                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                    data = Uri.parse(task.playStoreUrl)
+                                if (!UrlOpener.openUrl(context, task.playStoreUrl, "Link Play Store kosong")) {
+                                    UrlOpener.openPlayStore(context, task.packageName)
                                 }
-                                context.startActivity(intent)
                             }
                         )
                     }
@@ -388,10 +344,9 @@ fun DailyTaskScreen(
                     }
                     items(updateApps) { task ->
                         UpdateTaskItem(task) {
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse(task.playStoreUrl)
+                            if (!UrlOpener.openUrl(context, task.playStoreUrl, "Link Play Store kosong")) {
+                                UrlOpener.openPlayStore(context, task.packageName)
                             }
-                            context.startActivity(intent)
                         }
                     }
                     item { Spacer(modifier = Modifier.height(16.dp)) }

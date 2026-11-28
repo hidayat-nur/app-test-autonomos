@@ -10,6 +10,7 @@ import com.appautomation.data.model.DailyTask
 import com.appautomation.data.model.TaskType
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.service.AutomationManager
+import com.appautomation.util.DateKeys
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,9 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,7 +30,7 @@ class DailyTaskViewModel @Inject constructor(
     /**
      * Rate all RATE_APP tasks for the selected date one-by-one on the Play Store
      * (open page -> fill review -> 5 stars -> back -> next). Returns false if the
-     * list is empty.
+     * list is empty or another run is already active.
      */
     fun startRatingAll(rateApps: List<DailyTask>): Boolean {
         if (rateApps.isEmpty()) return false
@@ -43,8 +41,7 @@ class DailyTaskViewModel @Inject constructor(
                 durationMillis = 0L
             )
         }
-        automationManager.startRatingAll(tasks)
-        return true
+        return automationManager.startRatingAll(tasks)
     }
 
     // Selected date in format yyyy-MM-dd (default today)
@@ -96,8 +93,5 @@ class DailyTaskViewModel @Inject constructor(
     }
 
     /** Helper to get today's date string */
-    private fun getToday(): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        return sdf.format(Date())
-    }
+    private fun getToday(): String = DateKeys.today()
 }
