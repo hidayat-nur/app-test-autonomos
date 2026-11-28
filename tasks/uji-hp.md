@@ -56,3 +56,16 @@ Catatan:
 - Re-run satu task di build debug: `adb shell am broadcast -a com.appautomation.DEBUG_RUN_TASK -p com.appautomation --es taskId <id>`.
 - Selama uji, layanan aksesibilitas app sempat mati karena `am force-stop` dari sesi uji; sudah diaktifkan kembali lewat adb
   (hindari force-stop app ini di HP tim — Android 13 ikut mematikan aksesibilitasnya).
+
+## Tahap Hapus di HP asli · A71, 28 Nov 2026 22.30
+
+Task Hapus hari itu (dari Firestore): Kalkulator Pedagang & Lunaya. Keduanya dipasang dulu dari Play Store, lalu tahap Hapus
+dijalankan per task lewat pemicu debug.
+
+| Uji | Hasil |
+|---|---|
+| Kalkulator Pedagang sendiri | Dialog hapus muncul, "Oke" ditekan otomatis, app hilang → **Selesai** (±2,5 dtk) |
+| Kalkulator Pedagang + Lunaya berturut-turut | Keduanya "Oke" otomatis → **Selesai**, total 4 detik |
+
+Teks tombol dialog Samsung (Android 13): "Oke" — sudah ada di kamus `UNINSTALL_CONFIRM`. HP merek lain bisa berbeda;
+bila tidak cocok kartu jadi merah "Tombol konfirmasi hapus tidak ditemukan" dan pipeline lanjut.
