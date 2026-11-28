@@ -1,0 +1,76 @@
+package com.appautomation.service.daily.steps
+
+import android.util.Log
+import com.appautomation.domain.daily.LoginFormHeuristics
+import com.appautomation.domain.daily.LoginScreen
+import com.appautomation.domain.daily.LoginState
+import com.appautomation.service.daily.DailyRunTimings
+import com.appautomation.service.daily.PipelineStep
+import com.appautomation.service.daily.StepContext
+import com.appautomation.service.daily.StepResult
+import kotlinx.coroutines.delay
+
+/**
+ * Best-effort username/password login (SPEC §F3). The app being installed is the goal; a
+ * login that cannot be recognised yields NEEDS_MANUAL, never FAILED.
+ */
+class LoginStep : PipelineStep {
+
+    companion object {
+        private const val TAG = "LoginStep"
+        private const val ROUNDS = 3
+        private const val PERMISSION_CONTROLLER = "com.google.android.permissioncontroller"
+        private const val PACKAGE_INSTALLER = "com.android.packageinstaller"
+    }
+
+    override suspend fun run(ctx: StepContext): StepResult {
+        val task = ctx.task
+        val pkg = task.packageName
+        ctx.onStep("Membuka app untuk login")
+        if (!ctx.launcher.launchApp(pkg)) return manual("App tidak bisa dibuka untuk login")
+        if (!ctx.screen.awaitPackage(pkg, DailyRunTimings.APP_LAUNCH)) return manual("App tidak muncul di depan")
+        delay(DailyRunTimings.APP_SETTLE)
+
+        repeat(ROUNDS) { round ->
+            val current = ctx.screen.currentPackage()
+            if (current == PERMISSION_CONTROLLER || current == PACKAGE_INSTALLER) {
+                // Runtime-permission prompt at first launch: dismiss, never grant on the app's behalf.
+                ctx.screen.pressBack(); delay(DailyRunTimings.AFTER_CLICK)
+            }
+            val screen = ctx.screen.snapshot()
+            when (val kind = LoginFormHeuristics.classify(screen.nodes)) {
+                is LoginScreen.Form -> {
+                    ctx.onStep("Mengisi form login")
+                    val f = kind.form
+                    if (!ctx.screen.setText(screen, f.username, task.credentialUsername)) return manual("Field username tidak bisa diisi")
+                    delay(400)
+                    if (!ctx.screen.setText(screen, f.password, task.credentialPassword)) return manual("Field password tidak bisa diisi")
+                    delay(400)
+                    val submit = f.submit ?: return manual("Tombol login tidak ditemukan (data sudah terisi)")
+                    val fresh = ctx.screen.snapshot()
+                    val liveSubmit = fresh.nodes.firstOrNull { it.label == submit.label && it.isVisible } ?: submit
+                    ctx.screen.click(fresh, liveSubmit)
+                    ctx.onStep("Menunggu login")
+                    val gone = ctx.screen.await(DailyRunTimings.LOGIN_SUBMIT) { s ->
+                        if (s.nodes.none { it.isVisible && it.isPassword }) true else null
+                    } ?: false
+                    return if (gone) StepResult.Done(LoginState.DONE)
+                    else StepResult.NeedsManual("login", "Login dikirim tapi form masih tampil (cek kredensial)", LoginState.FAILED)
+                }
+                is LoginScreen.Entry -> {
+                    ctx.onStep("Membuka halaman login")
+                    ctx.screen.click(screen, kind.button)
+                    delay(DailyRunTimings.APP_SETTLE)
+                }
+                LoginScreen.GoogleOnly -> return manual("App hanya menyediakan login Google")
+                LoginScreen.Unknown -> {
+                    Log.d(TAG, "round $round: no login form on screen for $pkg")
+                    delay(DailyRunTimings.APP_SETTLE)
+                }
+            }
+        }
+        return manual("Form login tidak dikenali")
+    }
+
+    private fun manual(reason: String) = StepResult.NeedsManual("login", reason, LoginState.NEEDS_MANUAL)
+}

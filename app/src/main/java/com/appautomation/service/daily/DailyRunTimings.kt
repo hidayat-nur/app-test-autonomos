@@ -1,0 +1,17 @@
+package com.appautomation.service.daily
+
+/** Every wait in the daily pipeline, in one place (SPEC §6). Milliseconds. */
+object DailyRunTimings {
+    const val DIALOG_CONFIRM = 8_000L        // system uninstall dialog button
+    const val UNINSTALL_GONE = 20_000L       // package disappears after confirm
+    const val PAGE_LOAD = 15_000L            // Play Store / Chrome page renders
+    const val OPT_IN_RESULT = 12_000L        // "You are a tester" after the click
+    const val INSTALL_COMPLETE = 4 * 60_000L // download + install
+    const val UPDATE_COMPLETE = 4 * 60_000L
+    const val APP_LAUNCH = 10_000L           // app comes to the foreground
+    const val APP_SETTLE = 3_000L            // splash / first frame
+    const val LOGIN_SUBMIT = 10_000L         // password field disappears after submit
+    const val RATING_PAGE_LOAD = 4_000L      // existing rating flow's wait
+    const val BETWEEN_TASKS = 1_200L
+    const val AFTER_CLICK = 1_000L
+}
