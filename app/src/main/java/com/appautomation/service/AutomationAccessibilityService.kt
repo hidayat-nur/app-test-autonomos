@@ -7,6 +7,8 @@ import android.graphics.Rect
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.appautomation.domain.daily.Bounds
+import com.appautomation.domain.daily.RatingScreen
 import kotlinx.coroutines.*
 import kotlin.random.Random
 
@@ -820,73 +822,167 @@ class AutomationAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * T4: Perform the full rating flow on the currently visible Play Store page:
-     * reveal the rating section, tap the star, type the review, press Post.
-     * Returns false (without crashing) if any step times out.
+     * Rating flow on the Play Store page that is in front (public "Beri rating" or, for testing
+     * tracks, "Masukan pribadi untuk developer"). Verified on the A71 (28 Nov 2026):
+     * 1) scroll until the whole star bar is inside the window, tap the n-th star;
+     * 2) the composer MUST open (its "Posting" button) — otherwise stop: never tap blind on the
+     *    store page, where "Uninstal" sits right there;
+     * 3) type the review into the field just below the composer's stars, confirmed by the "x/500" counter;
+     * 4) tap Posting and wait for the composer to close.
      */
     suspend fun performRatingOnCurrentScreen(stars: Int, reviewText: String): Boolean {
         return try {
-            // 1) Locate the rating control, scrolling down until it appears.
-            var bar = findRatingBar()
-            var scrolls = 0
-            while (bar == null && scrolls < 6) {
-                scrollDown(); delay(800); bar = findRatingBar(); scrolls++
+            if (pageAlreadyRated()) {
+                Log.d(TAG, "⭐ Already rated by this account: nothing to post")
+                return true
             }
-
-            if (bar == null) {
-                // Old layout fallback: per-star nodes addressed by content-desc.
-                val star = findStarNode(stars)
-                if (star == null) {
-                    Log.w(TAG, "⭐ Rating: rating control not found")
-                    return false
-                }
-                clickNode(star)
-            } else {
-                // Tap the SeekBar at the requested star position (5/5 ≈ right end).
-                val b = Rect()
-                bar.getBoundsInScreen(b)
-                val frac = stars.coerceIn(1, 5) / 5.0
-                val x = (b.left + b.width() * (frac - 0.04)).toFloat()
-                    .coerceIn(b.left + 1f, b.right - 1f)
-                Log.d(TAG, "⭐ Tapping rating bar x=$x y=${b.centerY()} (${b.left}..${b.right}) for $stars stars")
-                performClick(x, b.centerY().toFloat())
-            }
-            delay(1800) // review composer opens
-
-            // 2) Review text (mandatory on some versions). The Compose field is
-            //    often invisible to a tree walk but reachable via input focus.
-            if (reviewText.isNotBlank()) {
-                var edit = focusedEditable() ?: findEditText()
-                if (edit == null) {
-                    // Try to focus the field by tapping below the stars.
-                    val m = resources.displayMetrics
-                    performClick(m.widthPixels * 0.5f, m.heightPixels * 0.4f)
-                    delay(800)
-                    edit = focusedEditable() ?: findEditText()
-                }
-                if (edit != null) {
-                    val ok = setTextOnNode(edit, reviewText)
-                    Log.d(TAG, "📝 Review text set=$ok")
-                    delay(700)
+            // Tap the stars once they are fully visible AND the page stopped moving (a swipe keeps the
+            // Play sheet flinging: on the A71 the bounds read mid-fling were 1 100 px off). Two tries.
+            var opened = false
+            for (attempt in 1..2) {
+                val b = settledRatingBar()
+                if (b != null) {
+                    Log.d(TAG, "⭐ Tapping $stars stars on bar ${b.left}..${b.right} y=${b.centerY} (try $attempt)")
+                    performClick(RatingScreen.starX(b, stars), b.centerY.toFloat())
                 } else {
-                    Log.w(TAG, "📝 Review field not reachable on this Play Store version")
+                    val star = findStarNode(stars)
+                    if (star == null) { Log.w(TAG, "⭐ Rating: star bar not reachable"); return false }
+                    clickNode(star)
                 }
+                if (awaitNode(RATING_STEP_TIMEOUT / 2) { findComposerPost() } != null) { opened = true; break }
             }
-
-            // 3) Submit.
-            val post = awaitNode(RATING_STEP_TIMEOUT) { findPostButton() }
-            if (post == null) {
-                Log.w(TAG, "📮 Rating: Post button not found")
+            if (!opened) {
+                Log.w(TAG, "📮 Rating: composer did not open")
                 return false
             }
+            delay(600)
+
+            if (reviewText.isNotBlank() && !typeReview(reviewText)) {
+                Log.w(TAG, "📝 Review text not accepted")
+                return false
+            }
+
+            val post = findComposerPost() ?: return false
             clickNode(post)
-            delay(800)
-            Log.d(TAG, "✅ Rating flow submitted ($stars stars)")
-            true
+            // Posted = the thank-you dialog shows or the composer is gone; close the dialog with its "Selesai".
+            val deadline = System.currentTimeMillis() + RATING_STEP_TIMEOUT
+            var posted = false
+            while (System.currentTimeMillis() < deadline) {
+                delay(400)
+                if (findNode { RatingScreen.isThanks(it.text?.toString()) } != null) {
+                    posted = true
+                    delay(400)
+                    findNode { val l = (it.text ?: it.contentDescription)?.toString()?.trim()?.lowercase(); l == "selesai" || l == "done" }
+                        ?.let { clickNode(it) }
+                    break
+                }
+                if (findComposerPost() == null) { posted = true; break }
+            }
+            Log.d(TAG, if (posted) "✅ Rating posted ($stars stars)" else "📮 Composer still open after Posting")
+            posted
         } catch (e: Exception) {
             Log.e(TAG, "performRatingOnCurrentScreen failed", e)
             false
         }
+    }
+
+    private fun findComposerPost(): android.view.accessibility.AccessibilityNodeInfo? = findNode { n ->
+        n.isVisibleToUser && (RatingScreen.isPostLabel(n.text?.toString()) || RatingScreen.isPostLabel(n.contentDescription?.toString()))
+    }
+
+    /** Labels of every visible node in the active window, for page-level checks. */
+    private fun visibleLabels(): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 40 || out.size > 400) return
+            if (n.isVisibleToUser) (n.text ?: n.contentDescription)?.toString()?.let { if (it.isNotBlank()) out += it }
+            for (i in 0 until n.childCount) walk(try { n.getChild(i) } catch (e: Exception) { null }, depth + 1)
+        }
+        walk(try { rootInActiveWindow } catch (e: Exception) { null }, 0)
+        return out
+    }
+
+    /** The account's own feedback/review sits further down the page: look, scrolling a little, before rating. */
+    private suspend fun pageAlreadyRated(): Boolean {
+        repeat(4) {
+            if (RatingScreen.alreadyRated(visibleLabels())) return true
+            if (findRatingBar()?.let { RatingScreen.fullyOnScreen(boundsOf(it), resources.displayMetrics.heightPixels) } == true) return false
+            val m = resources.displayMetrics
+            performSwipe(m.widthPixels / 2f, m.heightPixels * 0.65f, m.widthPixels / 2f, m.heightPixels * 0.40f, duration = 700)
+            delay(1_000)
+        }
+        return RatingScreen.alreadyRated(visibleLabels())
+    }
+
+    /** Scroll until the star bar is fully inside the window, then wait until its position stops changing. */
+    private suspend fun settledRatingBar(): Bounds? {
+        val windowH = resources.displayMetrics.heightPixels
+        var scrolls = 0
+        while (scrolls <= 6) {
+            val bar = findRatingBar()
+            if (bar != null && RatingScreen.fullyOnScreen(boundsOf(bar), windowH)) {
+                var last = boundsOf(bar)
+                repeat(6) {
+                    delay(400)
+                    val now = findRatingBar()?.let { boundsOf(it) } ?: return null
+                    if (now == last && RatingScreen.fullyOnScreen(now, windowH)) return now
+                    last = now
+                }
+            }
+            if (scrolls == 6) break
+            // Short, slow swipe: less fling than scrollDown().
+            val m = resources.displayMetrics
+            performSwipe(m.widthPixels / 2f, m.heightPixels * 0.65f, m.widthPixels / 2f, m.heightPixels * 0.40f, duration = 700)
+            delay(1_000)
+            scrolls++
+        }
+        return null
+    }
+
+    /** The composer's text field is Compose and often missing from the tree: focus it just below the stars. */
+    private suspend fun typeReview(text: String): Boolean {
+        var edit = focusedEditable() ?: findEditText()
+        if (edit == null) {
+            val bar = findRatingBar()
+            val density = resources.displayMetrics.density
+            val (x, y) = if (bar != null) {
+                val b = boundsOf(bar)
+                resources.displayMetrics.widthPixels / 2f to b.bottom + 45 * density
+            } else {
+                resources.displayMetrics.widthPixels / 2f to resources.displayMetrics.heightPixels * 0.4f
+            }
+            performClick(x, y)
+            delay(800)
+            edit = focusedEditable() ?: findEditText()
+        }
+        if (edit == null) return false
+        setTextOnNode(edit, text)
+        // The "x/500" counter recomposes a moment after the text lands (A71: read at 0.7 s it still said
+        // 0 while the text was in). Poll up to 3 s; no counter on screen at all → trust the action.
+        val deadline = System.currentTimeMillis() + 3_000
+        var sawCounter = false
+        while (System.currentTimeMillis() < deadline) {
+            delay(300)
+            val value = findNode { RatingScreen.counterValue(it.text?.toString()) != null }
+                ?.let { RatingScreen.counterValue(it.text?.toString()) }
+            if (value != null) sawCounter = true
+            if ((value ?: 0) > 0) return true
+        }
+        return !sawCounter
+    }
+
+    private fun boundsOf(node: android.view.accessibility.AccessibilityNodeInfo): Bounds {
+        val r = Rect().also { node.getBoundsInScreen(it) }
+        return Bounds(r.left, r.top, r.right, r.bottom)
+    }
+
+    private suspend fun awaitGone(timeoutMs: Long, finder: () -> android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (finder() == null) return true
+            delay(300)
+        }
+        return finder() == null
     }
 
     /**
