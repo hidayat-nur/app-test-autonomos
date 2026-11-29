@@ -26,8 +26,23 @@ class AppSelectionViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val appLauncher: AppLauncher,
     private val automationManager: AutomationManager,
-    private val testedTodayStore: TestedTodayStore
+    private val testedTodayStore: TestedTodayStore,
+    masterAppRepository: com.appautomation.data.repository.MasterAppRepository
 ) : ViewModel() {
+
+    /** Where the web list stands, for the empty/error message of the Test tab. */
+    sealed class WebList {
+        object Loading : WebList()
+        data class Ready(val activeCount: Int) : WebList()
+        data class Error(val message: String) : WebList()
+    }
+
+    private val _webList = MutableStateFlow<WebList>(WebList.Loading)
+    val webList: StateFlow<WebList> = _webList.asStateFlow()
+
+    // Every launcher app on the phone, before the web filter; and the web's active packages (null = not loaded yet).
+    @Volatile private var allInstalled: List<AppInfo> = emptyList()
+    @Volatile private var webPackages: Set<String>? = null
 
     /** Outcome of a Test start request, so the screen can explain why nothing happened. */
     enum class StartResult { STARTED, EMPTY, BUSY }
@@ -79,7 +94,39 @@ class AppSelectionViewModel @Inject constructor(
             loadSavedSelections()
         }
         loadInstalledApps()
+        viewModelScope.launch(Dispatchers.IO) {
+            masterAppRepository.observeActivePackages().collect { result ->
+                when (result) {
+                    is com.appautomation.data.repository.MasterAppRepository.ActivePackages.Ok -> {
+                        webPackages = result.packages
+                        applyWebFilter()
+                    }
+                    is com.appautomation.data.repository.MasterAppRepository.ActivePackages.Error ->
+                        if (webPackages == null) _webList.value = WebList.Error(result.message)
+                }
+            }
+        }
     }
+
+    /**
+     * The Test tab only shows apps on the admin web's active list that are installed here (owner, 29 Nov:
+     * "yang di test yang emg ada di daftar web"); saved selections outside that list are dropped so a
+     * personal app (bank, chat) can never be tested or uninstalled from here.
+     */
+    @Synchronized
+    private fun applyWebFilter() {
+        val web = webPackages ?: return
+        val visible = com.appautomation.domain.daily.WebAppFilter.onlyWebApps(allInstalled, { it.packageName }, web)
+        _installedApps.value = sortApps(visible, _sortOption.value)
+        _webList.value = WebList.Ready(visible.size)
+        val pruned = com.appautomation.domain.daily.WebAppFilter.prune(_selectedApps.value, visible.map { it.packageName }.toSet())
+        if (pruned.size != _selectedApps.value.size) {
+            _selectedApps.value = pruned
+            saveSelections()
+        }
+    }
+
+    private fun visiblePackages(): Set<String> = _installedApps.value.map { it.packageName }.toSet()
     
     private fun loadGlobalDuration() {
         _globalDurationMinutes.value = prefs.getInt(
@@ -110,8 +157,8 @@ class AppSelectionViewModel @Inject constructor(
     fun loadInstalledApps(includeSystemApps: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
-            val apps = appLauncher.getInstalledApps(includeSystemApps)
-            _installedApps.value = sortApps(apps, _sortOption.value)
+            allInstalled = appLauncher.getInstalledApps(includeSystemApps)
+            applyWebFilter()
             _isLoading.value = false
         }
     }
@@ -153,6 +200,7 @@ class AppSelectionViewModel @Inject constructor(
         }.toMap()
         
         _selectedApps.value = restoredSelections
+        applyWebFilter()
     }
     
     private fun saveSelections() {
@@ -225,7 +273,8 @@ class AppSelectionViewModel @Inject constructor(
         // B5: never stack a Test run on top of a running Test/Rating batch.
         if (automationManager.isRunning()) return StartResult.BUSY
 
-        val allTasks = _selectedApps.value.values.toList()
+        val visible = visiblePackages()
+        val allTasks = _selectedApps.value.values.filter { it.packageName in visible }
         if (allTasks.isEmpty()) {
             return StartResult.EMPTY
         }
@@ -289,7 +338,8 @@ class AppSelectionViewModel @Inject constructor(
      * Returns the list of package names that were requested for uninstall.
      */
     fun getSelectedPackagesForUninstall(): List<String> {
-        return _selectedApps.value.keys.toList()
+        val visible = visiblePackages()
+        return _selectedApps.value.keys.filter { it in visible }
     }
 
     /**
@@ -312,7 +362,7 @@ class AppSelectionViewModel @Inject constructor(
      * Returns the package name if successful, null otherwise.
      */
     fun requestUninstallFirstSelected(): String? {
-        val firstPackage = _selectedApps.value.keys.firstOrNull() ?: return null
+        val firstPackage = getSelectedPackagesForUninstall().firstOrNull() ?: return null
         return if (requestUninstallApp(firstPackage)) firstPackage else null
     }
     
@@ -322,7 +372,7 @@ class AppSelectionViewModel @Inject constructor(
      */
     fun uninstallAllSelected() {
         viewModelScope.launch(Dispatchers.Main) {
-            val packagesToUninstall = _selectedApps.value.keys.toList()
+            val packagesToUninstall = getSelectedPackagesForUninstall()
             for (packageName in packagesToUninstall) {
                 requestUninstallApp(packageName)
                 // Small delay between uninstalls to allow system dialog to appear
@@ -341,7 +391,8 @@ class AppSelectionViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             // Reload all installed apps
             val apps = appLauncher.getInstalledApps(false)
-            _installedApps.value = apps
+            allInstalled = apps
+            applyWebFilter()
             
             // Remove uninstalled apps from selection
             val installedPackages = apps.map { it.packageName }.toSet()

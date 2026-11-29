@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import com.appautomation.presentation.ui.components.ErrorState
+import com.appautomation.presentation.ui.components.EmptyState
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,6 +48,7 @@ fun AppSelectionScreen(
     val currentBatchIndex by viewModel.currentBatchIndex.collectAsState()
     val testedAppsToday by viewModel.testedAppsToday.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
+    val webList by viewModel.webList.collectAsState()
     
     var showGlobalDurationDialog by remember { mutableStateOf(false) }
     var showBatchSizeDialog by remember { mutableStateOf(false) }
@@ -398,13 +402,27 @@ fun AppSelectionScreen(
             
             Divider(modifier = Modifier.padding(horizontal = 16.dp))
             
-            if (isLoading) {
+            if (isLoading || webList is AppSelectionViewModel.WebList.Loading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator()
                 }
+            } else if (webList is AppSelectionViewModel.WebList.Error) {
+                ErrorState(
+                    "Daftar app dari web belum bisa dimuat. Cek internet, lalu coba lagi.",
+                    modifier = Modifier.padding(16.dp),
+                    onRetry = { viewModel.refreshInstalledApps() }
+                )
+            } else if (filteredApps.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Default.Apps,
+                    title = if (searchQuery.isEmpty()) "Belum ada app dari daftar web" else "Tidak ketemu",
+                    body = if (searchQuery.isEmpty()) "Tab ini hanya menampilkan app yang sedang dites (ada di admin web) dan sudah terpasang di HP ini."
+                           else "Tidak ada app web terpasang yang cocok dengan \"$searchQuery\".",
+                    modifier = Modifier.padding(16.dp)
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
