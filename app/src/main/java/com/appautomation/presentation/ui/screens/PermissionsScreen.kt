@@ -146,7 +146,7 @@ fun PermissionsScreen(
                 ) { viewModel.checkPermissions() }
                 PermissionCard(
                     title = "Notifikasi",
-                    description = "Progres + tombol Jeda/Hentikan saat \"Jalankan semua\" berjalan",
+                    description = "Progres + tombol Jeda/Hentikan saat MULAI berjalan",
                     icon = Icons.Default.Notifications,
                     isGranted = permissionsState.notificationPermissionGranted,
                     isOptional = true,
@@ -340,8 +340,8 @@ private fun DurationCard(viewModel: SettingsViewModel) {
             Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("Lama test per app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Dipakai MULAI dan Manual", style = MaterialTheme.typography.bodySmall, color = t.muted)
+                Text("Lama test", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Per app · MULAI & Manual", style = MaterialTheme.typography.bodySmall, color = t.muted)
             }
             IconButton(
                 onClick = { viewModel.setDurationMinutes(minutes - 1) },

@@ -96,3 +96,8 @@ LoketPro dan WASIAT dibiarkan terpasang di A71.
 
 Belum diuji di HP (jalurnya sama dengan jeda internet, ada unit test): Accessibility mati di tengah run, layar terkunci,
 putaran sapu untuk task FAILED.
+
+### 29 Nov 21.33 — A71, v1.8 (cek tampilan saja)
+- Hari ini: tab bar "Hari ini · Manual · App gagal · Riwayat"; MULAI tampil.
+- Manual: daftar hanya app web terpasang, cari, sheet LoketPro ("Test app ini · 1 mnt", "Buka di Play Store") — tidak ditekan.
+- Pengaturan HP: Lama test 1 mnt (stepper), "192 app belum terpasang · Pasang semua (192)" — tidak ditekan (HP pribadi).

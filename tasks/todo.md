@@ -23,3 +23,10 @@
 - [x] D2 TestAllPlanner + DayRunCoordinator + suara selesai/butuh kamu + notifikasi lintas tahap
 - [x] D3 UI lingkaran + cincin + tahap + efek ringan
 - [~] D4 rilis v1.7; A71 tampilan diam OK (terang/gelap). Alur penuh MULAI BELUM diuji di perangkat: emulator moduit terkunci PIN, A71 HP pribadi → uji di HP tim
+
+## v1.8 — tab Manual + Pengaturan HP (29 Nov malam)
+- [x] Tab Test → "Manual": cari, ✓ dites hari ini, sheet "Test app ini" / "Buka di Play Store"
+- [x] ⚙ → "Pengaturan HP": lama test per app (stepper 1–60), "Pasang semua (N)" + konfirmasi, izin, profil daftar
+- [x] Hapus AppSelectionScreen/VM (batch, pilih semua, hapus massal)
+- [x] 172 unit test hijau, lint 0 error, v1.8 (versionCode 9) di A71 — cek tampilan saja (tanpa test/pasang)
+- [ ] Uji di HP tim: MULAI penuh, "Pasang semua", Manual "Test app ini"
