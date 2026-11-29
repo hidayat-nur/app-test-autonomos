@@ -36,6 +36,14 @@ class AgentGuardTest {
         return v as AgentGuard.Verdict.Reject
     }
 
+    // A71 29 Nov (Keliling): DeepSeek answered something unreadable at step 1 and the whole sign-up stopped.
+    @Test fun `unreadable reply is rejected and asked again, not a give-up`() {
+        val r = rejected(AgentResponseParser.parse(""))
+        assertTrue(!r.fatal)
+    }
+    @Test fun `unknown action is rejected and asked again`() { rejected(AgentResponseParser.parse("""{"action":"swipe"}""")) }
+    @Test fun `real give_up from the model is allowed`() = assertTrue(allowed(AgentResponseParser.parse("""{"action":"give_up","reason":"OTP"}""")))
+
     @Test fun `tap on clickable node allowed`() = assertTrue(allowed(AgentAction.Tap(3)))
     @Test fun `tap on forbidden label rejected`() = assertTrue(rejected(AgentAction.Tap(4)).reason.contains("terlarang"))
     @Test fun `tap on non-clickable node rejected`() { rejected(AgentAction.Tap(5)) }

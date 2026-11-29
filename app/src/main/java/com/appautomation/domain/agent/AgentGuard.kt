@@ -31,7 +31,13 @@ object AgentGuard {
     }
 
     fun check(action: AgentAction, digest: ScreenDigest, state: State): Verdict {
-        if (action is AgentAction.GiveUp) return Verdict.Allow
+        if (action is AgentAction.GiveUp) {
+            // An unreadable reply (empty content, no JSON, unknown action) is not the model giving up:
+            // ask again; three in a row still stop the run (AgentLoopPolicy.MAX_REJECTS_IN_ROW).
+            return if (action.reason.startsWith(AgentResponseParser.UNREADABLE))
+                Verdict.Reject("jawaban tidak terbaca; balas tepat satu objek JSON")
+            else Verdict.Allow
+        }
         if (state.stepNo > MAX_STEPS) return Verdict.Reject("batas $MAX_STEPS langkah habis", fatal = true)
         if (state.sameDigestCount >= 2) return Verdict.Reject("layar tidak berubah setelah 2 aksi", fatal = true)
 
