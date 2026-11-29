@@ -703,7 +703,7 @@ class AutomationAccessibilityService : AccessibilityService() {
     
     // ----------------------------------------------------------------------
     // Auto-rating (T3 helpers + T4 flow). Operates on the CURRENTLY visible
-    // Play Store details page (AutomationManager opens it first). Best-effort:
+    // Play Store page (RateStep / AutomationManager open it first). Best-effort:
     // each step has a timeout; a miss returns false so the caller can skip.
     // ----------------------------------------------------------------------
 
@@ -766,18 +766,6 @@ class AutomationAccessibilityService : AccessibilityService() {
             ?.takeIf { it.isEditable }
     } catch (e: Exception) {
         null
-    }
-
-    /** Find the Post/Submit button in the review composer. The label usually
-     *  lives on a (non-clickable) TextView wrapped by a clickable parent, so we
-     *  match the label exactly and let clickNode() tap its bounds. */
-    fun findPostButton(): android.view.accessibility.AccessibilityNodeInfo? {
-        val labels = listOf("posting", "post", "kirim", "submit", "send", "publikasikan", "selesai")
-        return findNode { node ->
-            val desc = node.contentDescription?.toString()?.lowercase()?.trim() ?: ""
-            val text = node.text?.toString()?.lowercase()?.trim() ?: ""
-            node.isVisibleToUser && labels.any { it == desc || it == text }
-        }
     }
 
     /** Set text on an editable node via ACTION_SET_TEXT. */
@@ -880,6 +868,8 @@ class AutomationAccessibilityService : AccessibilityService() {
             }
             Log.d(TAG, if (posted) "✅ Rating posted ($stars stars)" else "📮 Composer still open after Posting")
             posted
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e   // Stop / the per-task cap: never swallow it, the caller must not act afterwards
         } catch (e: Exception) {
             Log.e(TAG, "performRatingOnCurrentScreen failed", e)
             false
@@ -974,15 +964,6 @@ class AutomationAccessibilityService : AccessibilityService() {
     private fun boundsOf(node: android.view.accessibility.AccessibilityNodeInfo): Bounds {
         val r = Rect().also { node.getBoundsInScreen(it) }
         return Bounds(r.left, r.top, r.right, r.bottom)
-    }
-
-    private suspend fun awaitGone(timeoutMs: Long, finder: () -> android.view.accessibility.AccessibilityNodeInfo?): Boolean {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            if (finder() == null) return true
-            delay(300)
-        }
-        return finder() == null
     }
 
     /**

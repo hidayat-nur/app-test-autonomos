@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
@@ -34,7 +34,11 @@ class WarningViewModel @Inject constructor(
 
     private val refresh = MutableStateFlow(0)
 
-    val uiState: StateFlow<WarningUiState> = combine(repository.observe(), refresh) { result, _ -> result }
+    private val resubscribe = MutableStateFlow(0)
+
+    // Each retry starts a fresh Firestore listener (one that errored is dead for good).
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<WarningUiState> = combine(resubscribe.flatMapLatest { repository.observe() }, refresh) { result, _ -> result }
         .map { result ->
             when (result) {
                 is MasterWarningRepository.Result.Error -> WarningUiState(loading = false, error = result.message)
@@ -47,9 +51,10 @@ class WarningViewModel @Inject constructor(
             }
         }
         .flowOn(Dispatchers.IO)
-        .onStart { emit(WarningUiState()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WarningUiState())
 
     /** Re-check "terpasang" when the tab comes back (apps may have been installed meanwhile). */
     fun refreshInstalled() { refresh.value++ }
+
+    fun retry() { resubscribe.value++ }
 }

@@ -203,7 +203,8 @@ class DailyRunManager @Inject constructor(
     fun stop() {
         val s = _state.value
         if (!s.isActive) return
-        job?.cancel()
+        val old = job
+        old?.cancel()
         job = null
         pauseRequested = false
         // Flip the phase synchronously so the UI reacts at once and no late write can land after it.
@@ -211,6 +212,9 @@ class DailyRunManager @Inject constructor(
         releaseScreen()
         runLock.release(LOCK_OWNER)
         scope.launch {
+            // Wait for the cancelled run to unwind first, so its last write cannot land after the reset.
+            old?.join()
+            releaseScreen()
             // The task that was interrupted goes back to PENDING so "Lanjutkan" picks it up.
             s.current?.let { if (s.results[it.task.id]?.status == RunStatus.RUNNING) statusRepository.reset(it.task) }
         }
@@ -242,6 +246,12 @@ class DailyRunManager @Inject constructor(
                         Log.w(TAG, "auto-pause before ${items[i].task.appName}: $reason")
                         _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda otomatis", pauseReason = reason) }
                         SoundPlayer.playSuccess(context)
+                        releaseScreen()
+                        return
+                    }
+                    // Pause may have been pressed during the internet wait: honour it before starting a task.
+                    if (pauseRequested) {
+                        _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda", pauseReason = null) }
                         releaseScreen()
                         return
                     }
@@ -315,7 +325,9 @@ class DailyRunManager @Inject constructor(
      * service (no window of its own) can do this.
      */
     @Suppress("DEPRECATION")
+    @Synchronized
     private fun keepScreenOn() {
+        if (!_state.value.isActive) return   // a Stop that raced us: never re-acquire after it
         if (screenLock?.isHeld == true) return
         try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -324,6 +336,7 @@ class DailyRunManager @Inject constructor(
         } catch (e: Exception) { Log.w(TAG, "screen wake lock", e) }
     }
 
+    @Synchronized
     private fun releaseScreen() {
         try { screenLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { Log.w(TAG, "release screen lock", e) }
         screenLock = null
@@ -335,7 +348,9 @@ class DailyRunManager @Inject constructor(
         val service = AutomationAccessibilityService.getInstance()
         _state.update {
             it.copy(
-                phase = DailyRunState.Phase.RUNNING, index = i, stepLabel = "Memulai",
+                // Keep PAUSING visible if Pause was pressed: the task still finishes, then the run pauses.
+                phase = if (it.phase == DailyRunState.Phase.PAUSING) DailyRunState.Phase.PAUSING else DailyRunState.Phase.RUNNING,
+                index = i, stepLabel = "Memulai",
                 stepStartedAt = System.currentTimeMillis(),
                 results = it.results + (task.id to TaskProgress(RunStatus.RUNNING))
             )

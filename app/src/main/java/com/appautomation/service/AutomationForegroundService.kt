@@ -101,18 +101,18 @@ class AutomationForegroundService : Service() {
                     DailyRunState.Phase.STARTING, DailyRunState.Phase.RUNNING, DailyRunState.Phase.PAUSING -> {
                         val task = state.current?.task
                         val stage = stageLabel(state.stage)
-                        val text = if (task != null) "$stage ${task.appName} (${state.index + 1}/${state.items.size}) · ${state.stepLabel}" else state.stepLabel
+                        val text = if (task != null) "$stage ${task.appName} (${state.progress.finished + 1}/${state.progress.total}) · ${state.stepLabel}" else state.stepLabel
                         nm.notify(NOTIFICATION_ID, createNotification(text, state.progress.percent))
                     }
                     DailyRunState.Phase.PAUSED -> nm.notify(
                         NOTIFICATION_ID,
-                        createNotification(state.pauseReason ?: "Dijeda · ${state.progress.finished}/${state.items.size}", state.progress.percent, isPaused = true)
+                        createNotification(state.pauseReason ?: "Dijeda · ${state.progress.finished}/${state.progress.total}", state.progress.percent, isPaused = true)
                     )
                     DailyRunState.Phase.COMPLETED, DailyRunState.Phase.STOPPED, DailyRunState.Phase.ERROR -> {
                         val p = state.progress
                         val text = when (state.phase) {
                             DailyRunState.Phase.COMPLETED -> "Selesai: ${p.done} ok · ${p.failed} gagal · ${p.manual} manual"
-                            DailyRunState.Phase.STOPPED -> "Dihentikan: ${p.finished}/${state.items.size}"
+                            DailyRunState.Phase.STOPPED -> "Dihentikan: ${p.finished}/${p.total}"
                             else -> "Error: ${state.errorMessage}"
                         }
                         nm.notify(NOTIFICATION_ID, createStopNotification(text))

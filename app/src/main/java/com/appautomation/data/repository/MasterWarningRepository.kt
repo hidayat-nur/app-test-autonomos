@@ -27,10 +27,12 @@ class MasterWarningRepository @Inject constructor(private val firestore: Firebas
                 if (err != null) {
                     Log.w("MasterWarningRepo", "warnings unavailable", err)
                     trySend(Result.Error(err.message ?: "Daftar warning tidak bisa dimuat"))
+                    close()   // dead listener: end the flow so a retry re-subscribes
                     return@addSnapshotListener
                 }
                 val rows = snap?.documents.orEmpty().map { d ->
                     WarningFlags.MasterRow(
+                        id = d.id,
                         packageName = d.getString("packageName").orEmpty(),
                         warning = d.getBoolean("warning") == true,
                         note = d.getString("warningNote").orEmpty(),

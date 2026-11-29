@@ -7,6 +7,8 @@ import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
 import kotlinx.coroutines.delay
 
+private const val PLAY_STORE = "com.android.vending"
+
 /** RATE_APP: reuse the proven Play Store rating flow with a fresh review text per app. */
 class RateStep(
     private val stars: Int,
@@ -23,7 +25,12 @@ class RateStep(
             ?: return StepResult.Failed("rating", "Accessibility service tidak aktif")
         ctx.onStep("Membuka Play Store")
         if (!ctx.launcher.openInPlayStore(pkg)) return StepResult.Failed("rating", "Play Store tidak bisa dibuka")
+        // Every swipe and tap below acts on the active window: only start once Play Store is really in front.
+        if (!ctx.screen.awaitPackage(PLAY_STORE, DailyRunTimings.PAGE_LOAD)) {
+            return StepResult.Failed("rating", "Play Store tidak muncul di depan (sekarang: ${ctx.screen.currentPackage() ?: "?"})")
+        }
         delay(DailyRunTimings.RATING_PAGE_LOAD)
+        if (ctx.screen.currentPackage() != PLAY_STORE) return StepResult.Failed("rating", "Play Store tertutup sebelum rating")
         ctx.onStep("Memberi $stars bintang + ulasan")
         val ok = service.performRatingOnCurrentScreen(stars, nextReview())
         ctx.screen.pressBack()

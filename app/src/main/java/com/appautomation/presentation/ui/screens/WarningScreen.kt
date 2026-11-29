@@ -93,13 +93,13 @@ fun WarningScreen(viewModel: WarningViewModel) {
         ) {
             when {
                 state.loading -> item { SkeletonList(rows = 5) }
-                state.error != null -> item { ErrorState(state.error!!, onRetry = { viewModel.refreshInstalled() }) }
+                state.error != null -> item { ErrorState(state.error!!, onRetry = { viewModel.retry() }) }
                 state.apps.isEmpty() -> item {
                     EmptyState(Icons.Default.CheckCircle, "Tidak ada app gagal", "App yang diberi Warning di admin web akan muncul di sini.")
                 }
                 else -> {
                     if (state.fromCache) item { OfflineBanner() }
-                    items(state.apps, key = { it.packageName.ifEmpty { it.appName } }) { app ->
+                    items(state.apps, key = { it.id }) { app ->
                         WarningAppCard(app, installed = app.packageName in state.installed)
                     }
                     item { Spacer(Modifier.height(AppSpace.xxl)) }

@@ -14,7 +14,10 @@ import javax.inject.Singleton
 class MasterAppRepository @Inject constructor(private val firestore: FirebaseFirestore) {
 
     sealed class ActivePackages {
-        data class Ok(val packages: Set<String>, val fromCache: Boolean) : ActivePackages()
+        data class Ok(val packages: Set<String>, val fromCache: Boolean) : ActivePackages() {
+            /** Offline with nothing cached: Firestore answers "empty, from cache" — that is not a real empty list. */
+            val isUnknown: Boolean get() = fromCache && packages.isEmpty()
+        }
         data class Error(val message: String) : ActivePackages()
     }
 
@@ -24,6 +27,7 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
                 if (err != null) {
                     Log.w("MasterAppRepo", "active apps unavailable", err)
                     trySend(ActivePackages.Error(err.message ?: "Daftar app web tidak bisa dimuat"))
+                    close()   // a Firestore listener is dead after an error: end the flow so "Coba lagi" re-subscribes
                     return@addSnapshotListener
                 }
                 val pkgs = snap?.documents.orEmpty().mapNotNull { it.getString("packageName")?.trim()?.takeIf { p -> p.isNotEmpty() } }.toSet()

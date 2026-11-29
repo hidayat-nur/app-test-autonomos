@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -27,7 +28,7 @@ class AppSelectionViewModel @Inject constructor(
     private val appLauncher: AppLauncher,
     private val automationManager: AutomationManager,
     private val testedTodayStore: TestedTodayStore,
-    masterAppRepository: com.appautomation.data.repository.MasterAppRepository
+    private val masterAppRepository: com.appautomation.data.repository.MasterAppRepository
 ) : ViewModel() {
 
     /** Where the web list stands, for the empty/error message of the Test tab. */
@@ -42,7 +43,9 @@ class AppSelectionViewModel @Inject constructor(
 
     // Every launcher app on the phone, before the web filter; and the web's active packages (null = not loaded yet).
     @Volatile private var allInstalled: List<AppInfo> = emptyList()
+    @Volatile private var installedLoaded = false
     @Volatile private var webPackages: Set<String>? = null
+    private var webJob: kotlinx.coroutines.Job? = null
 
     /** Outcome of a Test start request, so the screen can explain why nothing happened. */
     enum class StartResult { STARTED, EMPTY, BUSY }
@@ -94,12 +97,24 @@ class AppSelectionViewModel @Inject constructor(
             loadSavedSelections()
         }
         loadInstalledApps()
-        viewModelScope.launch(Dispatchers.IO) {
+        subscribeWebList()
+    }
+
+    /** (Re)start the web-list listener; a Firestore listener that errored is dead, so "Coba lagi" calls this. */
+    fun subscribeWebList() {
+        webJob?.cancel()
+        if (webPackages == null) _webList.value = WebList.Loading
+        webJob = viewModelScope.launch(Dispatchers.IO) {
             masterAppRepository.observeActivePackages().collect { result ->
                 when (result) {
                     is com.appautomation.data.repository.MasterAppRepository.ActivePackages.Ok -> {
-                        webPackages = result.packages
-                        applyWebFilter()
+                        // Offline with an empty cache is "unknown", not "no apps": keep waiting, never prune on it.
+                        if (result.isUnknown) {
+                            if (webPackages == null) _webList.value = WebList.Error("Daftar app dari web belum termuat (offline)")
+                        } else {
+                            webPackages = result.packages
+                            applyWebFilter()
+                        }
                     }
                     is com.appautomation.data.repository.MasterAppRepository.ActivePackages.Error ->
                         if (webPackages == null) _webList.value = WebList.Error(result.message)
@@ -116,14 +131,15 @@ class AppSelectionViewModel @Inject constructor(
     @Synchronized
     private fun applyWebFilter() {
         val web = webPackages ?: return
+        // Until the phone's own app list is read, "nothing visible" would wipe every saved selection.
+        if (!installedLoaded) return
         val visible = com.appautomation.domain.daily.WebAppFilter.onlyWebApps(allInstalled, { it.packageName }, web)
         _installedApps.value = sortApps(visible, _sortOption.value)
         _webList.value = WebList.Ready(visible.size)
-        val pruned = com.appautomation.domain.daily.WebAppFilter.prune(_selectedApps.value, visible.map { it.packageName }.toSet())
-        if (pruned.size != _selectedApps.value.size) {
-            _selectedApps.value = pruned
-            saveSelections()
-        }
+        val visiblePkgs = visible.map { it.packageName }.toSet()
+        val before = _selectedApps.value
+        _selectedApps.update { com.appautomation.domain.daily.WebAppFilter.prune(it, visiblePkgs) }
+        if (_selectedApps.value.size != before.size) saveSelections()
     }
 
     private fun visiblePackages(): Set<String> = _installedApps.value.map { it.packageName }.toSet()
@@ -158,6 +174,7 @@ class AppSelectionViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             _isLoading.value = true
             allInstalled = appLauncher.getInstalledApps(includeSystemApps)
+            installedLoaded = true
             applyWebFilter()
             _isLoading.value = false
         }
@@ -215,18 +232,12 @@ class AppSelectionViewModel @Inject constructor(
     }
     
     fun toggleAppSelection(app: AppInfo, isSelected: Boolean) {
-        val currentMap = _selectedApps.value.toMutableMap()
-        if (isSelected) {
-            val duration = if (Constants.TEST_MODE) Constants.TEST_DURATION_MILLIS else _globalDurationMinutes.value * 60 * 1000L
-            currentMap[app.packageName] = AppTask(
-                packageName = app.packageName,
-                appName = app.appName,
-                durationMillis = duration
-            )
-        } else {
-            currentMap.remove(app.packageName)
+        val duration = if (Constants.TEST_MODE) Constants.TEST_DURATION_MILLIS else _globalDurationMinutes.value * 60 * 1000L
+        // update{} so a concurrent web-filter prune on IO cannot overwrite this tap (or vice versa).
+        _selectedApps.update { current ->
+            if (isSelected) current + (app.packageName to AppTask(packageName = app.packageName, appName = app.appName, durationMillis = duration))
+            else current - app.packageName
         }
-        _selectedApps.value = currentMap
         saveSelections()
     }
     
@@ -358,15 +369,6 @@ class AppSelectionViewModel @Inject constructor(
     }
 
     /**
-     * Request uninstall for the first selected app (for sequential uninstall flow).
-     * Returns the package name if successful, null otherwise.
-     */
-    fun requestUninstallFirstSelected(): String? {
-        val firstPackage = getSelectedPackagesForUninstall().firstOrNull() ?: return null
-        return if (requestUninstallApp(firstPackage)) firstPackage else null
-    }
-    
-    /**
      * Uninstall all selected apps one by one.
      * Each app will trigger the system uninstall dialog.
      */
@@ -392,6 +394,7 @@ class AppSelectionViewModel @Inject constructor(
             // Reload all installed apps
             val apps = appLauncher.getInstalledApps(false)
             allInstalled = apps
+            installedLoaded = true
             applyWebFilter()
             
             // Remove uninstalled apps from selection

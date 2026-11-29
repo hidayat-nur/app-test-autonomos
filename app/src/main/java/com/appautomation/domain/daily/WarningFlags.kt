@@ -8,6 +8,7 @@ object WarningFlags {
 
     /** The master_apps fields this needs, Firestore-free so it can be unit-tested. */
     data class MasterRow(
+        val id: String = "",
         val packageName: String,
         val warning: Boolean,
         val note: String,
@@ -16,7 +17,8 @@ object WarningFlags {
         val updatedAt: Long = 0
     )
 
-    data class WarningApp(val appName: String, val packageName: String, val note: String, val updatedAt: Long)
+    /** [id] = master_apps document id: unique even when two entries share a package. */
+    data class WarningApp(val id: String, val appName: String, val packageName: String, val note: String, val updatedAt: Long)
 
     private const val DEFAULT_NOTE = "gagal"
     /** Archived/deleted apps are finished business; the list shows what the team still works on. */
@@ -27,6 +29,7 @@ object WarningFlags {
             .map {
                 val pkg = it.packageName.trim()
                 WarningApp(
+                    id = it.id.ifEmpty { pkg.ifEmpty { it.appName } },
                     appName = it.appName.trim().ifEmpty { pkg },
                     packageName = pkg,
                     note = it.note.trim().ifEmpty { DEFAULT_NOTE },

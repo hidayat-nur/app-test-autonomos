@@ -238,7 +238,8 @@ private fun DailyRunContent(
                     RunButton(title = "Coba lagi yang gagal", subtitle = "${p.failed} gagal · ${p.manual} perlu manual", onClick = onRetryFailed)
                 }
             }
-            items(state.items, key = { it.task.id }) { item ->
+            // The end-of-run sweep can queue a task twice: one row per task (duplicate keys crash LazyColumn).
+            items(state.items.distinctBy { it.task.id }, key = { it.task.id }) { item ->
                 val status = state.results[item.task.id]?.status ?: RunStatus.PENDING
                 TaskCard(
                     title = item.task.appName.ifBlank { item.task.packageName },

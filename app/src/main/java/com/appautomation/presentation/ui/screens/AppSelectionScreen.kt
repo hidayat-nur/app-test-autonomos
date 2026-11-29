@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
 import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.EmptyState
 import androidx.compose.material.icons.filled.*
@@ -413,7 +412,7 @@ fun AppSelectionScreen(
                 ErrorState(
                     "Daftar app dari web belum bisa dimuat. Cek internet, lalu coba lagi.",
                     modifier = Modifier.padding(16.dp),
-                    onRetry = { viewModel.refreshInstalledApps() }
+                    onRetry = { viewModel.subscribeWebList() }
                 )
             } else if (filteredApps.isEmpty()) {
                 EmptyState(

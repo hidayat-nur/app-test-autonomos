@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -91,8 +92,8 @@ fun MainNavigation() {
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     // Shared with the Warning tab so the bottom bar can show the count without a second listener.
     val warningViewModel: WarningViewModel = hiltViewModel()
-    val warningState by warningViewModel.uiState.collectAsState()
-    val permissionsState by settingsViewModel.permissionsState.collectAsState()
+    val warningState by warningViewModel.uiState.collectAsStateWithLifecycle()
+    val permissionsState by settingsViewModel.permissionsState.collectAsStateWithLifecycle()
     val t = AppTheme.tokens
 
     val allPermissionsGranted = permissionsState.accessibilityEnabled &&
