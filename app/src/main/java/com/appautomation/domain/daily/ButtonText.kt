@@ -16,6 +16,10 @@ object ButtonText {
     val GOOGLE_SIGN_IN = setOf("sign in with google", "continue with google", "masuk dengan google", "lanjutkan dengan google", "login with google", "login dengan google")
     val WEB_SIGN_IN = setOf("sign in", "masuk", "login")  // on the Play testing page: Chrome is not logged in
     /** Play Store "Complete account setup" prompt after Install: dismiss, never continue into payment setup. */
+    /** Play's "verify your age" sheet (account-level, only the owner can clear it at g.co/play/verifyage). */
+    val AGE_VERIFICATION = setOf("verifikasi usia", "verify your age", "confirm your age", "konfirmasi usia", "play/verifyage")
+    /** Plain acknowledge button of an information dialog. */
+    val DIALOG_OK = setOf("ok", "oke", "got it", "mengerti")
     val ACCOUNT_SETUP_SKIP = setOf("skip", "lewati", "no thanks", "tidak, terima kasih", "not now", "lain kali", "nanti saja")
     /** Entry buttons on an app's landing page; matched with `contains` ("Sudah punya akun? Masuk"). */
     val LOGIN_ENTRY = setOf("masuk", "login", "log in", "sign in")

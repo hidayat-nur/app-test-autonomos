@@ -10,6 +10,8 @@ import com.appautomation.util.UrlOpener
 import kotlinx.coroutines.delay
 
 private const val TAG = "PlayInstall"
+private const val PLAY_STORE_PKG = "com.android.vending"
+internal const val AGE_VERIFICATION_REASON = "Akun Google di HP ini perlu verifikasi usia (sekali, oleh pemilik akun di g.co/play/verifyage)"
 private val NOT_AVAILABLE = setOf("item not found", "not available", "tidak tersedia", "tidak ditemukan", "isn't available", "can't find")
 
 /**
@@ -83,6 +85,20 @@ internal suspend fun installFromPlay(ctx: StepContext): StepResult? {
     ctx.screen.clickFirst(ButtonText.ACCOUNT_SETUP_SKIP, DailyRunTimings.AFTER_CLICK * 2, ScreenActions.PLAY_STORE)
 
     ctx.onStep("Menunggu install selesai")
-    val installed = ctx.screen.awaitUntil(DailyRunTimings.INSTALL_COMPLETE) { ctx.isInstalled(pkg) }
-    return if (installed) null else StepResult.Failed("install", "Install tidak selesai dalam ${DailyRunTimings.INSTALL_COMPLETE / 60_000} menit")
+    // Poll the install and, meanwhile, Play's own blocking sheets: no need to sit out the full wait (A71, 29 Nov).
+    val outcome = ctx.screen.await(DailyRunTimings.INSTALL_COMPLETE, ScreenActions.ANY) { s ->
+        when {
+            ctx.isInstalled(pkg) -> "installed"
+            s.packageName == PLAY_STORE_PKG && ButtonText.anyVisible(s.nodes, ButtonText.AGE_VERIFICATION, contains = true) -> "age"
+            else -> null
+        }
+    } ?: if (ctx.isInstalled(pkg)) "installed" else null
+    return when (outcome) {
+        "installed" -> null
+        "age" -> {
+            ctx.screen.clickFirst(ButtonText.DIALOG_OK, DailyRunTimings.BUTTON_APPEAR, ScreenActions.PLAY_STORE)
+            StepResult.Failed("install", AGE_VERIFICATION_REASON)
+        }
+        else -> StepResult.Failed("install", "Install tidak selesai dalam ${DailyRunTimings.INSTALL_COMPLETE / 60_000} menit")
+    }
 }

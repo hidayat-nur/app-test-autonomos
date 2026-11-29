@@ -51,4 +51,23 @@ class ButtonTextTest {
         assertTrue(ButtonText.anyVisible(nodes, ButtonText.GOOGLE_SIGN_IN, contains = true))
         assertFalse(ButtonText.anyVisible(nodes, ButtonText.GOOGLE_SIGN_IN))
     }
+
+    // A71 29 Nov: Play blocked an install with this sheet; only the account owner can clear it.
+    @Test
+    fun `age verification sheet is recognised in Indonesian and English`() {
+        val id = listOf(
+            node(1, text = "Verifikasi usia Anda untuk melanjutkan"),
+            node(2, text = "Konfirmasi usia untuk tester@gmail.com di g.co/play/verifyage lalu kembali lagi"),
+            node(3, text = "Oke", clickable = true)
+        )
+        assertTrue(ButtonText.anyVisible(id, ButtonText.AGE_VERIFICATION, contains = true))
+        assertTrue(ButtonText.anyVisible(listOf(node(1, text = "Verify your age to continue")), ButtonText.AGE_VERIFICATION, contains = true))
+        assertEquals(3, ButtonText.findClickable(id, ButtonText.DIALOG_OK)?.id)
+    }
+
+    @Test
+    fun `an ordinary Play page is not an age check`() {
+        val page = listOf(node(1, text = "Instal", clickable = true), node(2, text = "Rating usia 3+"))
+        assertFalse(ButtonText.anyVisible(page, ButtonText.AGE_VERIFICATION, contains = true))
+    }
 }
