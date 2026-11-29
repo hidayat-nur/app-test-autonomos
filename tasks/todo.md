@@ -17,3 +17,9 @@
 - [x] R3 putaran sapu (FAILED + task baru) — unit test; belum diuji di HP
 - [x] R4 Rating/Update pasang dulu — A71: Kloa dipasang lalu dirating
 - [x] Uji A71: internet putus → jeda otomatis + Lanjutkan OK. Accessibility mati & layar terkunci: unit test (jalur jeda sama), tidak diuji di HP
+
+## MULAI kerja hari ini (satu tombol)
+- [ ] D1 DayProgress (bobot waktu, persen, sisa, status tahap) + test
+- [ ] D2 TestAllPlanner + DayRunCoordinator + suara selesai/butuh kamu + notifikasi lintas tahap
+- [ ] D3 UI lingkaran + cincin + tahap + efek ringan
+- [ ] D4 uji emulator (alur penuh), A71 tampilan saja, rilis v1.7

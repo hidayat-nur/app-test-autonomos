@@ -116,3 +116,18 @@ app gagal dibuka tak diulang; layar boleh mati dan app tetap dicatat "sudah dite
   tanpa centang), app belum dites di atas; batch manual tetap ada dan kini maju sendiri setelah selesai.
 - **T-D app web belum terpasang:** kartu "N app web belum terpasang di HP ini" + **"Pasang semua"** (konfirmasi; opt-in + Play
   Install per app lewat mesin "Jalankan semua", tercatat di Riwayat). **Jangan dijalankan di A71** (HP pribadi owner).
+
+## "MULAI kerja hari ini" — satu tombol untuk semua (owner 29 Nov: lingkaran + cincin, efek ringan, 2 suara)
+Urutan: **Hapus → Install baru (+login/daftar AI) → Update → Rating → Test semua yang belum**. Satu tekan, HP jalan sendiri.
+- **D1 domain murni `DayProgress`:** bobot waktu (task harian ±90 dtk, test = durasi + 6 dtk), persen total, sisa waktu, status
+  tiap tahap (belum/jalan/selesai/ada gagal) + test.
+- **D2 mesin:** `TestAllPlanner` (app web terpasang yang belum dites hari ini, dipakai Test tab & orkestrator) +
+  `DayRunCoordinator` (jalankan DailyRunManager → setelah COMPLETED/tak ada task, AutomationManager "Test semua"; ikut jeda/stop;
+  notifikasi tetap hidup lintas tahap). Suara: **"selesai"** (bunyi + getar) dan **"butuh kamu"** (nada beda + getar, diulang tiap
+  2 mnt maks 30 mnt selama dijeda otomatis); jalan normal hening.
+- **D3 UI Hari ini:** lingkaran besar "MULAI · kerja hari ini · ± X jam" → cincin progres (persen, tahap + hitungan, sisa waktu;
+  ketuk = layar Progres) → kuning saat dijeda otomatis (alasan + Lanjutkan) → hijau "Selesai" + ringkasan. Di bawahnya 5 tahap
+  dengan centang. Pita "Colok charger · HP jangan dipakai". Efek ringan: cincin mengisi halus, centang pop, angka berjalan,
+  getar + denyut saat selesai.
+- **D4 uji:** unit test; alur lengkap di **emulator** (bukan A71 — HP pribadi owner); A71 hanya tampilan diam; rilis v1.7.
+- **Di luar:** "Pasang semua" app web yang belum terpasang tidak ikut otomatis (HP tim sudah terpasang; tetap tombol di tab Test).
