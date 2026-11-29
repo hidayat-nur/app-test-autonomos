@@ -5,6 +5,13 @@ object ForegroundCheck {
     /** At least half of the samples saw the app in front; no samples (screen off, no reading) is a fail. */
     fun passed(samples: Int, inFront: Int, minRatio: Double = 0.5): Boolean =
         samples > 0 && inFront >= samples * minRatio
+
+    /** What the team reads (and can pass on to the app owner) when an app did not stay in front. */
+    fun failReason(samples: Int, inFront: Int): String = when {
+        samples == 0 -> "Waktu test tidak terbaca (layar mati?)"
+        inFront == 0 -> "App langsung tertutup setiap dibuka (kemungkinan crash)"
+        else -> "App sering tertutup atau berpindah (${inFront * 100 / samples}% waktu di depan)"
+    }
 }
 
 /**

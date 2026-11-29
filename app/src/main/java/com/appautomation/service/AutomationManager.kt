@@ -238,8 +238,7 @@ class AutomationManager @Inject constructor(
                 Log.d(TAG, "✅ ${appTask.appName} tested ($inFront/$samples s in front)")
                 TestOutcome.PASSED
             } else {
-                val pct = if (samples == 0) 0 else inFront * 100 / samples
-                logResult(appTask, System.currentTimeMillis() - appStartTime, false, "App tidak terbuka selama test ($pct% waktu di depan)")
+                logResult(appTask, System.currentTimeMillis() - appStartTime, false, ForegroundCheck.failReason(samples, inFront))
                 Log.w(TAG, "⏭️ ${appTask.appName} not really in front ($inFront/$samples s)")
                 TestOutcome.FAILED
             }

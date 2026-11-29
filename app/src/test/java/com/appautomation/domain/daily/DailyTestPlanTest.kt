@@ -34,4 +34,15 @@ class DailyTestPlanTest {
         val sorted = DailyTestPlan.untestedFirst(listOf("a", "b", "c", "d"), { it }, tested = setOf("a", "c"))
         assertEquals(listOf("b", "d", "a", "c"), sorted)
     }
+
+    // A71 29 Nov: Muslim+ crashed on every launch (0/58 s in front); the reason must say so for the buyer.
+    @Test
+    fun `never in front reads as closing by itself`() {
+        assertTrue(ForegroundCheck.failReason(samples = 58, inFront = 0).contains("crash"))
+    }
+
+    @Test
+    fun `partly in front keeps the percentage`() {
+        assertEquals("App sering tertutup atau berpindah (25% waktu di depan)", ForegroundCheck.failReason(samples = 60, inFront = 15))
+    }
 }
