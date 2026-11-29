@@ -217,10 +217,10 @@ class AutomationAccessibilityService : AccessibilityService() {
      * Perform random interactions (clicks and scrolls)
      */
     fun startRandomInteractions(intervalMillis: Long = 500, targetPackage: String? = null, alsoTarget: Set<String> = emptySet()) {
-        alsoTargetPackages = alsoTarget
-        stopRandomInteractions()
-        
+        stopRandomInteractions()   // resets the previous session, including alsoTargetPackages
+
         currentTargetPackage = targetPackage
+        alsoTargetPackages = alsoTarget
         Log.d(TAG, "🎮 Starting random interactions (interval: ${intervalMillis}ms)")
         Log.d(TAG, "📱 Target package: $targetPackage")
         Log.d(TAG, "📱 Service instance: ${if (instance != null) "ACTIVE" else "NULL"}")
