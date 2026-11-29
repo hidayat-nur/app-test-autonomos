@@ -79,6 +79,8 @@ class AutomationManager @Inject constructor(
     // Written on the caller thread, read inside the automation coroutine
     // (Dispatchers.Default catch block) — @Volatile for cross-thread visibility.
     @Volatile private var isPaused = false
+    /** False while the one-button day run owns this run: it plays a single "selesai" at the very end. */
+    @Volatile var chimeOnComplete = true
     private var pausedSession: PausedSession? = null
     private var sessionStartTime: Long = 0
 
@@ -187,7 +189,10 @@ class AutomationManager @Inject constructor(
                 retry.clear()
                 retryRound = true
             }
-            if (isActive) _automationState.value = AutomationState.Completed(completedCount, totalCount)
+            if (isActive) {
+                _automationState.value = AutomationState.Completed(completedCount, totalCount)
+                if (chimeOnComplete) com.appautomation.util.Alerts.done(context)
+            }
         } finally {
             releaseScreen()
         }
@@ -292,6 +297,7 @@ class AutomationManager @Inject constructor(
         isPaused = true
         releaseScreen()
         _automationState.value = AutomationState.Paused(reason)
+        com.appautomation.util.AttentionAlarm.start(context)
     }
 
     private var screenLock: PowerManager.WakeLock? = null
@@ -372,6 +378,7 @@ class AutomationManager @Inject constructor(
      * Resume automation
      */
     fun resumeAutomation() {
+        com.appautomation.util.AttentionAlarm.stop()
         val paused = pausedSession
         if (_automationState.value is AutomationState.Paused && paused != null) {
             val plan = buildResumePlan(paused, System.currentTimeMillis())
@@ -508,6 +515,7 @@ class AutomationManager @Inject constructor(
      * Stop automation completely
      */
     fun stopAutomation() {
+        com.appautomation.util.AttentionAlarm.stop()
         automationJob?.cancel()
         automationJob = null
         releaseScreen()

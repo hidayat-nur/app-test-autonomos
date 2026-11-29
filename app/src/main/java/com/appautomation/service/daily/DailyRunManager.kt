@@ -36,7 +36,8 @@ import com.appautomation.service.daily.steps.RateStep
 import com.appautomation.service.daily.steps.UninstallStep
 import com.appautomation.service.daily.steps.UpdateStep
 import com.appautomation.util.ReviewPicker
-import com.appautomation.util.SoundPlayer
+import com.appautomation.util.Alerts
+import com.appautomation.util.AttentionAlarm
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -121,6 +122,8 @@ class DailyRunManager @Inject constructor(
         scope.launch { runCatching { statusRepository.resetStaleRunning() }.onFailure { Log.w(TAG, "resetStaleRunning", it) } }
     }
     @Volatile private var pauseRequested = false
+    /** False while the one-button day run owns this run: it plays a single "selesai" at the very end. */
+    @Volatile var chimeOnComplete = true
     private var lastReview: String? = null
     // What this run covers, for the end-of-run sweep; reset by every start.
     private var runToggles = StageToggles()
@@ -232,6 +235,7 @@ class DailyRunManager @Inject constructor(
         val s = _state.value
         if (s.phase != DailyRunState.Phase.PAUSED) return
         pauseRequested = false
+        AttentionAlarm.stop()
         _state.update { it.copy(phase = DailyRunState.Phase.RUNNING, stepLabel = "Melanjutkan", pauseReason = null) }
         job = scope.launch { runFrom(s.items, s.index) }
     }
@@ -242,6 +246,7 @@ class DailyRunManager @Inject constructor(
         val old = job
         old?.cancel()
         job = null
+        AttentionAlarm.stop()
         pauseRequested = false
         // Flip the phase synchronously so the UI reacts at once and no late write can land after it.
         _state.update { it.copy(phase = DailyRunState.Phase.STOPPED, stepLabel = "Dihentikan") }
@@ -281,7 +286,7 @@ class DailyRunManager @Inject constructor(
                         val reason = RunPreflight.message(blocker)
                         Log.w(TAG, "auto-pause before ${items[i].task.appName}: $reason")
                         _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda otomatis", pauseReason = reason) }
-                        SoundPlayer.playSuccess(context)
+                        AttentionAlarm.start(context)
                         releaseScreen()
                         return
                     }
@@ -305,10 +310,11 @@ class DailyRunManager @Inject constructor(
                 _state.update { it.copy(items = items, stepLabel = "Putaran ulang: ${extra.size} task") }
                 delay(DailyRunTimings.BETWEEN_TASKS)
             }
-            _state.update { it.copy(phase = DailyRunState.Phase.COMPLETED, index = items.size, stepLabel = "Selesai") }
-            SoundPlayer.playSuccess(context)
+            // Free the lock and screen BEFORE announcing COMPLETED: the day run starts Test semua on that signal.
             releaseScreen()
             runLock.release(LOCK_OWNER)
+            _state.update { it.copy(phase = DailyRunState.Phase.COMPLETED, index = items.size, stepLabel = "Selesai") }
+            if (chimeOnComplete) Alerts.done(context)
         } catch (e: CancellationException) {
             Log.d(TAG, "pipeline cancelled")
         } catch (e: Exception) {

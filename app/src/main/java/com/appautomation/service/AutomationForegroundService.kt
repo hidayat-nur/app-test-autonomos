@@ -35,6 +35,9 @@ class AutomationForegroundService : Service() {
     lateinit var automationManager: AutomationManager
 
     @Inject
+    lateinit var dayRunCoordinator: DayRunCoordinator
+
+    @Inject
     lateinit var dailyRunManager: DailyRunManager
     
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -109,6 +112,11 @@ class AutomationForegroundService : Service() {
                         createNotification(state.pauseReason ?: "Dijeda · ${state.progress.finished}/${state.progress.total}", state.progress.percent, isPaused = true)
                     )
                     DailyRunState.Phase.COMPLETED, DailyRunState.Phase.STOPPED, DailyRunState.Phase.ERROR -> {
+                        // One-button day run: Test semua follows right away — keep the service and stay in the background.
+                        if (state.phase == DailyRunState.Phase.COMPLETED && dayRunCoordinator.state.value.isActive) {
+                            nm.notify(NOTIFICATION_ID, createNotification("Lanjut ke Test semua…", 100))
+                            return@collectLatest
+                        }
                         val p = state.progress
                         val text = when (state.phase) {
                             DailyRunState.Phase.COMPLETED -> "Selesai: ${p.done} ok · ${p.failed} gagal · ${p.manual} manual"
@@ -220,6 +228,7 @@ class AutomationForegroundService : Service() {
             }
             ACTION_STOP -> {
                 android.util.Log.d(TAG, "🛑 STOP button pressed - stopping automation")
+                if (dayRunCoordinator.state.value.isActive) dayRunCoordinator.stop()
                 if (dailyActive) dailyRunManager.stop()
                 automationManager.stopAutomation()
                 
