@@ -4,9 +4,16 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.appautomation.data.repository.AppRepository
+import com.appautomation.data.repository.MasterAppRepository
 import com.appautomation.data.repository.RegisterProfileStore
 import com.appautomation.domain.agent.RegisterProfile
+import com.appautomation.service.AppLauncher
+import com.appautomation.service.daily.DailyRunManager
+import com.appautomation.util.Constants
 import com.appautomation.util.PermissionHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withTimeoutOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +26,47 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: AppRepository,
-    private val registerProfiles: RegisterProfileStore
+    private val registerProfiles: RegisterProfileStore,
+    private val masterApps: MasterAppRepository,
+    private val launcher: AppLauncher,
+    private val dailyRunManager: DailyRunManager
 ) : ViewModel() {
+
+    private val prefs by lazy { context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE) }
+
+    /** Minutes each app is tested (MULAI and Manual both read it). */
+    private val _durationMinutes = MutableStateFlow(Constants.DEFAULT_DURATION_MINUTES)
+    val durationMinutes: StateFlow<Int> = _durationMinutes.asStateFlow()
+
+    fun setDurationMinutes(minutes: Int) {
+        val m = minutes.coerceIn(MIN_DURATION, MAX_DURATION)
+        _durationMinutes.value = m
+        prefs.edit().putInt(Constants.PREF_GLOBAL_DURATION, m).apply()
+    }
+
+    /** Active web apps that are not on this phone ("Pasang semua"). */
+    sealed class Missing {
+        object Loading : Missing()
+        object Unavailable : Missing()
+        data class Ready(val apps: List<MasterAppRepository.ActiveApp>) : Missing()
+    }
+    private val _missing = MutableStateFlow<Missing>(Missing.Loading)
+    val missing: StateFlow<Missing> = _missing.asStateFlow()
+
+    /** One-shot read of the web list (on screen resume); offline with no cache = Unavailable, never "0 missing". */
+    fun refreshMissing() = viewModelScope.launch(Dispatchers.IO) {
+        if (_missing.value !is Missing.Ready) _missing.value = Missing.Loading
+        val web = withTimeoutOrNull(WEB_LIST_TIMEOUT) {
+            masterApps.observeActivePackages().firstOrNull { it !is MasterAppRepository.ActivePackages.Ok || !it.isUnknown }
+        } as? MasterAppRepository.ActivePackages.Ok
+        _missing.value = if (web == null) Missing.Unavailable
+        else Missing.Ready(web.apps.filter { !launcher.isAppInstalled(it.packageName) })
+    }
+
+    suspend fun installMissing(): DailyRunManager.StartResult {
+        val apps = (_missing.value as? Missing.Ready)?.apps.orEmpty()
+        return dailyRunManager.startInstallOnly(apps)
+    }
 
     /** This phone's sign-up identity for the AI (generated on first open of the Izin screen). */
     val registerProfile: StateFlow<RegisterProfile?> = registerProfiles.profile
@@ -42,6 +88,7 @@ class SettingsViewModel @Inject constructor(
     
     init {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerProfiles.get() }
+        _durationMinutes.value = prefs.getInt(Constants.PREF_GLOBAL_DURATION, Constants.DEFAULT_DURATION_MINUTES)
         checkPermissions()
     }
     
@@ -90,5 +137,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.cleanOldLogs(30)
         }
+    }
+
+    companion object {
+        const val MIN_DURATION = 1
+        const val MAX_DURATION = 60
+        private const val WEB_LIST_TIMEOUT = 20_000L
     }
 }

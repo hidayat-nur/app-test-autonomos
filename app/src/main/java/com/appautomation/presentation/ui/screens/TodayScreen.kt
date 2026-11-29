@@ -159,7 +159,7 @@ fun TodayScreen(
                         TextButton(onClick = { viewModel.goToday() }) { Text("Hari ini", color = t.brand) }
                     }
                     IconButton(onClick = { viewModel.shiftDate(1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "Hari berikutnya", tint = t.ink) }
-                    IconButton(onClick = onNavigateToPermissions) { Icon(Icons.Default.Settings, contentDescription = "Izin & profil daftar", tint = t.ink) }
+                    IconButton(onClick = onNavigateToPermissions) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan HP", tint = t.ink) }
                 }
             )
         }

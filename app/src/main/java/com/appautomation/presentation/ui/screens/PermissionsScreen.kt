@@ -30,11 +30,14 @@ import com.appautomation.presentation.ui.theme.AppTheme
 fun PermissionsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     onPermissionsGranted: () -> Unit,
-    /** Set when opened from Today's settings icon: shows a back arrow. */
-    onBack: (() -> Unit)? = null
+    /** Set when opened from Today's settings icon: shows a back arrow and the work settings. */
+    onBack: (() -> Unit)? = null,
+    onNavigateToRun: () -> Unit = {}
 ) {
     val permissionsState by viewModel.permissionsState.collectAsState()
     val registerProfile by viewModel.registerProfile.collectAsState()
+    val isSettings = onBack != null
+    val allGranted = permissionsState.accessibilityEnabled && permissionsState.usageStatsGranted && permissionsState.overlayPermissionGranted
     
     // Auto-continue only when the screen was opened to grant something; opened from the
     // Today screen's settings icon (all granted) it stays, so the sign-up profile can be edited.
@@ -75,9 +78,9 @@ fun PermissionsScreen(
                 },
                 title = {
                     Column {
-                        Text("Izin", style = MaterialTheme.typography.headlineSmall)
+                        Text(if (isSettings) "Pengaturan HP" else "Izin", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Sekali di tiap HP tester",
+                            if (isSettings) "Berlaku untuk HP ini saja" else "Sekali di tiap HP tester",
                             style = MaterialTheme.typography.bodyMedium,
                             color = t.muted
                         )
@@ -94,6 +97,16 @@ fun PermissionsScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (isSettings) {
+                SectionLabel("Kerja")
+                DurationCard(viewModel)
+                Spacer(modifier = Modifier.height(16.dp))
+                if (allGranted) {
+                    MissingAppsCard(viewModel, onNavigateToRun)
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+                SectionLabel("Izin")
+            }
             Text(
                 "Izin ini dibutuhkan agar app bisa menekan tombol di Play Store dan app lain.",
                 style = MaterialTheme.typography.bodyLarge,
@@ -176,10 +189,8 @@ fun PermissionsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (permissionsState.accessibilityEnabled && 
-                permissionsState.usageStatsGranted && 
-                permissionsState.overlayPermissionGranted) {
-                Button(
+            if (allGranted) {
+                if (!isSettings) Button(
                     onClick = onPermissionsGranted,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
@@ -304,6 +315,133 @@ fun PermissionCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(), style = MaterialTheme.typography.labelLarge, color = AppTheme.tokens.muted,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+    )
+}
+
+/** Minutes per app for every Test (MULAI and Manual). A stepper: no dialog, no typing. */
+@Composable
+private fun DurationCard(viewModel: SettingsViewModel) {
+    val t = AppTheme.tokens
+    val minutes by viewModel.durationMinutes.collectAsState()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = t.surface, contentColor = t.ink),
+        border = androidx.compose.foundation.BorderStroke(1.dp, t.border)
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Lama test per app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Dipakai MULAI dan Manual", style = MaterialTheme.typography.bodySmall, color = t.muted)
+            }
+            IconButton(
+                onClick = { viewModel.setDurationMinutes(minutes - 1) },
+                enabled = minutes > SettingsViewModel.MIN_DURATION
+            ) { Icon(Icons.Default.Remove, contentDescription = "Kurangi 1 menit") }
+            Text("$minutes mnt", style = MaterialTheme.typography.titleMedium, modifier = Modifier.widthIn(min = 56.dp), textAlign = TextAlign.Center)
+            IconButton(
+                onClick = { viewModel.setDurationMinutes(minutes + 1) },
+                enabled = minutes < SettingsViewModel.MAX_DURATION
+            ) { Icon(Icons.Default.Add, contentDescription = "Tambah 1 menit") }
+        }
+    }
+}
+
+/** Active web apps missing on this phone, with "Pasang semua" (moved here from the old Test tab). */
+@Composable
+private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () -> Unit) {
+    val t = AppTheme.tokens
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val missing by viewModel.missing.collectAsState()
+    var confirm by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.refreshMissing()
+        }
+        lifecycleOwner.lifecycle.addObserver(o)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(o) }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = t.surface, contentColor = t.ink),
+        border = androidx.compose.foundation.BorderStroke(1.dp, t.border)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("App web di HP ini", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val line = when (val m = missing) {
+                        SettingsViewModel.Missing.Loading -> "Memeriksa daftar web…"
+                        SettingsViewModel.Missing.Unavailable -> "Daftar web belum termuat. Cek internet."
+                        is SettingsViewModel.Missing.Ready ->
+                            if (m.apps.isEmpty()) "Semua app web sudah terpasang" else "${m.apps.size} app belum terpasang"
+                    }
+                    val ok = (missing as? SettingsViewModel.Missing.Ready)?.apps?.isEmpty() == true
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = if (ok) t.ok else t.muted)
+                }
+            }
+            when (val m = missing) {
+                SettingsViewModel.Missing.Unavailable -> {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = { viewModel.refreshMissing() }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Coba lagi") }
+                }
+                is SettingsViewModel.Missing.Ready -> if (m.apps.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = { confirm = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = t.cta, contentColor = t.onCta),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("Pasang semua (${m.apps.size})") }
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    val count = (missing as? SettingsViewModel.Missing.Ready)?.apps?.size ?: 0
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Pasang $count app?") },
+            text = { Text("App dari daftar web dipasang satu per satu lewat Play Store (gabung tes dulu bila perlu). Butuh kuota dan ruang penyimpanan. HP jangan disentuh selama berjalan.") },
+            confirmButton = {
+                Button(onClick = {
+                    confirm = false
+                    scope.launch {
+                        when (val r = viewModel.installMissing()) {
+                            com.appautomation.service.daily.DailyRunManager.StartResult.Started -> {
+                                context.startForegroundService(android.content.Intent(context, com.appautomation.service.AutomationForegroundService::class.java))
+                                onNavigateToRun()
+                            }
+                            com.appautomation.service.daily.DailyRunManager.StartResult.Busy ->
+                                android.widget.Toast.makeText(context, "Masih ada proses berjalan", android.widget.Toast.LENGTH_SHORT).show()
+                            com.appautomation.service.daily.DailyRunManager.StartResult.NothingToDo -> {
+                                android.widget.Toast.makeText(context, "Semua app web sudah terpasang", android.widget.Toast.LENGTH_SHORT).show()
+                                viewModel.refreshMissing()
+                            }
+                            is com.appautomation.service.daily.DailyRunManager.StartResult.Error ->
+                                android.widget.Toast.makeText(context, r.message, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Pasang semua") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } }
+        )
     }
 }
 
