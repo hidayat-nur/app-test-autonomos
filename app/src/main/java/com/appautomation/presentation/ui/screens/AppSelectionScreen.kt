@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.EmptyState
 import androidx.compose.material.icons.filled.*
@@ -48,6 +52,21 @@ fun AppSelectionScreen(
     val testedAppsToday by viewModel.testedAppsToday.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
     val webList by viewModel.webList.collectAsState()
+    val notInstalled by viewModel.notInstalled.collectAsState()
+    var showInstallAllConfirm by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun startTestAll() {
+        when (viewModel.startAllRemaining()) {
+            AppSelectionViewModel.StartResult.STARTED -> {
+                context.startForegroundService(Intent(context, AutomationForegroundService::class.java))
+                onNavigateToMonitoring()
+            }
+            AppSelectionViewModel.StartResult.BUSY ->
+                Toast.makeText(context, "Masih ada proses berjalan. Hentikan dulu di layar Progres.", Toast.LENGTH_SHORT).show()
+            AppSelectionViewModel.StartResult.EMPTY ->
+                Toast.makeText(context, "Semua app sudah dites hari ini", Toast.LENGTH_SHORT).show()
+        }
+    }
     
     var showGlobalDurationDialog by remember { mutableStateOf(false) }
     var showBatchSizeDialog by remember { mutableStateOf(false) }
@@ -65,8 +84,8 @@ fun AppSelectionScreen(
         }
     }
     
-    val filteredApps = remember(installedApps, searchQuery) {
-        if (searchQuery.isEmpty()) {
+    val filteredApps = remember(installedApps, searchQuery, testedAppsToday) {
+        val matching = if (searchQuery.isEmpty()) {
             installedApps
         } else {
             installedApps.filter {
@@ -74,6 +93,11 @@ fun AppSelectionScreen(
                         it.packageName.contains(searchQuery, ignoreCase = true)
             }
         }
+        // Not yet tested today on top, so what is left is what you see first.
+        com.appautomation.domain.daily.DailyTestPlan.untestedFirst(matching, { it.packageName }, testedAppsToday)
+    }
+    val summary = remember(installedApps, testedAppsToday, globalDuration) {
+        viewModel.daySummary(installedApps, testedAppsToday, globalDuration)
     }
     
     Scaffold(
@@ -85,9 +109,11 @@ fun AppSelectionScreen(
                     Column {
                         Text("Test", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Buka app & interaksi acak per batch",
+                            "Interaksi acak tiap app",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = t.muted
+                            color = t.muted,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -307,6 +333,12 @@ fun AppSelectionScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            if (webList is AppSelectionViewModel.WebList.Ready && summary.total > 0) {
+                TestDayCard(summary = summary, durationMinutes = globalDuration, onTestAll = { startTestAll() })
+            }
+            if (webList is AppSelectionViewModel.WebList.Ready && notInstalled.isNotEmpty()) {
+                NotInstalledCard(count = notInstalled.size, onInstallAll = { showInstallAllConfirm = true })
+            }
             // Search bar
             OutlinedTextField(
                 value = searchQuery,
@@ -445,6 +477,34 @@ fun AppSelectionScreen(
         }
     }
     
+    if (showInstallAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showInstallAllConfirm = false },
+            title = { Text("Pasang ${notInstalled.size} app?") },
+            text = { Text("App dari daftar web dipasang satu per satu lewat Play Store (gabung tes dulu bila perlu). Butuh kuota dan ruang penyimpanan. HP jangan disentuh selama berjalan.") },
+            confirmButton = {
+                Button(onClick = {
+                    showInstallAllConfirm = false
+                    scope.launch {
+                        when (val r = viewModel.installMissing()) {
+                            com.appautomation.service.daily.DailyRunManager.StartResult.Started -> {
+                                context.startForegroundService(Intent(context, AutomationForegroundService::class.java))
+                                onNavigateToMonitoring()
+                            }
+                            com.appautomation.service.daily.DailyRunManager.StartResult.Busy ->
+                                Toast.makeText(context, "Masih ada proses berjalan", Toast.LENGTH_SHORT).show()
+                            com.appautomation.service.daily.DailyRunManager.StartResult.NothingToDo ->
+                                Toast.makeText(context, "Semua app web sudah terpasang", Toast.LENGTH_SHORT).show()
+                            is com.appautomation.service.daily.DailyRunManager.StartResult.Error ->
+                                Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Pasang semua") }
+            },
+            dismissButton = { TextButton(onClick = { showInstallAllConfirm = false }) { Text("Batal") } }
+        )
+    }
+
     // Global duration dialog
     if (showGlobalDurationDialog) {
         DurationPickerDialog(
@@ -761,3 +821,52 @@ fun BatchSizePickerDialog(
     )
 }
 
+
+
+/** "123 / 200 sudah dites hari ini" + one button that tests every app left (owner: nothing may be missed). */
+@Composable
+private fun TestDayCard(summary: AppSelectionViewModel.DaySummary, durationMinutes: Int, onTestAll: () -> Unit) {
+    val t = AppTheme.tokens
+    val left = summary.remaining.size
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("${summary.tested}", style = MaterialTheme.typography.displaySmall, color = if (left == 0) t.ok else t.ink)
+            Text(" / ${summary.total}", style = MaterialTheme.typography.titleLarge, color = t.muted, modifier = Modifier.padding(bottom = 4.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("sudah dites hari ini", style = MaterialTheme.typography.bodyLarge, color = t.muted, modifier = Modifier.padding(bottom = 6.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        if (left == 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = t.ok, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Semua app sudah dites hari ini", style = MaterialTheme.typography.titleMedium, color = t.ink)
+            }
+        } else {
+            com.appautomation.presentation.ui.components.RunButton(
+                title = "Test semua yang belum ($left)",
+                subtitle = "± ${summary.estimate} · $durationMinutes mnt per app",
+                onClick = onTestAll
+            )
+        }
+    }
+}
+
+/** Active web apps that are missing on this phone: show them and offer to install them all. */
+@Composable
+private fun NotInstalledCard(count: Int, onInstallAll: () -> Unit) {
+    val t = AppTheme.tokens
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .background(t.warnSoft, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.Download, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("$count app web belum terpasang di HP ini", style = MaterialTheme.typography.bodyMedium, color = t.onWarnSoft, modifier = Modifier.weight(1f))
+        TextButton(onClick = onInstallAll) { Text("Pasang semua", color = t.onWarnSoft) }
+    }
+}

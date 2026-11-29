@@ -30,6 +30,7 @@ import com.appautomation.service.AutomationAccessibilityService
 import com.appautomation.service.RunLock
 import com.appautomation.service.agent.DeepSeekClient
 import com.appautomation.service.agent.ScreenAgent
+import com.appautomation.service.daily.steps.InstallOnlyStep
 import com.appautomation.service.daily.steps.InstallStep
 import com.appautomation.service.daily.steps.RateStep
 import com.appautomation.service.daily.steps.UninstallStep
@@ -177,6 +178,41 @@ class DailyRunManager @Inject constructor(
         pauseRequested = false
         runOnly = setOf(taskId)
         sweepDone = true   // a debug re-run is exactly one task
+        _state.value = DailyRunState(
+            phase = DailyRunState.Phase.STARTING, date = date, items = items,
+            startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
+        )
+        job = scope.launch { runAll(items) }
+        return StartResult.Started
+    }
+
+    /**
+     * "Pasang semua" from the Test tab: install every given web app from Play with the same safety net
+     * as "Jalankan semua" (auto-pause, per-task cap, screen kept on). Rows are written for today so they
+     * show in Riwayat; there is no sweep (these are not admin-web tasks).
+     */
+    suspend fun startInstallOnly(apps: List<com.appautomation.data.repository.MasterAppRepository.ActiveApp>): StartResult {
+        if (_state.value.isActive) return StartResult.Busy
+        if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
+        if (!isOnline()) return StartResult.Error(RunPreflight.message(RunPreflight.Blocker.OFFLINE))
+        val todo = apps.filter { !launcher.isAppInstalled(it.packageName) }
+        if (todo.isEmpty()) return StartResult.NothingToDo
+        if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
+        val date = com.appautomation.util.DateKeys.today()
+        val items = todo.map { app ->
+            PlannedItem(
+                task = DailyTask(
+                    id = "pasang-${app.packageName}", date = date, appName = app.appName, packageName = app.packageName,
+                    taskType = com.appautomation.data.model.TaskType.TEST_APP, playStoreUrl = app.playStoreUrl, acceptUrl = app.acceptUrl
+                ),
+                stage = Stage.INSTALL,
+                installOnly = true
+            )
+        }
+        pauseRequested = false
+        runToggles = StageToggles()
+        runOnly = items.map { it.task.id }.toSet()
+        sweepDone = true
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -378,7 +414,7 @@ class DailyRunManager @Inject constructor(
             )
             try {
                 // Hard cap per task: no single app may hold the queue (audit R2).
-                withTimeoutOrNull(DailyRunTimings.TASK_MAX) { stepFor(item.stage).run(ctx) }
+                withTimeoutOrNull(DailyRunTimings.TASK_MAX) { stepFor(item).run(ctx) }
                     ?: StepResult.Failed(item.stage.name.lowercase(), "Task macet lebih dari ${DailyRunTimings.TASK_MAX / 60_000} menit, dilewati")
             } catch (e: CancellationException) {
                 throw e
@@ -410,6 +446,8 @@ class DailyRunManager @Inject constructor(
         }
         Log.d(TAG, "${item.stage} ${task.appName} -> ${progress.status} ${reason ?: ""}")
     }
+
+    private fun stepFor(item: PlannedItem): PipelineStep = if (item.installOnly) InstallOnlyStep() else stepFor(item.stage)
 
     private fun stepFor(stage: Stage): PipelineStep = when (stage) {
         Stage.UNINSTALL -> UninstallStep()

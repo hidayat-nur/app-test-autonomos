@@ -28,7 +28,8 @@ class AppSelectionViewModel @Inject constructor(
     private val appLauncher: AppLauncher,
     private val automationManager: AutomationManager,
     private val testedTodayStore: TestedTodayStore,
-    private val masterAppRepository: com.appautomation.data.repository.MasterAppRepository
+    private val masterAppRepository: com.appautomation.data.repository.MasterAppRepository,
+    private val dailyRunManager: com.appautomation.service.daily.DailyRunManager
 ) : ViewModel() {
 
     /** Where the web list stands, for the empty/error message of the Test tab. */
@@ -40,6 +41,14 @@ class AppSelectionViewModel @Inject constructor(
 
     private val _webList = MutableStateFlow<WebList>(WebList.Loading)
     val webList: StateFlow<WebList> = _webList.asStateFlow()
+
+    /** Today's Test work on this phone: every installed web app, how many are done, how long the rest takes. */
+    data class DaySummary(val total: Int, val tested: Int, val remaining: List<AppInfo>, val estimate: String)
+
+    /** Active web apps that are not installed on this phone ("Pasang semua"). */
+    private val _notInstalled = MutableStateFlow<List<com.appautomation.data.repository.MasterAppRepository.ActiveApp>>(emptyList())
+    val notInstalled: StateFlow<List<com.appautomation.data.repository.MasterAppRepository.ActiveApp>> = _notInstalled.asStateFlow()
+    @Volatile private var webApps: List<com.appautomation.data.repository.MasterAppRepository.ActiveApp> = emptyList()
 
     // Every launcher app on the phone, before the web filter; and the web's active packages (null = not loaded yet).
     @Volatile private var allInstalled: List<AppInfo> = emptyList()
@@ -113,6 +122,7 @@ class AppSelectionViewModel @Inject constructor(
                             if (webPackages == null) _webList.value = WebList.Error("Daftar app dari web belum termuat (offline)")
                         } else {
                             webPackages = result.packages
+                            webApps = result.apps
                             applyWebFilter()
                         }
                     }
@@ -134,6 +144,8 @@ class AppSelectionViewModel @Inject constructor(
         // Until the phone's own app list is read, "nothing visible" would wipe every saved selection.
         if (!installedLoaded) return
         val visible = com.appautomation.domain.daily.WebAppFilter.onlyWebApps(allInstalled, { it.packageName }, web)
+        // PackageManager, not the launcher list: an installed app without a launcher icon is still installed.
+        _notInstalled.value = webApps.filter { !appLauncher.isAppInstalled(it.packageName) }
         _installedApps.value = sortApps(visible, _sortOption.value)
         _webList.value = WebList.Ready(visible.size)
         val visiblePkgs = visible.map { it.packageName }.toSet()
@@ -280,6 +292,33 @@ class AppSelectionViewModel @Inject constructor(
         _searchQuery.value = query
     }
     
+    fun daySummary(apps: List<AppInfo>, tested: Set<String>, durationMinutes: Int): DaySummary {
+        val remaining = com.appautomation.domain.daily.DailyTestPlan.remaining(apps, { it.packageName }, tested)
+        val estimate = com.appautomation.domain.daily.DailyTestPlan.formatDuration(
+            com.appautomation.domain.daily.DailyTestPlan.estimateMillis(remaining.size, durationMinutes * 60_000L)
+        )
+        return DaySummary(total = apps.size, tested = apps.size - remaining.size, remaining = remaining, estimate = estimate)
+    }
+
+    /**
+     * "Test semua yang belum": every installed web app not tested today, in one run — no checkboxes,
+     * no batches to pick, so nothing is left out.
+     */
+    fun startAllRemaining(): StartResult {
+        if (automationManager.isRunning()) return StartResult.BUSY
+        val tested = testedTodayStore.tested.value
+        val duration = if (Constants.TEST_MODE) Constants.TEST_DURATION_MILLIS else _globalDurationMinutes.value * 60 * 1000L
+        val tasks = com.appautomation.domain.daily.DailyTestPlan.remaining(_installedApps.value, { it.packageName }, tested)
+            .map { AppTask(packageName = it.packageName, appName = it.appName, durationMillis = duration) }
+        if (tasks.isEmpty()) return StartResult.EMPTY
+        automationManager.startAutomation(tasks)
+        return StartResult.STARTED
+    }
+
+    /** "Pasang semua": install every active web app missing on this phone, via the daily-run engine. */
+    suspend fun installMissing(): com.appautomation.service.daily.DailyRunManager.StartResult =
+        dailyRunManager.startInstallOnly(_notInstalled.value)
+
     fun startAutomation(): StartResult {
         // B5: never stack a Test run on top of a running Test/Rating batch.
         if (automationManager.isRunning()) return StartResult.BUSY

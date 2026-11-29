@@ -21,7 +21,8 @@ data class StageToggles(
     }
 }
 
-data class PlannedItem(val task: DailyTask, val stage: Stage)
+/** [installOnly]: "Pasang semua" from the Test tab — install from Play, no login/register. */
+data class PlannedItem(val task: DailyTask, val stage: Stage, val installOnly: Boolean = false)
 
 /**
  * Per-stage counts for the start sheet ("Hapus 3 · Install 5 (2 login) · …").

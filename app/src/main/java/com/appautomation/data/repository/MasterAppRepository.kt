@@ -13,8 +13,11 @@ import javax.inject.Singleton
 @Singleton
 class MasterAppRepository @Inject constructor(private val firestore: FirebaseFirestore) {
 
+    /** One active web app, enough to install it from Play (opt-in link + store page). */
+    data class ActiveApp(val packageName: String, val appName: String, val acceptUrl: String, val playStoreUrl: String)
+
     sealed class ActivePackages {
-        data class Ok(val packages: Set<String>, val fromCache: Boolean) : ActivePackages() {
+        data class Ok(val packages: Set<String>, val fromCache: Boolean, val apps: List<ActiveApp> = emptyList()) : ActivePackages() {
             /** Offline with nothing cached: Firestore answers "empty, from cache" — that is not a real empty list. */
             val isUnknown: Boolean get() = fromCache && packages.isEmpty()
         }
@@ -30,8 +33,16 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
                     close()   // a Firestore listener is dead after an error: end the flow so "Coba lagi" re-subscribes
                     return@addSnapshotListener
                 }
-                val pkgs = snap?.documents.orEmpty().mapNotNull { it.getString("packageName")?.trim()?.takeIf { p -> p.isNotEmpty() } }.toSet()
-                trySend(ActivePackages.Ok(pkgs, fromCache = snap?.metadata?.isFromCache == true))
+                val apps = snap?.documents.orEmpty().mapNotNull { d ->
+                    val pkg = d.getString("packageName")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    ActiveApp(
+                        packageName = pkg,
+                        appName = d.getString("appName")?.trim()?.takeIf { it.isNotEmpty() } ?: pkg,
+                        acceptUrl = d.getString("acceptUrl").orEmpty(),
+                        playStoreUrl = d.getString("playStoreUrl").orEmpty()
+                    )
+                }.distinctBy { it.packageName }
+                trySend(ActivePackages.Ok(apps.map { it.packageName }.toSet(), fromCache = snap?.metadata?.isFromCache == true, apps = apps))
             }
         awaitClose { reg.remove() }
     }
