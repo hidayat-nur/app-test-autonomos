@@ -11,6 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,6 +43,8 @@ import com.appautomation.presentation.ui.screens.AppSelectionScreen
 import com.appautomation.presentation.ui.screens.HistoryScreen
 import com.appautomation.presentation.ui.screens.PermissionsScreen
 import com.appautomation.presentation.ui.screens.RunScreen
+import com.appautomation.presentation.ui.screens.WarningScreen
+import com.appautomation.presentation.viewmodel.WarningViewModel
 import com.appautomation.presentation.ui.screens.TodayScreen
 import com.appautomation.presentation.ui.theme.AppAutomationTheme
 import com.appautomation.presentation.ui.theme.AppTheme
@@ -66,6 +71,7 @@ private object Routes {
     const val TODAY = "today"
     const val TEST = "test"
     const val HISTORY = "history"
+    const val WARNING = "warning"
     const val RUN = "run"
 }
 
@@ -74,13 +80,18 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab(Routes.TODAY, "Hari ini", Icons.Default.Today),
     Tab(Routes.TEST, "Test", Icons.Default.PlayCircle),
+    Tab(Routes.WARNING, "App gagal", Icons.Default.Warning),
     Tab(Routes.HISTORY, "Riwayat", Icons.Default.History)
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MainNavigation() {
     val navController = rememberNavController()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
+    // Shared with the Warning tab so the bottom bar can show the count without a second listener.
+    val warningViewModel: WarningViewModel = hiltViewModel()
+    val warningState by warningViewModel.uiState.collectAsState()
     val permissionsState by settingsViewModel.permissionsState.collectAsState()
     val t = AppTheme.tokens
 
@@ -116,7 +127,14 @@ fun MainNavigation() {
                                     restoreState = true
                                 }
                             },
-                            icon = { Icon(tab.icon, contentDescription = null) },
+                            icon = {
+                                val count = if (tab.route == Routes.WARNING) warningState.apps.size else 0
+                                if (count > 0) {
+                                    BadgedBox(badge = { Badge { Text(count.toString()) } }) {
+                                        Icon(tab.icon, contentDescription = null)
+                                    }
+                                } else Icon(tab.icon, contentDescription = null)
+                            },
                             label = { Text(tab.label) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = t.onCta,
@@ -154,6 +172,7 @@ fun MainNavigation() {
                 AppSelectionScreen(onNavigateToMonitoring = { navController.navigate(Routes.RUN) })
             }
             composable(Routes.HISTORY) { HistoryScreen() }
+            composable(Routes.WARNING) { WarningScreen(viewModel = warningViewModel) }
             composable(Routes.RUN) { RunScreen(onNavigateBack = { navController.popBackStack() }) }
         }
     }

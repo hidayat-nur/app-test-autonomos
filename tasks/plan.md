@@ -98,3 +98,8 @@ Celah yang ditemukan (kode dibaca + uji A71) dan perbaikannya:
 - **R4 Rating/Update pasang dulu** bila app belum terpasang (opt-in + Install, sama seperti tahap Install), baru rating/update.
 - **Di luar cakupan:** AI untuk tombol Play/opt-in (Install 8/8 jalan tanpa AI; dipakai bila uji menunjukkan perlu); lanjut
   otomatis setelah HP restart.
+
+### Revisi owner 29 Nov: penanda pindah ke tab "App gagal"
+Owner: "tim saya pengen tau aja mana aja app yang warning" → penanda di Hari ini (strip + kartu) dihapus; tab ke-4 **"App gagal"**
+berisi semua app ber-Warning yang masih aktif (status bukan ARCHIVED/DELETED; 30 app per 29 Nov), terbaru dulu, catatan web,
+"Terpasang/Belum terpasang", ketuk = Play Store, badge jumlah di tab.

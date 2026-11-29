@@ -1,31 +1,33 @@
 package com.appautomation.domain.daily
 
-import com.appautomation.data.model.DailyTask
-import com.appautomation.data.model.TaskType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WarningFlagsTest {
 
-    private fun task(id: String, pkg: String, type: TaskType = TaskType.TEST_APP) = DailyTask(id = id, packageName = pkg, taskType = type, appName = id)
+    private fun row(pkg: String, status: String, note: String = "gagal", warning: Boolean = true, name: String = pkg, updated: Long = 0) =
+        WarningFlags.MasterRow(packageName = pkg, warning = warning, note = note, status = status, appName = name, updatedAt = updated)
 
-    @Test fun `tasks of a flagged package carry the admin note`() {
-        val tasks = listOf(task("a", "com.widzu.lunaya", TaskType.DELETE_APP), task("b", "com.loketpro.app", TaskType.RATE_APP))
-        assertEquals(mapOf("a" to "gagal"), WarningFlags.forTasks(tasks, mapOf("com.widzu.lunaya" to "gagal")))
-    }
-
-    @Test fun `notes are never flagged and a blank note reads gagal`() {
-        val tasks = listOf(task("n", "com.x", TaskType.NOTES), task("t", "com.x"))
-        assertEquals(mapOf("t" to "gagal"), WarningFlags.forTasks(tasks, mapOf("com.x" to "  ")))
-    }
-
-    @Test fun `master apps - only flagged, not deleted, with a package`() {
+    @Test fun `only active flagged apps are listed - archived, deleted and unflagged are not`() {
         val rows = listOf(
-            WarningFlags.MasterRow(packageName = "com.a", warning = true, note = "gagal1", status = "PUBLISHED"),
-            WarningFlags.MasterRow(packageName = "com.b", warning = true, note = "gagal", status = "DELETED"),
-            WarningFlags.MasterRow(packageName = "com.c", warning = false, note = "", status = "PUBLISHED"),
-            WarningFlags.MasterRow(packageName = "", warning = true, note = "gagal", status = "DRAFT")
+            row("com.a", "PUBLISHED"), row("com.b", "ARCHIVED"), row("com.c", "DELETED"),
+            row("com.d", "PUBLISHED", warning = false), row("com.e", "DRAFT")
         )
-        assertEquals(mapOf("com.a" to "gagal1"), WarningFlags.fromMasterApps(rows))
+        assertEquals(listOf("com.a", "com.e"), WarningFlags.activeApps(rows).map { it.packageName }.sorted())
+    }
+
+    @Test fun `newest warning first, blank note reads gagal, name falls back to package`() {
+        val list = WarningFlags.activeApps(listOf(
+            row("com.old", "PUBLISHED", name = "Lama", updated = 1),
+            row("com.new", "PUBLISHED", note = " ", name = "", updated = 9)
+        ))
+        assertEquals(listOf("com.new", "com.old"), list.map { it.packageName })
+        assertEquals("gagal", list[0].note)
+        assertEquals("com.new", list[0].appName)
+    }
+
+    @Test fun `rows without a package are kept by name (client registered before the app existed)`() {
+        val list = WarningFlags.activeApps(listOf(row("", "PUBLISHED", name = "Klien X")))
+        assertEquals(listOf("Klien X"), list.map { it.appName })
     }
 }

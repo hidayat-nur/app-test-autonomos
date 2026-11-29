@@ -14,12 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,8 +41,6 @@ fun TaskCard(
     modifier: Modifier = Modifier,
     reason: String? = null,
     badge: (@Composable () -> Unit)? = null,
-    /** Owner's "pernah gagal" note from the admin web: thick warn frame + a labelled line. */
-    warning: String? = null,
     onClick: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
@@ -58,15 +52,7 @@ fun TaskCard(
             .fillMaxWidth()
             .clip(shape)
             .background(look.cardBg)
-            .border(
-                if (warning != null) 2.dp else 1.dp,
-                when {
-                    warning != null -> t.warn
-                    status == RunStatus.FAILED -> t.danger.copy(alpha = 0.5f)
-                    else -> t.border
-                },
-                shape
-            )
+            .border(1.dp, if (status == RunStatus.FAILED) t.danger.copy(alpha = 0.5f) else t.border, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .height(IntrinsicSize.Min)
     ) {
@@ -101,25 +87,6 @@ fun TaskCard(
                 if (badge != null) {
                     Spacer(Modifier.width(AppSpace.sm))
                     badge()
-                }
-            }
-            if (warning != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .padding(top = AppSpace.sm)
-                        .clip(RoundedCornerShape(AppRadius.control))
-                        .background(t.warnSoft)
-                        .padding(horizontal = AppSpace.sm, vertical = 4.dp)
-                ) {
-                    Icon(
-                        Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = t.onWarnSoft,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(AppSpace.xs))
-                    Text("Pernah gagal: \"$warning\"", style = MaterialTheme.typography.labelLarge, color = t.onWarnSoft)
                 }
             }
             if (!reason.isNullOrBlank()) {
