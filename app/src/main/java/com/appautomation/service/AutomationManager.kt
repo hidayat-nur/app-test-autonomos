@@ -204,12 +204,16 @@ class AutomationManager @Inject constructor(
         var accessibilityService: AutomationAccessibilityService? = null
         try {
             Log.d(TAG, "Testing ${appTask.appName} (${completedCount + 1}/$totalCount)")
-            if (!launchAppWithRetry(appTask.packageName, MAX_LAUNCH_RETRIES)) {
+            val target = com.appautomation.domain.daily.TestTarget(appTask.packageName, appLauncher.isTrustedWebApp(appTask.packageName))
+            if (!launchAppWithRetry(target, MAX_LAUNCH_RETRIES)) {
                 logResult(appTask, 0, false, "Gagal dibuka")
                 return TestOutcome.FAILED
             }
             accessibilityService = AutomationAccessibilityService.getInstance()
-            accessibilityService?.startRandomInteractions(500, appTask.packageName)
+            accessibilityService?.startRandomInteractions(
+                500, appTask.packageName,
+                alsoTarget = if (target.isWebApp) com.appautomation.domain.daily.TestTarget.BROWSERS else emptySet()
+            )
 
             // The window starts once the app is open; sample who is in front once per second.
             val endTime = System.currentTimeMillis() + appTask.durationMillis
@@ -226,7 +230,7 @@ class AutomationManager @Inject constructor(
                 )
                 delay(1000)
                 samples++
-                if (foregroundPackage() == appTask.packageName) inFront++
+                if (target.isInFront(foregroundPackage())) inFront++
             }
             accessibilityService?.stopRandomInteractions()
             if (!isActive) return TestOutcome.FAILED
@@ -319,7 +323,8 @@ class AutomationManager @Inject constructor(
         screenLock = null
     }
 
-    private suspend fun launchAppWithRetry(packageName: String, maxRetries: Int): Boolean {
+    private suspend fun launchAppWithRetry(target: com.appautomation.domain.daily.TestTarget, maxRetries: Int): Boolean {
+        val packageName = target.packageName
         repeat(maxRetries) { attempt ->
             Log.d(TAG, "Launching $packageName (attempt ${attempt + 1}/$maxRetries)")
             
@@ -327,7 +332,7 @@ class AutomationManager @Inject constructor(
                 delay(LAUNCH_GRACE_PERIOD)
                 
                 // Verify app is in foreground
-                if (appMonitor.isAppInForeground(packageName)) {
+                if (target.isInFront(appMonitor.getCurrentForegroundApp())) {
                     Log.d(TAG, "$packageName is now in foreground")
                     return true
                 } else {

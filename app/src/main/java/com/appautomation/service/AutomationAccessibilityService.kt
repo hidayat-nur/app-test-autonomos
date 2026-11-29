@@ -59,6 +59,9 @@ class AutomationAccessibilityService : AccessibilityService() {
     // @Volatile so a write on one thread is observed on the other — otherwise the
     // pause flag can get "stuck" and gestures keep firing in the wrong app.
     @Volatile private var currentTargetPackage: String? = null
+    /** Extra packages that ARE the target: the browser showing a Trusted Web Activity app. */
+    @Volatile private var alsoTargetPackages: Set<String> = emptySet()
+    private fun isTarget(pkg: String?): Boolean = pkg != null && (pkg == currentTargetPackage || pkg in alsoTargetPackages)
     @Volatile private var currentActivePackage: String? = null
     @Volatile private var isGesturePaused = false
     @Volatile private var lastRelaunchTime = 0L
@@ -83,7 +86,7 @@ class AutomationAccessibilityService : AccessibilityService() {
                 // daily pipeline's opt-in step — may legitimately be in Chrome, and
                 // pressing BACK on them closed the Play "Become a tester" page.
                 val sessionActive = currentTargetPackage != null && gestureJob?.isActive == true
-                if (sessionActive && packageName != null && BROWSER_PACKAGES.contains(packageName)) {
+                if (sessionActive && packageName != null && BROWSER_PACKAGES.contains(packageName) && !isTarget(packageName)) {
                     Log.e(TAG, "🚫 BROWSER DETECTED: $packageName - BLOCKING NOW!")
                     isGesturePaused = true
                     // Route through the shared debounced/single-flighted helper so this
@@ -95,7 +98,7 @@ class AutomationAccessibilityService : AccessibilityService() {
                 
                 // Check if we're in target app or not
                 if (currentTargetPackage != null && packageName != null) {
-                    if (packageName == currentTargetPackage) {
+                    if (isTarget(packageName)) {
                         // Back in target app - resume gestures
                         if (isGesturePaused) {
                             isGesturePaused = false
@@ -213,7 +216,8 @@ class AutomationAccessibilityService : AccessibilityService() {
     /**
      * Perform random interactions (clicks and scrolls)
      */
-    fun startRandomInteractions(intervalMillis: Long = 500, targetPackage: String? = null) {
+    fun startRandomInteractions(intervalMillis: Long = 500, targetPackage: String? = null, alsoTarget: Set<String> = emptySet()) {
+        alsoTargetPackages = alsoTarget
         stopRandomInteractions()
         
         currentTargetPackage = targetPackage
@@ -254,6 +258,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         relaunchJob?.cancel()
         relaunchJob = null
         currentTargetPackage = null
+        alsoTargetPackages = emptySet()
         currentActivePackage = null
         isGesturePaused = false
         lastRelaunchTime = 0
@@ -275,7 +280,7 @@ class AutomationAccessibilityService : AccessibilityService() {
             Log.w(TAG, "🔄 Exit+relaunch ($reason) → $currentTargetPackage")
             performGlobalAction(GLOBAL_ACTION_BACK)
             delay(500)
-            if (getCurrentPackageName() != currentTargetPackage) {
+            if (!isTarget(getCurrentPackageName())) {
                 relaunchtargetApp()
                 delay(500)
             }
@@ -330,7 +335,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         val currentPkg = getCurrentPackageName()
         
         // Block if it's a browser
-        if (currentPkg != null && BROWSER_PACKAGES.contains(currentPkg)) {
+        if (currentPkg != null && BROWSER_PACKAGES.contains(currentPkg) && !isTarget(currentPkg)) {
             Log.e(TAG, "🚫 GESTURE BLOCKED - Browser detected: $currentPkg")
             isGesturePaused = true
             scheduleExitAndRelaunch("browser")
@@ -338,7 +343,7 @@ class AutomationAccessibilityService : AccessibilityService() {
         }
 
         // Block if not in target app
-        if (currentPkg != null && currentPkg != currentTargetPackage) {
+        if (currentPkg != null && !isTarget(currentPkg)) {
             Log.w(TAG, "⚠️ GESTURE BLOCKED - Not in target app: $currentPkg vs $currentTargetPackage")
             isGesturePaused = true
             scheduleExitAndRelaunch("wrong-app")

@@ -175,6 +175,14 @@ class AppLauncher @Inject constructor(
     /**
      * Open app page in Google Play Store
      */
+    /** A web app packaged as a Trusted Web Activity: its screen is the browser's Custom Tab. */
+    fun isTrustedWebApp(packageName: String): Boolean = try {
+        val intent = android.content.Intent("android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE").setPackage(packageName)
+        context.packageManager.queryIntentServices(intent, 0).isNotEmpty()
+    } catch (e: Exception) {
+        false
+    }
+
     fun openInPlayStore(packageName: String): Boolean {
         return try {
             // Try to open in Play Store app first
