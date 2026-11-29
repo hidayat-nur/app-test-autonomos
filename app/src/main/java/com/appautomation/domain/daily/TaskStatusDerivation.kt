@@ -19,7 +19,8 @@ object TaskStatusDerivation {
                 else s
             TaskType.TEST_APP -> when {
                 !installed -> if (s.status == RunStatus.DONE) TaskProgress(RunStatus.PENDING) else s
-                !task.hasCredentials -> TaskProgress(RunStatus.DONE, s.loginState)
+                // No login to check: installed is enough, unless the AI sign-up got stuck (that stays visible).
+                !task.hasCredentials -> if (s.status == RunStatus.NEEDS_MANUAL) s else TaskProgress(RunStatus.DONE, s.loginState)
                 s.loginState == LoginState.DONE -> TaskProgress(RunStatus.DONE, LoginState.DONE)
                 s.status == RunStatus.FAILED -> TaskProgress(RunStatus.NEEDS_MANUAL, s.loginState)
                 else -> TaskProgress(RunStatus.NEEDS_MANUAL, s.loginState)   // installed, login unverified

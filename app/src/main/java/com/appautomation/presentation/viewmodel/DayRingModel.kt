@@ -47,14 +47,21 @@ object DayRingModel {
         val testRow = when {
             day.phase == DayRunCoordinator.Phase.TEST && testRunning != null ->
                 DayRingUi.StageRow("Test semua", "${testRunning.completedCount}/${testRunning.totalCount}", DayProgress.StageState.RUNNING)
-            day.phase == DayRunCoordinator.Phase.DONE ->
-                DayRingUi.StageRow("Test semua", "${day.testTotal}/${day.testTotal}", DayProgress.StageState.DONE)
+            // Done: count apps that PASSED (testLeft = installed web apps still untested, i.e. the ones that failed).
+            day.phase == DayRunCoordinator.Phase.DONE && day.testTotal > 0 && testLeft != null -> {
+                val failed = testLeft.coerceAtMost(day.testTotal)
+                DayRingUi.StageRow(
+                    "Test semua", "${day.testTotal - failed}/${day.testTotal}",
+                    if (failed > 0) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
+                )
+            }
             testLeft == null -> DayRingUi.StageRow("Test semua", "…", DayProgress.StageState.PENDING)
             testLeft == 0 -> DayRingUi.StageRow("Test semua", "sudah semua", DayProgress.StageState.DONE)
             else -> DayRingUi.StageRow("Test semua", "$testLeft app", DayProgress.StageState.PENDING)
         }
         val stages = stageRows + testRow
-        val problems = today.actionable.count {
+        val failedTests = if (day.phase == DayRunCoordinator.Phase.DONE && day.testTotal > 0) (testLeft ?: 0).coerceAtMost(day.testTotal) else 0
+        val problems = failedTests + today.actionable.count {
             val s = dailyStatus(it.id, today.status(it)); s == RunStatus.FAILED || s == RunStatus.NEEDS_MANUAL
         }
 

@@ -54,4 +54,11 @@ class TaskStatusDerivationTest {
         assertEquals(75, p.percent)
         assertEquals(0f, RunProgress.of(emptyList()).fraction)
     }
+
+    // A71 29 Nov (Keliling): the AI sign-up got stuck, yet the card read "Selesai" once installed.
+    @Test fun `install without login stays needs-manual when the sign-up got stuck`() {
+        assertEquals(RunStatus.NEEDS_MANUAL, derive(TaskType.TEST_APP, TaskProgress(RunStatus.NEEDS_MANUAL), true).status)
+        assertEquals(RunStatus.DONE, derive(TaskType.TEST_APP, null, true).status)
+        assertEquals(RunStatus.DONE, derive(TaskType.TEST_APP, TaskProgress(RunStatus.FAILED), true).status)   // installed by hand
+    }
 }

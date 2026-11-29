@@ -72,4 +72,15 @@ class DayRingModelTest {
         assertEquals(DayRingUi.Mode.DONE, ui.mode)
         assertEquals("1 perlu dicek", ui.subtitle)
     }
+
+    // A71 29 Nov: 4 of 23 apps failed the test, yet the ring read "Test semua 23/23" with a green tick.
+    @Test fun `done counts only apps that passed and flags the rest`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DONE, testTotal = 23)
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), AutomationManager.AutomationState.Idle, testLeft = 4, testDurationMs = minute)
+        val test = ui.stages.last()
+        assertEquals("19/23", test.detail)
+        assertEquals(DayProgress.StageState.DONE_WITH_PROBLEMS, test.state)
+        assertEquals(4, ui.problems)
+        assertEquals("4 perlu dicek", ui.subtitle)
+    }
 }
