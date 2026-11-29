@@ -78,8 +78,29 @@ class TodayViewModel @Inject constructor(
     private val statusRepository: TaskStatusRepository,
     private val launcher: AppLauncher,
     private val dailyRunManager: DailyRunManager,
-    private val automationManager: AutomationManager
+    private val automationManager: AutomationManager,
+    private val dayRun: com.appautomation.service.DayRunCoordinator,
+    private val testPlanner: com.appautomation.service.TestAllPlanner
 ) : ViewModel() {
+
+    /** Installed web apps not tested today (null = not known yet). */
+    private val testLeft = MutableStateFlow<Int?>(null)
+    private val testDurationMs = MutableStateFlow(60_000L)
+    private val _charging = MutableStateFlow(false)
+    /** "Colok charger" hint on the ring. */
+    val charging: StateFlow<Boolean> = _charging.asStateFlow()
+
+    private fun refreshTestLeft() = viewModelScope.launch(Dispatchers.IO) {
+        testDurationMs.value = testPlanner.durationMs()
+        testLeft.value = (testPlanner.remaining() as? com.appautomation.service.TestAllPlanner.Plan.Ok)?.tasks?.size
+    }
+
+    private fun readCharging() {
+        _charging.value = try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            bm.isCharging
+        } catch (e: Exception) { false }
+    }
 
     private val _date = MutableStateFlow(DateKeys.today())
     val date: StateFlow<String> = _date.asStateFlow()
@@ -150,6 +171,39 @@ class TodayViewModel @Inject constructor(
     fun refresh() {
         refresh.value++
         permissions.value = checkPermissions()
+        readCharging()
+        if (!dayRun.state.value.isActive) refreshTestLeft()
+    }
+
+    /** The big ring: idle "MULAI", progress while the day runs, paused, done. */
+    val ring: StateFlow<DayRingUi> = combine(
+        uiState, dayRun.state, dailyRunManager.state, automationManager.automationState,
+        combine(testLeft, testDurationMs) { l, d -> l to d }
+    ) { today, day, daily, auto, (left, dur) ->
+        DayRingModel.build(today, day, daily, auto, left, dur)
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DayRingUi())
+
+    init {
+        refreshTestLeft()
+        readCharging()
+        // When a day run ends, the "Test semua" count changes: re-read it.
+        viewModelScope.launch {
+            dayRun.state.collect { if (!it.isActive) refreshTestLeft() }
+        }
+    }
+
+    suspend fun startDay(): com.appautomation.service.DayRunCoordinator.StartResult = dayRun.start(_date.value)
+
+    fun resumeDay() {
+        if (dailyRunManager.state.value.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED) dailyRunManager.resume()
+        else automationManager.resumeAutomation()
+    }
+
+    fun dismissDay() {
+        dayRun.dismiss()
+        dailyRunManager.dismiss()
+        automationManager.acknowledge()
     }
 
     fun reload() { reloadTick.value++ }

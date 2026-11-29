@@ -36,6 +36,8 @@ class DayRunCoordinator @Inject constructor(
 
     data class State(
         val phase: Phase = Phase.IDLE,
+        /** Daily tasks in this day run (fixed at start, so the ring keeps its scale during Test). */
+        val dailyTotal: Int = 0,
         val testTotal: Int = 0,
         val testDurationMs: Long = 0,
         val message: String? = null
@@ -62,7 +64,7 @@ class DayRunCoordinator @Inject constructor(
         automation.chimeOnComplete = false
         return when (val r = daily.start(date)) {
             DailyRunManager.StartResult.Started -> {
-                _state.value = State(phase = Phase.DAILY)
+                _state.value = State(phase = Phase.DAILY, dailyTotal = daily.state.value.progress.total)
                 watchDaily()
                 StartResult.Started
             }
@@ -113,7 +115,7 @@ class DayRunCoordinator @Inject constructor(
                     finish(Phase.DONE, null)
                     if (fromStart) StartResult.NothingToDo else StartResult.Started
                 } else {
-                    _state.value = State(phase = Phase.TEST, testTotal = plan.tasks.size, testDurationMs = planner.durationMs())
+                    _state.update { it.copy(phase = Phase.TEST, testTotal = plan.tasks.size, testDurationMs = planner.durationMs(), message = null) }
                     automation.startAutomation(plan.tasks)
                     // startAutomation reports a refusal (permission, lock) synchronously as Error.
                     (automation.automationState.value as? AutomationManager.AutomationState.Error)?.let {

@@ -1,0 +1,109 @@
+package com.appautomation.presentation.viewmodel
+
+import com.appautomation.domain.daily.DailyRunPlanner
+import com.appautomation.domain.daily.DailyTestPlan
+import com.appautomation.domain.daily.DayProgress
+import com.appautomation.domain.daily.RunStatus
+import com.appautomation.domain.daily.Stage
+import com.appautomation.presentation.ui.components.label
+import com.appautomation.service.AutomationManager
+import com.appautomation.service.DayRunCoordinator
+import com.appautomation.service.daily.DailyRunState
+
+/** Everything the big ring on "Hari ini" shows (owner, 29 Nov: one button for the whole day). */
+data class DayRingUi(
+    val mode: Mode = Mode.LOADING,
+    val fraction: Float = 0f,
+    val title: String = "",
+    val subtitle: String = "",
+    val footnote: String? = null,
+    val stages: List<StageRow> = emptyList(),
+    val problems: Int = 0
+) {
+    enum class Mode { LOADING, IDLE, NOTHING_LEFT, RUNNING, PAUSED, DONE, ENDED }
+    data class StageRow(val label: String, val detail: String, val state: DayProgress.StageState?)
+}
+
+/** Pure mapping from the run engines' states to the ring; kept out of Compose so it stays readable. */
+object DayRingModel {
+
+    fun build(
+        today: TodayUiState,
+        day: DayRunCoordinator.State,
+        daily: DailyRunState,
+        auto: AutomationManager.AutomationState,
+        testLeft: Int?,
+        testDurationMs: Long
+    ): DayRingUi {
+        val dailyStatus = { taskId: String, fallback: RunStatus -> daily.results[taskId]?.status ?: fallback }
+        val stageRows = Stage.values().mapNotNull { stage ->
+            val tasks = today.tasksOf(stage)
+            if (tasks.isEmpty()) return@mapNotNull null
+            val statuses = tasks.map { dailyStatus(it.id, today.status(it)) }
+            val active = daily.isActive && daily.stage == stage
+            DayRingUi.StageRow(stage.label(), "${statuses.count { it == RunStatus.DONE }}/${tasks.size}", DayProgress.stageState(statuses, active))
+        }
+        val testRunning = auto as? AutomationManager.AutomationState.Running
+        val testRow = when {
+            day.phase == DayRunCoordinator.Phase.TEST && testRunning != null ->
+                DayRingUi.StageRow("Test semua", "${testRunning.completedCount}/${testRunning.totalCount}", DayProgress.StageState.RUNNING)
+            day.phase == DayRunCoordinator.Phase.DONE ->
+                DayRingUi.StageRow("Test semua", "${day.testTotal}/${day.testTotal}", DayProgress.StageState.DONE)
+            testLeft == null -> DayRingUi.StageRow("Test semua", "…", DayProgress.StageState.PENDING)
+            testLeft == 0 -> DayRingUi.StageRow("Test semua", "sudah semua", DayProgress.StageState.DONE)
+            else -> DayRingUi.StageRow("Test semua", "$testLeft app", DayProgress.StageState.PENDING)
+        }
+        val stages = stageRows + testRow
+        val problems = today.actionable.count {
+            val s = dailyStatus(it.id, today.status(it)); s == RunStatus.FAILED || s == RunStatus.NEEDS_MANUAL
+        }
+
+        // Paused (operator or auto) — the ring turns amber with the reason.
+        val autoPaused = auto as? AutomationManager.AutomationState.Paused
+        if (daily.phase == DailyRunState.Phase.PAUSED || autoPaused != null) {
+            val reason = daily.pauseReason ?: autoPaused?.reason ?: "Dijeda — tekan Lanjutkan"
+            return DayRingUi(DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda", reason, null, stages, problems)
+        }
+        if (day.isActive || daily.isActive || testRunning != null) {
+            val (fraction, remaining) = running(day, daily, testRunning, testLeft, testDurationMs)
+            val sub = when {
+                testRunning != null -> "Test ${(testRunning.completedCount + 1).coerceAtMost(testRunning.totalCount)}/${testRunning.totalCount}"
+                daily.isActive -> "${daily.stage?.label() ?: "Memulai"} ${(daily.progress.finished + 1).coerceAtMost(daily.progress.total)}/${daily.progress.total}"
+                else -> day.message ?: "Menyiapkan…"
+            }
+            return DayRingUi(DayRingUi.Mode.RUNNING, fraction, "${(fraction * 100).toInt()}%", sub, "sisa ± ${DailyTestPlan.formatDuration(remaining)}", stages, problems)
+        }
+        when (day.phase) {
+            DayRunCoordinator.Phase.DONE -> return DayRingUi(
+                DayRingUi.Mode.DONE, 1f, "Selesai",
+                if (problems > 0) "$problems perlu dicek" else "Semua beres hari ini",
+                "Ketuk untuk tutup", stages, problems
+            )
+            DayRunCoordinator.Phase.STOPPED, DayRunCoordinator.Phase.ERROR -> return DayRingUi(
+                DayRingUi.Mode.ENDED, 0f, if (day.phase == DayRunCoordinator.Phase.STOPPED) "Dihentikan" else "Terhenti",
+                day.message ?: "Ketuk untuk mulai lagi", "Ketuk untuk tutup", stages, problems
+            )
+            else -> Unit
+        }
+        if (today.loading) return DayRingUi(DayRingUi.Mode.LOADING, stages = stages)
+        val dailyLeft = DailyRunPlanner.plan(today.tasks, today.effective).size
+        if (dailyLeft == 0 && testLeft == 0) {
+            return DayRingUi(DayRingUi.Mode.NOTHING_LEFT, 1f, "Beres", "Tidak ada yang tersisa hari ini", null, stages, problems)
+        }
+        val estimate = DayProgress.estimateMs(dailyLeft, testLeft ?: 0, testDurationMs)
+        return DayRingUi(DayRingUi.Mode.IDLE, 0f, "MULAI", "kerja hari ini", "± ${DailyTestPlan.formatDuration(estimate)}", stages, problems)
+    }
+
+    private fun running(
+        day: DayRunCoordinator.State, daily: DailyRunState, testRunning: AutomationManager.AutomationState.Running?,
+        testLeft: Int?, testDurationMs: Long
+    ): Pair<Float, Long> {
+        val inTest = day.phase == DayRunCoordinator.Phase.TEST || (testRunning != null && !daily.isActive)
+        val dailyTotal = if (day.isActive) day.dailyTotal else daily.progress.total
+        val dailyFinished = if (inTest) dailyTotal else daily.progress.finished
+        val testTotal = testRunning?.totalCount ?: if (day.phase == DayRunCoordinator.Phase.TEST) day.testTotal else if (day.isActive) (testLeft ?: 0) else 0
+        val testFinished = testRunning?.completedCount ?: 0
+        val input = DayProgress.Input(dailyTotal, dailyFinished, testTotal, testFinished, if (day.testDurationMs > 0) day.testDurationMs else testDurationMs)
+        return DayProgress.fraction(input) to DayProgress.remainingMs(input)
+    }
+}

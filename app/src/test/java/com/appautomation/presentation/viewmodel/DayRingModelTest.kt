@@ -1,0 +1,75 @@
+package com.appautomation.presentation.viewmodel
+
+import com.appautomation.data.model.AppTask
+import com.appautomation.data.model.DailyTask
+import com.appautomation.data.model.TaskType
+import com.appautomation.domain.daily.DayProgress
+import com.appautomation.domain.daily.PlannedItem
+import com.appautomation.domain.daily.RunStatus
+import com.appautomation.domain.daily.Stage
+import com.appautomation.domain.daily.TaskProgress
+import com.appautomation.service.AutomationManager
+import com.appautomation.service.DayRunCoordinator
+import com.appautomation.service.daily.DailyRunState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DayRingModelTest {
+
+    private val minute = 60_000L
+    private fun task(id: String, type: TaskType) = DailyTask(id = id, date = "2026-11-29", appName = id, packageName = "p.$id", taskType = type)
+    private val tasks = listOf(task("del", TaskType.DELETE_APP), task("ins", TaskType.TEST_APP), task("rate", TaskType.RATE_APP))
+    private fun today(done: Set<String> = emptySet()) = TodayUiState(
+        loading = false, tasks = tasks,
+        effective = tasks.associate { it.id to TaskProgress(if (it.id in done) RunStatus.DONE else RunStatus.PENDING) }
+    )
+
+    @Test fun `idle shows MULAI with a time estimate and every stage`() {
+        val ui = DayRingModel.build(today(), DayRunCoordinator.State(), DailyRunState(), AutomationManager.AutomationState.Idle, testLeft = 10, testDurationMs = minute)
+        assertEquals(DayRingUi.Mode.IDLE, ui.mode)
+        assertEquals("MULAI", ui.title)
+        // 3 daily x 90 s + 10 tests x 66 s = 930 s = 15 min
+        assertEquals("± 15 mnt", ui.footnote)
+        assertEquals(listOf("Hapus", "Install baru", "Rating", "Test semua"), ui.stages.map { it.label })
+        assertEquals("10 app", ui.stages.last().detail)
+    }
+
+    @Test fun `nothing left when all daily tasks are done and every app was tested`() {
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), DayRunCoordinator.State(), DailyRunState(), AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals(DayRingUi.Mode.NOTHING_LEFT, ui.mode)
+    }
+
+    @Test fun `daily phase shows the current stage and a percentage`() {
+        val items = tasks.map { PlannedItem(it, if (it.taskType == TaskType.DELETE_APP) Stage.UNINSTALL else if (it.taskType == TaskType.TEST_APP) Stage.INSTALL else Stage.RATE) }
+        val daily = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 1, results = mapOf("del" to TaskProgress(RunStatus.DONE), "ins" to TaskProgress(RunStatus.RUNNING)))
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3)
+        val ui = DayRingModel.build(today(), day, daily, AutomationManager.AutomationState.Idle, testLeft = 10, testDurationMs = minute)
+        assertEquals(DayRingUi.Mode.RUNNING, ui.mode)
+        assertEquals("Install baru 2/3", ui.subtitle)
+        assertTrue(ui.title.endsWith("%"))
+        assertEquals(DayProgress.StageState.RUNNING, ui.stages.first { it.label == "Install baru" }.state)
+        assertEquals(DayProgress.StageState.DONE, ui.stages.first { it.label == "Hapus" }.state)
+    }
+
+    @Test fun `test phase counts apps and the auto-pause reason turns it amber`() {
+        val app = AppTask("p.x", "X", minute)
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, dailyTotal = 3, testTotal = 10, testDurationMs = minute)
+        val running = AutomationManager.AutomationState.Running(app, 30_000, 0, emptyList(), completedCount = 4, totalCount = 10)
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), running, 6, minute)
+        assertEquals("Test 5/10", ui.subtitle)
+        assertEquals("4/10", ui.stages.last().detail)
+
+        val paused = DayRingModel.build(today(), day, DailyRunState(), AutomationManager.AutomationState.Paused("Layar terkunci — buka kunci HP, lalu tekan Lanjutkan"), 6, minute)
+        assertEquals(DayRingUi.Mode.PAUSED, paused.mode)
+        assertEquals("Layar terkunci — buka kunci HP, lalu tekan Lanjutkan", paused.subtitle)
+    }
+
+    @Test fun `done shows how many tasks need a look`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DONE, dailyTotal = 3, testTotal = 10)
+        val t = today().copy(effective = mapOf("del" to TaskProgress(RunStatus.DONE), "ins" to TaskProgress(RunStatus.NEEDS_MANUAL), "rate" to TaskProgress(RunStatus.DONE)))
+        val ui = DayRingModel.build(t, day, DailyRunState(), AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals(DayRingUi.Mode.DONE, ui.mode)
+        assertEquals("1 perlu dicek", ui.subtitle)
+    }
+}

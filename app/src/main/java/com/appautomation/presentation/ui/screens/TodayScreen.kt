@@ -62,6 +62,7 @@ import com.appautomation.domain.daily.Stage
 import com.appautomation.domain.daily.StageSummary
 import com.appautomation.domain.daily.StageToggles
 import com.appautomation.presentation.ui.components.CredentialSheet
+import com.appautomation.presentation.ui.components.DayRing
 import com.appautomation.presentation.ui.components.EmptyState
 import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.OfflineBanner
@@ -107,6 +108,18 @@ fun TodayScreen(
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh() }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val ring by viewModel.ring.collectAsStateWithLifecycle()
+    val charging by viewModel.charging.collectAsStateWithLifecycle()
+    fun handleDayStart(result: com.appautomation.service.DayRunCoordinator.StartResult) {
+        when (result) {
+            com.appautomation.service.DayRunCoordinator.StartResult.Started ->
+                context.startForegroundService(Intent(context, AutomationForegroundService::class.java))
+            com.appautomation.service.DayRunCoordinator.StartResult.Busy -> Toast.makeText(context, "Masih ada proses berjalan", Toast.LENGTH_SHORT).show()
+            com.appautomation.service.DayRunCoordinator.StartResult.NothingToDo -> Toast.makeText(context, "Tidak ada yang tersisa hari ini", Toast.LENGTH_SHORT).show()
+            is com.appautomation.service.DayRunCoordinator.StartResult.Error -> Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+        }
     }
 
     fun handleStart(result: DailyRunManager.StartResult) {
@@ -156,6 +169,18 @@ fun TodayScreen(
             contentPadding = PaddingValues(horizontal = AppSpace.gutter, vertical = AppSpace.sm),
             verticalArrangement = Arrangement.spacedBy(AppSpace.sm)
         ) {
+            // Today: the one big ring runs the whole day (also on a day with no web tasks — Test semua still runs).
+            val showRing = state.isToday && state.permissionsOk && !state.loading && state.error == null
+            if (showRing) item(key = "ring") {
+                DayRing(
+                    ui = ring, charging = charging,
+                    onStart = { scope.launch { handleDayStart(viewModel.startDay()) } },
+                    onOpen = onNavigateToRun,
+                    onResume = { viewModel.resumeDay() },
+                    onDismiss = { viewModel.dismissDay() },
+                    onRetryProblems = { scope.launch { handleStart(viewModel.retryAllFailed()) } }
+                )
+            }
             when {
                 state.loading -> item { SkeletonList(rows = 5) }
                 state.error != null -> item { ErrorState(state.error!!, onRetry = { viewModel.reload() }) }
@@ -170,11 +195,12 @@ fun TodayScreen(
                 }
                 else -> {
                     if (state.fromCache) item { OfflineBanner() }
-                    item {
+                    if (!showRing) item {
                         val p = state.progress
                         SummaryStrip(done = p.done, failed = p.failed, manual = p.manual, remaining = p.remaining)
                     }
-                    item {
+                    // Other dates (or no permissions yet): the old wide button and summary stay.
+                    if (!showRing) item {
                         Spacer(Modifier.height(AppSpace.xs))
                         PrimaryAction(
                             state = state,
