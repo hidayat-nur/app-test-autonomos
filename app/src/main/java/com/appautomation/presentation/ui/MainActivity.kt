@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
@@ -40,7 +40,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.appautomation.presentation.ui.screens.AppSelectionScreen
+import com.appautomation.presentation.ui.screens.ManualScreen
 import com.appautomation.presentation.ui.screens.HistoryScreen
 import com.appautomation.presentation.ui.screens.PermissionsScreen
 import com.appautomation.presentation.ui.screens.RunScreen
@@ -80,7 +80,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.TODAY, "Hari ini", Icons.Default.Today),
-    Tab(Routes.TEST, "Test", Icons.Default.PlayCircle),
+    Tab(Routes.TEST, "Manual", Icons.Default.TouchApp),
     Tab(Routes.WARNING, "App gagal", Icons.Default.Warning),
     Tab(Routes.HISTORY, "Riwayat", Icons.Default.History)
 )
@@ -171,7 +171,7 @@ fun MainNavigation() {
                 )
             }
             composable(Routes.TEST) {
-                AppSelectionScreen(onNavigateToMonitoring = { navController.navigate(Routes.RUN) })
+                ManualScreen(onNavigateToRun = { navController.navigate(Routes.RUN) })
             }
             composable(Routes.HISTORY) { HistoryScreen() }
             composable(Routes.WARNING) { WarningScreen(viewModel = warningViewModel) }

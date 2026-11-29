@@ -131,3 +131,8 @@ Urutan: **Hapus → Install baru (+login/daftar AI) → Update → Rating → Te
   getar + denyut saat selesai.
 - **D4 uji:** unit test; alur lengkap di **emulator** (bukan A71 — HP pribadi owner); A71 hanya tampilan diam; rilis v1.7.
 - **Di luar:** "Pasang semua" app web yang belum terpasang tidak ikut otomatis (HP tim sudah terpasang; tetap tombol di tab Test).
+
+### Revisi owner 29 Nov malam: tab "Manual" + Pengaturan HP
+Kerja harian hanya lewat MULAI. Tab Test → **"Manual"**: cari app → ketuk → sheet "Test app ini · N mnt" / "Buka di Play Store";
+baris bertanda ✓ bila sudah dites hari ini. Batch, centang massal, pilih semua, hapus-massal **dihapus** (AppSelectionScreen/VM).
+⚙ jadi **"Pengaturan HP"**: izin, durasi test per app (dipakai MULAI & Manual), "Pasang app web yang belum ada (N)", profil daftar.

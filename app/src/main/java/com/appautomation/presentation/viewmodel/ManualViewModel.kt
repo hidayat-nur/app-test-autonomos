@@ -1,0 +1,107 @@
+package com.appautomation.presentation.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.appautomation.data.model.AppInfo
+import com.appautomation.data.model.AppTask
+import com.appautomation.data.repository.MasterAppRepository
+import com.appautomation.data.repository.TestedTodayStore
+import com.appautomation.domain.daily.DailyTestPlan
+import com.appautomation.domain.daily.WebAppFilter
+import com.appautomation.service.AppLauncher
+import com.appautomation.service.AutomationManager
+import com.appautomation.service.TestAllPlanner
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class ManualUiState(
+    val loading: Boolean = true,
+    val error: String? = null,
+    /** Installed web apps, not tested today first. */
+    val apps: List<AppInfo> = emptyList(),
+    val tested: Set<String> = emptySet(),
+    val durationMinutes: Int = 1
+)
+
+/**
+ * "Manual" tab (owner, 29 Nov): for the odd case of testing ONE particular app. Daily work goes through
+ * MULAI on Hari ini. Only installed apps from the admin web's active list are shown.
+ */
+@HiltViewModel
+class ManualViewModel @Inject constructor(
+    private val launcher: AppLauncher,
+    private val masterApps: MasterAppRepository,
+    private val testedToday: TestedTodayStore,
+    private val automation: AutomationManager,
+    private val planner: TestAllPlanner
+) : ViewModel() {
+
+    sealed class StartResult {
+        object Started : StartResult()
+        data class Refused(val message: String) : StartResult()
+    }
+
+    private val _state = MutableStateFlow(ManualUiState())
+    val state: StateFlow<ManualUiState> = _state.asStateFlow()
+
+    @Volatile private var installed: List<AppInfo>? = null
+    @Volatile private var web: Set<String>? = null
+    private var webJob: Job? = null
+
+    init {
+        refresh()
+        subscribeWeb()
+        viewModelScope.launch { testedToday.tested.collect { t -> _state.value = _state.value.copy(tested = t); publish() } }
+    }
+
+    /** Re-read installed apps and the per-app duration (on screen resume). */
+    fun refresh() = viewModelScope.launch(Dispatchers.IO) {
+        testedToday.refresh()
+        installed = launcher.getInstalledApps(false)
+        _state.value = _state.value.copy(durationMinutes = (planner.durationMs() / 60_000).toInt().coerceAtLeast(1))
+        publish()
+    }
+
+    /** A Firestore listener that errored is dead: "Coba lagi" starts a new one. */
+    fun subscribeWeb() {
+        webJob?.cancel()
+        if (web == null) _state.value = _state.value.copy(loading = true, error = null)
+        webJob = viewModelScope.launch(Dispatchers.IO) {
+            masterApps.observeActivePackages().collect { r ->
+                when (r) {
+                    is MasterAppRepository.ActivePackages.Ok ->
+                        if (r.isUnknown) { if (web == null) _state.value = _state.value.copy(loading = false, error = "Daftar app web belum termuat (offline)") }
+                        else { web = r.packages; publish() }
+                    is MasterAppRepository.ActivePackages.Error ->
+                        if (web == null) _state.value = _state.value.copy(loading = false, error = r.message)
+                }
+            }
+        }
+    }
+
+    @Synchronized
+    private fun publish() {
+        val w = web ?: return
+        val i = installed ?: return
+        val tested = _state.value.tested
+        val visible = WebAppFilter.onlyWebApps(i, { it.packageName }, w).sortedBy { it.appName.lowercase() }
+        _state.value = _state.value.copy(loading = false, error = null, apps = DailyTestPlan.untestedFirst(visible, { it.packageName }, tested))
+    }
+
+    fun testOne(app: AppInfo): StartResult {
+        if (automation.isRunning()) return StartResult.Refused("Masih ada test berjalan. Lihat di Hari ini.")
+        automation.startAutomation(listOf(AppTask(packageName = app.packageName, appName = app.appName, durationMillis = planner.durationMs())))
+        // startAutomation refuses by writing Error (e.g. the daily pipeline holds the lock, Usage access off).
+        val s = automation.automationState.value
+        return if (s is AutomationManager.AutomationState.Error) StartResult.Refused("Belum bisa mulai: ${s.message}")
+        else StartResult.Started
+    }
+
+    fun openPlayStore(packageName: String) { launcher.openInPlayStore(packageName) }
+}
