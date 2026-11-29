@@ -24,9 +24,9 @@ enum class AppSortOption {
     
     val displayName: String
         get() = when (this) {
-            NAME_ASC -> "Name (A-Z)"
-            NAME_DESC -> "Name (Z-A)"
-            INSTALL_NEWEST -> "Newest installed"
-            INSTALL_OLDEST -> "Oldest installed"
+            NAME_ASC -> "Nama (A–Z)"
+            NAME_DESC -> "Nama (Z–A)"
+            INSTALL_NEWEST -> "Terbaru dipasang"
+            INSTALL_OLDEST -> "Terlama dipasang"
         }
 }

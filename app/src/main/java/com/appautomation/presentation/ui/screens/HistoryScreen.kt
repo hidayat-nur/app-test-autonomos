@@ -82,7 +82,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = hiltViewModel()) {
             when {
                 state.loading -> item { SkeletonList(rows = 4) }
                 state.byDate.isEmpty() && state.failedLogs.isEmpty() -> item {
-                    EmptyState(Icons.Default.History, "Belum ada riwayat", "Status task muncul di sini setelah pipeline atau kerja manual pertama.")
+                    EmptyState(Icons.Default.History, "Belum ada riwayat", "Status task muncul di sini setelah \"Jalankan semua\" atau kerja manual pertama.")
                 }
                 else -> {
                     state.byDate.forEach { (date, rows) ->

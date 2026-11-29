@@ -158,6 +158,7 @@ fun MainNavigation() {
             composable(Routes.PERMISSIONS) {
                 PermissionsScreen(
                     viewModel = settingsViewModel,
+                    onBack = if (navController.previousBackStackEntry != null) ({ navController.popBackStack() }) else null,
                     onPermissionsGranted = {
                         navController.navigate(Routes.TODAY) { popUpTo(Routes.PERMISSIONS) { inclusive = true } }
                     }

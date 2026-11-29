@@ -137,7 +137,7 @@ fun RunScreen(
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Hentikan pipeline?") },
+            title = { Text("Hentikan proses?") },
             text = { Text("Task yang sedang berjalan kembali ke \"Belum\". Yang sudah selesai tetap tersimpan.") },
             confirmButton = {
                 Button(

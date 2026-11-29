@@ -1,6 +1,10 @@
 package com.appautomation.presentation.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +43,10 @@ fun StageHeader(
     total: Int,
     failed: Int = 0,
     active: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Non-null = foldable section (Today folds finished stages); shows a chevron and is tappable. */
+    expanded: Boolean? = null,
+    onClick: (() -> Unit)? = null
 ) {
     val t = AppTheme.tokens
     val complete = total > 0 && done >= total
@@ -51,7 +58,12 @@ fun StageHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = AppSpace.lg, bottom = AppSpace.sm),
+            .padding(top = AppSpace.lg, bottom = AppSpace.sm)
+            .then(
+                if (onClick != null) Modifier.heightIn(min = 48.dp)
+                    .clickable(onClickLabel = if (expanded == true) "Lipat" else "Tampilkan", onClick = onClick)
+                else Modifier
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -61,11 +73,20 @@ fun StageHeader(
         )
         Spacer(Modifier.width(AppSpace.md))
         Text(title, style = MaterialTheme.typography.titleLarge, color = t.ink, modifier = Modifier.weight(1f))
-        val summary = buildString {
-            append("$done/$total selesai")
-            if (failed > 0) append(" · $failed gagal")
+        if (total > 0) {
+            val summary = buildString {
+                append("$done/$total selesai")
+                if (failed > 0) append(" · $failed gagal")
+            }
+            Text(summary, style = MaterialTheme.typography.labelLarge, color = if (failed > 0) t.danger else t.muted)
         }
-        Text(summary, style = MaterialTheme.typography.labelLarge, color = if (failed > 0) t.danger else t.muted)
+        if (expanded != null) {
+            Spacer(Modifier.width(AppSpace.xs))
+            androidx.compose.material3.Icon(
+                if (expanded) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore,
+                contentDescription = null, tint = t.muted
+            )
+        }
     }
 }
 

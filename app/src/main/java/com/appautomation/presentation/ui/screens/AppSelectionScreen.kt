@@ -93,28 +93,28 @@ fun AppSelectionScreen(
                 },
                 actions = {
                     IconButton(onClick = { showSettingsMenu = !showSettingsMenu }) {
-                        Icon(Icons.Default.Settings, "Settings")
+                        Icon(Icons.Default.Settings, "Pengaturan")
                     }
                     DropdownMenu(
                         expanded = showSettingsMenu,
                         onDismissRequest = { showSettingsMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Batch size") },
+                            text = { Text("Jumlah per batch") },
                             onClick = {
                                 showBatchSizeDialog = true
                                 showSettingsMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Duration") },
+                            text = { Text("Durasi") },
                             onClick = {
                                 showGlobalDurationDialog = true
                                 showSettingsMenu = false
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Refresh apps") },
+                            text = { Text("Muat ulang daftar") },
                             leadingIcon = { Icon(Icons.Default.Refresh, null) },
                             onClick = {
                                 viewModel.refreshInstalledApps()
@@ -125,17 +125,17 @@ fun AppSelectionScreen(
                     if (selectedApps.isNotEmpty()) {
                         // Uninstall button
                         IconButton(onClick = { showUninstallConfirmDialog = true }) {
-                            Icon(Icons.Default.Delete, "Uninstall selected apps")
+                            Icon(Icons.Default.Delete, "Hapus app yang dipilih")
                         }
                         TextButton(onClick = { 
                             viewModel.clearAll()
                             viewModel.resetBatchIndex()
                         }) {
-                            Text("Clear")
+                            Text("Kosongkan")
                         }
                     }
                     IconButton(onClick = { viewModel.selectAll() }) {
-                        Icon(Icons.Default.DoneAll, "Select All")
+                        Icon(Icons.Default.DoneAll, "Pilih semua")
                     }
                 }
             )
@@ -181,19 +181,19 @@ fun AppSelectionScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
-                                            "$totalBatches Batches Available",
+                                            "$totalBatches batch siap",
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
                                     }
                                     Icon(
                                         if (showBatchList) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        "Expand",
+                                        "Buka",
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
                                 }
                                 Text(
-                                    "${selectedApps.size} apps • $batchSize per batch",
+                                    "${selectedApps.size} app dipilih · $batchSize per batch",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -239,7 +239,7 @@ fun AppSelectionScreen(
                                                                     modifier = Modifier.padding(start = 4.dp)
                                                                 ) {
                                                                     Text(
-                                                                        "Completed",
+                                                                        "Selesai",
                                                                         style = MaterialTheme.typography.labelMedium,
                                                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -252,9 +252,9 @@ fun AppSelectionScreen(
                                                         val rangeText = if (appsInBatch <= 1) {
                                                             "App ${startIdx + 1}"
                                                         } else {
-                                                            "Apps ${startIdx + 1}–$endIdx"
+                                                            "App ${startIdx + 1}–$endIdx"
                                                         }
-                                                        val appsLabel = if (appsInBatch == 1) "1 app" else "$appsInBatch apps"
+                                                        val appsLabel = if (appsInBatch == 1) "1 app" else "$appsInBatch app"
 
                                                         Text(
                                                             appsLabel,
@@ -274,7 +274,7 @@ fun AppSelectionScreen(
                                                             onNavigateToMonitoring()
                                                         }
                                                         AppSelectionViewModel.StartResult.BUSY ->
-                                                            Toast.makeText(context, "Masih ada proses berjalan. Hentikan dulu di layar Monitor.", Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, "Masih ada proses berjalan. Hentikan dulu di layar Progres.", Toast.LENGTH_SHORT).show()
                                                         AppSelectionViewModel.StartResult.EMPTY -> Unit
                                                     }
                                                 },
@@ -314,12 +314,12 @@ fun AppSelectionScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                placeholder = { Text("Search apps...") },
-                leadingIcon = { Icon(Icons.Default.Search, "Search") },
+                placeholder = { Text("Cari app…") },
+                leadingIcon = { Icon(Icons.Default.Search, "Cari") },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                            Icon(Icons.Default.Clear, "Clear")
+                            Icon(Icons.Default.Clear, "Kosongkan")
                         }
                     }
                 },
@@ -335,13 +335,13 @@ fun AppSelectionScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Sort by: ${sortOption.displayName}",
+                    text = "Urutkan: ${sortOption.displayName}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 
                 IconButton(onClick = { showSortMenu = !showSortMenu }) {
-                    Icon(Icons.Default.MoreVert, "Sort options")
+                    Icon(Icons.Default.MoreVert, "Pilihan urutan")
                 }
                 
                 DropdownMenu(
@@ -356,7 +356,7 @@ fun AppSelectionScreen(
                         },
                         leadingIcon = {
                             if (sortOption == AppSortOption.NAME_ASC) {
-                                Icon(Icons.Default.Check, "Selected")
+                                Icon(Icons.Default.Check, "Dipilih")
                             }
                         }
                     )
@@ -368,7 +368,7 @@ fun AppSelectionScreen(
                         },
                         leadingIcon = {
                             if (sortOption == AppSortOption.NAME_DESC) {
-                                Icon(Icons.Default.Check, "Selected")
+                                Icon(Icons.Default.Check, "Dipilih")
                             }
                         }
                     )
@@ -380,7 +380,7 @@ fun AppSelectionScreen(
                         },
                         leadingIcon = {
                             if (sortOption == AppSortOption.INSTALL_NEWEST) {
-                                Icon(Icons.Default.Check, "Selected")
+                                Icon(Icons.Default.Check, "Dipilih")
                             }
                         }
                     )
@@ -392,7 +392,7 @@ fun AppSelectionScreen(
                         },
                         leadingIcon = {
                             if (sortOption == AppSortOption.INSTALL_OLDEST) {
-                                Icon(Icons.Default.Check, "Selected")
+                                Icon(Icons.Default.Check, "Dipilih")
                             }
                         }
                     )
@@ -477,10 +477,10 @@ fun AppSelectionScreen(
         AlertDialog(
             onDismissRequest = { showUninstallConfirmDialog = false },
             icon = { Icon(Icons.Default.Delete, contentDescription = null) },
-            title = { Text("Uninstall $appsToUninstall app${if (appsToUninstall > 1) "s" else ""}?") },
+            title = { Text("Hapus $appsToUninstall app?") },
             text = { 
                 Column {
-                    Text("Selected apps will be uninstalled one by one.")
+                    Text("App yang dipilih akan dihapus satu per satu.")
                     Spacer(modifier = Modifier.height(12.dp))
                     
                     // Show list of apps to uninstall
@@ -490,7 +490,7 @@ fun AppSelectionScreen(
                             .padding(8.dp)
                     ) {
                         Text(
-                            "Apps to uninstall:",
+                            "App yang akan dihapus:",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelMedium
                         )
@@ -504,7 +504,7 @@ fun AppSelectionScreen(
                         }
                         if (appsList.size > 5) {
                             Text(
-                                "... and ${appsList.size - 5} more",
+                                "… dan ${appsList.size - 5} lainnya",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontStyle = FontStyle.Italic
@@ -522,7 +522,7 @@ fun AppSelectionScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            "You can only uninstall apps that you installed. System and pre-installed apps cannot be removed.",
+                            "Hanya app yang dipasang sendiri yang bisa dihapus.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -542,14 +542,14 @@ fun AppSelectionScreen(
                         containerColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Icon(Icons.Default.Delete, "Delete", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Delete, "Hapus", modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Uninstall")
+                    Text("Hapus")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showUninstallConfirmDialog = false }) {
-                    Text("Cancel")
+                    Text("Batal")
                 }
             }
         )
@@ -604,7 +604,7 @@ fun AppSelectionItem(
                 ) {
                     Icon(
                         Icons.Default.Done,
-                        contentDescription = "Tested today",
+                        contentDescription = "Sudah dites hari ini",
                         tint = androidx.compose.ui.graphics.Color.White,
                         modifier = Modifier
                             .padding(2.dp)
@@ -621,19 +621,21 @@ fun AppSelectionItem(
                 Text(
                     app.appName,
                     style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isTestedToday) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         Icons.Default.CheckCircle,
-                        contentDescription = "Tested today",
+                        contentDescription = "Sudah dites hari ini",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        "Tested",
+                        "Sudah dites",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -642,7 +644,9 @@ fun AppSelectionItem(
             Text(
                 app.packageName,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
 
@@ -653,7 +657,7 @@ fun AppSelectionItem(
         ) {
             Icon(
                 Icons.Default.Shop,
-                contentDescription = "Open in Play Store",
+                contentDescription = "Buka di Play Store",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
             )
@@ -671,10 +675,10 @@ fun DurationPickerDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Duration") },
+        title = { Text("Durasi test per app") },
         text = {
             Column {
-                Text("Duration: $duration minutes")
+                Text("Durasi: $duration menit")
                 Slider(
                     value = duration.toFloat(),
                     onValueChange = { duration = it.toInt() },
@@ -685,8 +689,8 @@ fun DurationPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${Constants.MIN_DURATION_MINUTES} min", style = MaterialTheme.typography.labelMedium)
-                    Text("${Constants.MAX_DURATION_MINUTES} min", style = MaterialTheme.typography.labelMedium)
+                    Text("${Constants.MIN_DURATION_MINUTES} mnt", style = MaterialTheme.typography.labelMedium)
+                    Text("${Constants.MAX_DURATION_MINUTES} mnt", style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
@@ -697,7 +701,7 @@ fun DurationPickerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Batal")
             }
         }
     )
@@ -713,16 +717,16 @@ fun BatchSizePickerDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Batch Size Settings") },
+        title = { Text("Jumlah app per batch") },
         text = {
             Column {
                 Text(
-                    "Set how many apps to test per batch. Smaller batches = more control.",
+                    "Berapa app dites dalam satu batch. Batch kecil lebih mudah diawasi.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Apps per batch: $batchSize", fontWeight = FontWeight.Bold)
+                Text("App per batch: $batchSize", fontWeight = FontWeight.Bold)
                 Slider(
                     value = batchSize.toFloat(),
                     onValueChange = { batchSize = it.toInt() },
@@ -738,7 +742,7 @@ fun BatchSizePickerDialog(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    "Recommended: 15–25 apps for optimal control",
+                    "Disarankan 15–25 app per batch",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.tertiary
                 )
@@ -751,7 +755,7 @@ fun BatchSizePickerDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Batal")
             }
         }
     )

@@ -29,7 +29,9 @@ import com.appautomation.presentation.ui.theme.AppTheme
 @Composable
 fun PermissionsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
-    onPermissionsGranted: () -> Unit
+    onPermissionsGranted: () -> Unit,
+    /** Set when opened from Today's settings icon: shows a back arrow. */
+    onBack: (() -> Unit)? = null
 ) {
     val permissionsState by viewModel.permissionsState.collectAsState()
     val registerProfile by viewModel.registerProfile.collectAsState()
@@ -67,7 +69,10 @@ fun PermissionsScreen(
         containerColor = t.background,
         topBar = {
             TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink, navigationIconContentColor = t.ink),
+                navigationIcon = {
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali") }
+                },
                 title = {
                     Column {
                         Text("Izin", style = MaterialTheme.typography.headlineSmall)
@@ -90,7 +95,7 @@ fun PermissionsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "Pipeline butuh tiga izin ini untuk menekan tombol di Play Store dan app lain.",
+                "Izin ini dibutuhkan agar app bisa menekan tombol di Play Store dan app lain.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = t.muted,
                 modifier = Modifier.fillMaxWidth()
@@ -128,7 +133,7 @@ fun PermissionsScreen(
                 ) { viewModel.checkPermissions() }
                 PermissionCard(
                     title = "Notifikasi",
-                    description = "Progres + tombol Jeda/Hentikan saat pipeline berjalan",
+                    description = "Progres + tombol Jeda/Hentikan saat \"Jalankan semua\" berjalan",
                     icon = Icons.Default.Notifications,
                     isGranted = permissionsState.notificationPermissionGranted,
                     isOptional = true,

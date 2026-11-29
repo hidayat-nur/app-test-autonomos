@@ -99,6 +99,8 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showStartSheet by remember { mutableStateOf(false) }
     var credentialTask by remember { mutableStateOf<DailyTask?>(null) }
+    // Finished stages are folded so the work left is on top; the operator can open them.
+    var openedStages by remember { mutableStateOf(setOf<Stage>()) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -186,15 +188,19 @@ fun TodayScreen(
                         val list = state.tasksOf(stage)
                         if (list.isEmpty()) return@forEach
                         val statuses = list.map { state.status(it) }
+                        val allDone = statuses.all { it == RunStatus.DONE }
+                        val expanded = !allDone || stage in openedStages
                         item(key = "h_$stage") {
                             StageHeader(
                                 title = stage.label(),
                                 done = statuses.count { it == RunStatus.DONE },
                                 total = list.size,
-                                failed = statuses.count { it == RunStatus.FAILED }
+                                failed = statuses.count { it == RunStatus.FAILED },
+                                expanded = if (allDone) expanded else null,
+                                onClick = if (allDone) ({ openedStages = if (stage in openedStages) openedStages - stage else openedStages + stage }) else null
                             )
                         }
-                        items(list, key = { it.id }) { task ->
+                        if (expanded) items(list, key = { it.id }) { task ->
                             TaskRow(
                                 task = task,
                                 stage = stage,
@@ -301,7 +307,7 @@ private fun PrimaryAction(
     }
     if (state.permissionsOk && !state.runActive) {
         Text(
-            "Hapus → Install (+login) → Update → Rating. Yang gagal dilewati, lalu bisa dicoba lagi.",
+            "Urutan: Hapus → Install (+login) → Update → Rating. Yang gagal diulang sekali otomatis; sisanya bisa Coba lagi.",
             style = MaterialTheme.typography.bodySmall,
             color = t.muted,
             modifier = Modifier.padding(top = AppSpace.sm, start = AppSpace.xs)
@@ -353,7 +359,7 @@ private fun TaskRow(
                 }) { Text("Hapus manual") }
                 Stage.INSTALL -> {
                     if (!installed) {
-                        OutlinedButton(onClick = { UrlOpener.openUrl(context, task.acceptUrl, "Link accept kosong") }) { Text("Accept") }
+                        OutlinedButton(onClick = { UrlOpener.openUrl(context, task.acceptUrl, "Link accept kosong") }) { Text("Gabung tes") }
                         OutlinedButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
                     } else {
                         OutlinedButton(onClick = { if (!openApp(context, task.packageName)) UrlOpener.openPlayStore(context, task.packageName) }) { Text("Buka app") }
@@ -399,9 +405,10 @@ private fun StartSheet(summaries: List<StageSummary>, onDismiss: () -> Unit, onS
                         Text(s.stage.label(), style = MaterialTheme.typography.titleMedium, color = t.ink)
                         Text(
                             buildString {
-                                append("${s.pending} dari ${s.total} belum")
+                                if (s.pending == 0 && s.retry == 0) append("Semua ${s.total} sudah selesai")
+                                else append("${s.pending} belum dikerjakan")
                                 if (s.retry > 0) append(" · ${s.retry} diulang")
-                                if (s.stage == Stage.INSTALL && s.withLogin > 0) append(" · ${s.withLogin} dengan login")
+                                if (s.stage == Stage.INSTALL && s.withLogin > 0) append(" · ${s.withLogin} perlu login")
                             },
                             style = MaterialTheme.typography.bodySmall, color = t.muted
                         )
