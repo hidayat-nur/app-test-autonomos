@@ -19,7 +19,7 @@
 - [x] Uji A71: internet putus → jeda otomatis + Lanjutkan OK. Accessibility mati & layar terkunci: unit test (jalur jeda sama), tidak diuji di HP
 
 ## MULAI kerja hari ini (satu tombol)
-- [ ] D1 DayProgress (bobot waktu, persen, sisa, status tahap) + test
-- [ ] D2 TestAllPlanner + DayRunCoordinator + suara selesai/butuh kamu + notifikasi lintas tahap
-- [ ] D3 UI lingkaran + cincin + tahap + efek ringan
-- [ ] D4 uji emulator (alur penuh), A71 tampilan saja, rilis v1.7
+- [x] D1 DayProgress (bobot waktu, persen, sisa, status tahap) + test
+- [x] D2 TestAllPlanner + DayRunCoordinator + suara selesai/butuh kamu + notifikasi lintas tahap
+- [x] D3 UI lingkaran + cincin + tahap + efek ringan
+- [~] D4 rilis v1.7; A71 tampilan diam OK (terang/gelap). Alur penuh MULAI BELUM diuji di perangkat: emulator moduit terkunci PIN, A71 HP pribadi → uji di HP tim
