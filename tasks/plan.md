@@ -103,3 +103,16 @@ Celah yang ditemukan (kode dibaca + uji A71) dan perbaikannya:
 Owner: "tim saya pengen tau aja mana aja app yang warning" → penanda di Hari ini (strip + kartu) dihapus; tab ke-4 **"App gagal"**
 berisi semua app ber-Warning yang masih aktif (status bukan ARCHIVED/DELETED; 30 app per 29 Nov), terbaru dulu, catatan web,
 "Terpasang/Belum terpasang", ketuk = Play Store, badge jumlah di tab.
+
+## "Test semua hari ini" — tidak ada app terlewat (owner 29 Nov, opsi rekomendasi)
+Celah sekarang: batch tidak maju sendiri (`moveToNextBatch` tak pernah dipanggil → Test lagi = batch 1 lagi); hanya app dicentang;
+app gagal dibuka tak diulang; layar boleh mati dan app tetap dicatat "sudah dites"; app web belum terpasang tak terlihat.
+- **T-A domain murni:** `ForegroundCheck` (lulus bila app di depan ≥ 50% detik test), `DailyTestPlan` (sisa hari ini, estimasi,
+  app web belum terpasang) + test.
+- **T-B AutomationManager:** sampel app depan tiap detik → gagal bila < 50% (tidak dicatat "sudah dites"); gagal buka/gagal depan
+  diulang sekali di akhir; layar dijaga menyala; sebelum tiap app cek Accessibility + layar tak terkunci → **jeda otomatis dengan
+  alasan** (sisa antrian + yang gagal tersimpan, Lanjutkan meneruskan).
+- **T-C tab Test:** kartu "123/200 sudah dites hari ini · 77 belum · ±waktu", tombol **"Test semua yang belum (77)"** (tanpa batch,
+  tanpa centang), app belum dites di atas; batch manual tetap ada dan kini maju sendiri setelah selesai.
+- **T-D app web belum terpasang:** kartu "N app web belum terpasang di HP ini" + **"Pasang semua"** (konfirmasi; opt-in + Play
+  Install per app lewat mesin "Jalankan semua", tercatat di Riwayat). **Jangan dijalankan di A71** (HP pribadi owner).

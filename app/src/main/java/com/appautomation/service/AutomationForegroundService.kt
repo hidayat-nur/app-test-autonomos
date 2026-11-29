@@ -176,7 +176,7 @@ class AutomationForegroundService : Service() {
                         stopSelf()
                     }
                     is AutomationManager.AutomationState.Paused -> {
-                        val notification = createNotification("Paused", 0, isPaused = true)
+                        val notification = createNotification(state.reason ?: "Test dijeda", 0, isPaused = true)
                         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                         notificationManager.notify(NOTIFICATION_ID, notification)
                     }

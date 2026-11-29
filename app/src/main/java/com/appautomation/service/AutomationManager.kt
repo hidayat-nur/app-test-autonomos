@@ -1,6 +1,10 @@
 package com.appautomation.service
 
 import android.content.Context
+import com.appautomation.domain.daily.RunPreflight
+import com.appautomation.domain.daily.ForegroundCheck
+import android.os.PowerManager
+import android.app.KeyguardManager
 import android.util.Log
 import com.appautomation.R
 import com.appautomation.data.model.AppTask
@@ -52,7 +56,8 @@ class AutomationManager @Inject constructor(
             val completedCount: Int,
             val totalCount: Int
         ) : AutomationState()
-        object Paused : AutomationState()
+        /** [reason] is set when the app paused itself (screen locked, accessibility off); null = operator. */
+        data class Paused(val reason: String? = null) : AutomationState()
         data class Completed(val completedCount: Int, val totalCount: Int) : AutomationState()
         data class Error(val message: String) : AutomationState()
 
@@ -140,8 +145,14 @@ class AutomationManager @Inject constructor(
         }
     }
     
+    /** Result of one app's test window. */
+    private enum class TestOutcome { PASSED, FAILED }
+
     /**
-     * Main automation loop
+     * Main Test loop (owner, 29 Nov: "ga boleh ada yang terlewat"). Each app counts as tested only when it
+     * really was in front for at least half of its window; apps that fail to open or to stay in front get
+     * one more try at the end; a dead accessibility service or a locked screen pauses the run with the
+     * reason instead of "testing" a dark screen. The screen is kept on for the whole run.
      */
     private suspend fun CoroutineScope.runAutomation(
         apps: List<AppTask>,
@@ -150,136 +161,159 @@ class AutomationManager @Inject constructor(
         sessionStart: Long
     ) {
         var completedCount = startCompletedCount
-
-        // Session clock is decided by the caller (fresh start vs resume).
         sessionStartTime = sessionStart
-
-        for ((index, appTask) in apps.withIndex()) {
-            if (!isActive) break
-
-            val appStartTime = System.currentTimeMillis()
-            var accessibilityService: AutomationAccessibilityService? = null
-
-            try {
-                Log.d(TAG, "Starting automation for ${appTask.appName} (${index + 1}/$totalCount)")
-
-                // Launch the app
-                val launched = launchAppWithRetry(appTask.packageName, MAX_LAUNCH_RETRIES)
-                if (!launched) {
-                    val errorMsg = "Failed to launch ${appTask.appName}"
-                    Log.e(TAG, errorMsg)
-
-                    // Log the failure but DO NOT stop automation
-                    repository.logAutomation(
-                        AutomationLog(
-                            timestamp = System.currentTimeMillis(),
-                            appPackage = appTask.packageName,
-                            appName = appTask.appName,
-                            durationMillis = 0,
-                            success = false,
-                            errorMessage = errorMsg
-                        )
-                    )
-
-                    Log.w(TAG, "⏭️ Skipping ${appTask.appName}, continuing to next app...")
-                    continue // Move to next app instead of stopping
+        keepScreenOn()
+        try {
+            var list = apps
+            val retry = mutableListOf<AppTask>()
+            var retryRound = false
+            while (true) {
+                for ((index, appTask) in list.withIndex()) {
+                    if (!isActive) break
+                    val pending = list.drop(index + 1) + retry
+                    preflightBlocker()?.let { blocker ->
+                        autoPause(appTask, pending, completedCount, totalCount, RunPreflight.message(blocker))
+                        return
+                    }
+                    when (testOne(appTask, pending, completedCount, totalCount)) {
+                        TestOutcome.PASSED -> completedCount++
+                        TestOutcome.FAILED -> if (!retryRound) retry += appTask
+                    }
+                    if (index < list.size - 1 && isActive) delay(1000)
                 }
-
-                // Start random interactions if accessibility service is enabled
-                accessibilityService = AutomationAccessibilityService.getInstance()
-                if (accessibilityService != null) {
-                    accessibilityService.startRandomInteractions(500, appTask.packageName)
-                    Log.d(TAG, "✅ Random interactions started (every 500ms) for ${appTask.packageName}")
-                } else {
-                    Log.e(TAG, "❌ CRITICAL: Accessibility service not available!")
-                    Log.e(TAG, "❌ Service instance is NULL - gestures will NOT work!")
-                    Log.e(TAG, "❌ Please enable Accessibility Service in Settings")
-                }
-
-                // Run timer with countdown - MUST complete regardless of app state
-                val endTime = appStartTime + appTask.durationMillis
-
-                while (System.currentTimeMillis() < endTime && isActive) {
-                    val remaining = endTime - System.currentTimeMillis()
-                    val elapsed = System.currentTimeMillis() - sessionStartTime
-
-                    _automationState.value = AutomationState.Running(
-                        currentApp = appTask,
-                        remainingTimeMillis = remaining.coerceAtLeast(0),
-                        elapsedTimeMillis = elapsed,
-                        queue = apps.drop(index + 1),
-                        completedCount = completedCount,
-                        totalCount = totalCount
-                    )
-
-                    delay(1000) // Update every second
-                }
-
-                // Stop interactions after timer completes
-                accessibilityService?.stopRandomInteractions()
-
-                if (isActive) {
-                    completedCount++
-                    // B7: only a run that actually finished counts as "tested today".
-                    testedTodayStore.markTested(appTask.packageName)
-
-                    // Log success
-                    repository.logAutomation(
-                        AutomationLog(
-                            timestamp = System.currentTimeMillis(),
-                            appPackage = appTask.packageName,
-                            appName = appTask.appName,
-                            durationMillis = appTask.durationMillis,
-                            success = true
-                        )
-                    )
-
-                    Log.d(TAG, "✅ Completed ${appTask.appName}")
-                }
-
-            } catch (e: CancellationException) {
-                // Only re-throw cancellation (user stopped automation)
-                accessibilityService?.stopRandomInteractions()
-                throw e
-            } catch (e: Exception) {
-                // Catch ANY other exception - log it but continue to next app
-                Log.e(TAG, "❌ Error during automation for ${appTask.appName}", e)
-                accessibilityService?.stopRandomInteractions()
-
-                repository.logAutomation(
-                    AutomationLog(
-                        timestamp = System.currentTimeMillis(),
-                        appPackage = appTask.packageName,
-                        appName = appTask.appName,
-                        durationMillis = System.currentTimeMillis() - appStartTime,
-                        success = false,
-                        errorMessage = e.message ?: "Runtime error"
-                    )
-                )
-
-                Log.w(TAG, "⏭️ Error handled, continuing to next app...")
-                // Do NOT break or return - continue to next app
+                if (!isActive || retryRound || retry.isEmpty()) break
+                Log.d(TAG, "retrying ${retry.size} app(s) that failed: ${retry.joinToString { it.appName }}")
+                list = retry.toList()
+                retry.clear()
+                retryRound = true
             }
-
-            // Small delay between apps
-            if (index < apps.size - 1 && isActive) {
-                delay(1000)
-            }
-        }
-        
-        if (isActive) {
-            _automationState.value = AutomationState.Completed(completedCount, totalCount)
-            SoundPlayer.playSuccess(context)
-            Log.d(TAG, "Automation completed: $completedCount/$totalCount apps")
-
-            // NOTE: Do NOT send user to Home here. Keep app in control so Foreground
-            // service (or UI) can bring our app to foreground and show completion.
+            if (isActive) _automationState.value = AutomationState.Completed(completedCount, totalCount)
+        } finally {
+            releaseScreen()
         }
     }
-    
-    /**
-     * Launch app with retry logic
-     */
+
+    /** Opens the app, runs random interactions for its duration and checks it really was in front. */
+    private suspend fun CoroutineScope.testOne(appTask: AppTask, pending: List<AppTask>, completedCount: Int, totalCount: Int): TestOutcome {
+        val appStartTime = System.currentTimeMillis()
+        var accessibilityService: AutomationAccessibilityService? = null
+        try {
+            Log.d(TAG, "Testing ${appTask.appName} (${completedCount + 1}/$totalCount)")
+            if (!launchAppWithRetry(appTask.packageName, MAX_LAUNCH_RETRIES)) {
+                logResult(appTask, 0, false, "Gagal dibuka")
+                return TestOutcome.FAILED
+            }
+            accessibilityService = AutomationAccessibilityService.getInstance()
+            accessibilityService?.startRandomInteractions(500, appTask.packageName)
+
+            // The window starts once the app is open; sample who is in front once per second.
+            val endTime = System.currentTimeMillis() + appTask.durationMillis
+            var samples = 0
+            var inFront = 0
+            while (System.currentTimeMillis() < endTime && isActive) {
+                _automationState.value = AutomationState.Running(
+                    currentApp = appTask,
+                    remainingTimeMillis = (endTime - System.currentTimeMillis()).coerceAtLeast(0),
+                    elapsedTimeMillis = System.currentTimeMillis() - sessionStartTime,
+                    queue = pending,
+                    completedCount = completedCount,
+                    totalCount = totalCount
+                )
+                delay(1000)
+                samples++
+                if (foregroundPackage() == appTask.packageName) inFront++
+            }
+            accessibilityService?.stopRandomInteractions()
+            if (!isActive) return TestOutcome.FAILED
+
+            return if (ForegroundCheck.passed(samples, inFront)) {
+                // B7: only a run that actually finished counts as "tested today".
+                testedTodayStore.markTested(appTask.packageName)
+                logResult(appTask, appTask.durationMillis, true, null)
+                Log.d(TAG, "✅ ${appTask.appName} tested ($inFront/$samples s in front)")
+                TestOutcome.PASSED
+            } else {
+                val pct = if (samples == 0) 0 else inFront * 100 / samples
+                logResult(appTask, System.currentTimeMillis() - appStartTime, false, "App tidak terbuka selama test ($pct% waktu di depan)")
+                Log.w(TAG, "⏭️ ${appTask.appName} not really in front ($inFront/$samples s)")
+                TestOutcome.FAILED
+            }
+        } catch (e: CancellationException) {
+            accessibilityService?.stopRandomInteractions()
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Error during test of ${appTask.appName}", e)
+            accessibilityService?.stopRandomInteractions()
+            logResult(appTask, System.currentTimeMillis() - appStartTime, false, e.message ?: "Error saat test")
+            return TestOutcome.FAILED
+        }
+    }
+
+    private suspend fun logResult(appTask: AppTask, durationMs: Long, success: Boolean, error: String?) {
+        repository.logAutomation(
+            AutomationLog(
+                timestamp = System.currentTimeMillis(), appPackage = appTask.packageName, appName = appTask.appName,
+                durationMillis = durationMs, success = success, errorMessage = error
+            )
+        )
+    }
+
+    private fun foregroundPackage(): String? = try {
+        AutomationAccessibilityService.getInstance()?.rootInActiveWindow?.packageName?.toString()
+    } catch (e: Exception) { null }
+
+    /** Test needs the accessibility service and a lit, unlocked screen (no internet needed). */
+    private fun preflightBlocker(): RunPreflight.Blocker? {
+        keepScreenOn()
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        return RunPreflight.blocker(
+            RunPreflight.Checks(
+                accessibilityOn = AutomationAccessibilityService.getInstance() != null,
+                screenOn = pm.isInteractive,
+                keyguardLocked = km.isKeyguardLocked,
+                online = true
+            )
+        )
+    }
+
+    /** Same as the Pause button, but decided by the app: keeps this app (full time) + everything left. */
+    private fun autoPause(current: AppTask, pending: List<AppTask>, completedCount: Int, totalCount: Int, reason: String) {
+        Log.w(TAG, "auto-pause before ${current.appName}: $reason")
+        AutomationAccessibilityService.getInstance()?.stopRandomInteractions()
+        pausedSession = PausedSession(
+            currentApp = current,
+            remainingTimeMillis = current.durationMillis,
+            remainingQueue = pending,
+            completedCount = completedCount,
+            totalCount = totalCount,
+            elapsedTimeMillis = System.currentTimeMillis() - sessionStartTime
+        )
+        isPaused = true
+        releaseScreen()
+        _automationState.value = AutomationState.Paused(reason)
+    }
+
+    private var screenLock: PowerManager.WakeLock? = null
+
+    /** A dark screen cannot be tapped and would be "tested" anyway: keep it on while a Test run is active. */
+    @Suppress("DEPRECATION")
+    @Synchronized
+    private fun keepScreenOn() {
+        if (screenLock?.isHeld == true) return
+        try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            screenLock = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "AppAutomation::TestRunScreen")
+                .apply { acquire(6 * 60 * 60_000L) }
+        } catch (e: Exception) { Log.w(TAG, "screen wake lock", e) }
+    }
+
+    @Synchronized
+    private fun releaseScreen() {
+        try { screenLock?.let { if (it.isHeld) it.release() } } catch (e: Exception) { Log.w(TAG, "release screen lock", e) }
+        screenLock = null
+    }
+
     private suspend fun launchAppWithRetry(packageName: String, maxRetries: Int): Boolean {
         repeat(maxRetries) { attempt ->
             Log.d(TAG, "Launching $packageName (attempt ${attempt + 1}/$maxRetries)")
@@ -328,7 +362,8 @@ class AutomationManager @Inject constructor(
             // Stop interactions
             AutomationAccessibilityService.getInstance()?.stopRandomInteractions()
 
-            _automationState.value = AutomationState.Paused
+            releaseScreen()
+            _automationState.value = AutomationState.Paused()
             Log.d(TAG, "Automation paused")
         }
     }
@@ -475,6 +510,7 @@ class AutomationManager @Inject constructor(
     fun stopAutomation() {
         automationJob?.cancel()
         automationJob = null
+        releaseScreen()
         isPaused = false
         pausedSession = null
 

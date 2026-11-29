@@ -314,7 +314,11 @@ private fun LegacyContent(
                 Controls(paused = false, onPause = onPause, onResume = onResume, onStop = onStop)
             }
             is AutomationManager.AutomationState.Paused -> {
-                HeroCard(title = "Dijeda", subtitle = "Test batch menunggu", fraction = null)
+                HeroCard(
+                    title = if (state.reason != null) "Dijeda otomatis" else "Dijeda",
+                    subtitle = state.reason ?: "Test menunggu — tekan Lanjutkan",
+                    fraction = null
+                )
                 Spacer(Modifier.weight(1f))
                 Controls(paused = true, onPause = onPause, onResume = onResume, onStop = onStop)
             }
