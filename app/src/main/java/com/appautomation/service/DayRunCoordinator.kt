@@ -107,7 +107,7 @@ class DayRunCoordinator @Inject constructor(
         _state.update { it.copy(phase = Phase.DAILY, message = "Menyiapkan Test semua…") }
         return when (val plan = planner.remaining()) {
             TestAllPlanner.Plan.WebListUnavailable -> {
-                finish(Phase.ERROR, "Daftar app web tidak termuat — cek internet, lalu Test semua dari tab Test")
+                finish(Phase.ERROR, "Daftar app web tidak termuat — cek internet, lalu tekan MULAI lagi")
                 if (fromStart) StartResult.Error("Daftar app web tidak termuat") else StartResult.Started
             }
             is TestAllPlanner.Plan.Ok -> {

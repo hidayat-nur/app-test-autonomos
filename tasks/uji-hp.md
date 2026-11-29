@@ -101,3 +101,12 @@ putaran sapu untuk task FAILED.
 - Hari ini: tab bar "Hari ini · Manual · App gagal · Riwayat"; MULAI tampil.
 - Manual: daftar hanya app web terpasang, cari, sheet LoketPro ("Test app ini · 1 mnt", "Buka di Play Store") — tidak ditekan.
 - Pengaturan HP: Lama test 1 mnt (stepper), "192 app belum terpasang · Pasang semua (192)" — tidak ditekan (HP pribadi).
+
+### 29 Nov 21.47–22.25 — A71, v1.8: MULAI penuh pertama (owner menekan sendiri)
+Alur jalan sendiri sampai "Selesai": Hapus 6/6 (sudah) → Install 5 → Rating 9 (+ putaran ulang 2) → **pindah otomatis** ke Test semua 23 app (+ ulang 4) → DONE. ±38 mnt, tanpa sentuhan.
+- Install: BlessingWords, Neduh, AirHour ✓. Keliling "Perlu manual" (jawaban DeepSeek tak terbaca di langkah 1 → **fix 732d950**).
+  PPHTGD "Perlu manual" (app TWA: login di Chrome — dibiarkan manual).
+- Rating 8/9 ✓ (Zonpay lolos di putaran ulang). Juragan Kos gagal: Play minta **verifikasi usia** akun bordertech0019 (menunggu 4 mnt ×2 → **fix 36a070a** langsung dikenali; akun perlu diverifikasi pemiliknya sekali).
+- Test 19/23 ✓. Gagal: Muslim+ (crash sendiri tiap dibuka: WorkDatabase — **temuan untuk pemilik app**; alasan kini "kemungkinan crash", 359a1c2),
+  AUFPOS & PPHTGD (app TWA tampil di Chrome → dianggap tidak di depan) dan Petani Cerdas (dialog izin Android di depan) → **fix c5a8516**.
+- Layar akhir tidak jujur: "Test semua 23/23 ✓" padahal 4 gagal; Install 3/5 vs daftar 4/5 → **fix (passed/total, daftar-AI mentok tetap Perlu manual)**.
