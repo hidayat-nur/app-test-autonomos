@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -329,8 +331,8 @@ private fun LegacyContent(
             }
             is AutomationManager.AutomationState.Completed -> Finished("Test selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
             is AutomationManager.AutomationState.RatingCompleted -> Finished("Rating selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
-            is AutomationManager.AutomationState.Error -> Finished("Error", state.message, onStop)
-            AutomationManager.AutomationState.Idle -> Finished("Tidak ada yang berjalan", "Mulai dari layar Hari ini atau Test.", onDone)
+            is AutomationManager.AutomationState.Error -> Finished("Terhenti karena error", state.message, onStop, Look.ERROR)
+            AutomationManager.AutomationState.Idle -> Finished("Tidak ada yang berjalan", "Mulai dari layar Hari ini atau Test.", onDone, Look.IDLE)
         }
     }
 }
@@ -364,11 +366,18 @@ private fun Controls(paused: Boolean, onPause: () -> Unit, onResume: () -> Unit,
     }
 }
 
+private enum class Look { DONE, ERROR, IDLE }
+
 @Composable
-private fun Finished(title: String, body: String, onDone: () -> Unit) {
+private fun Finished(title: String, body: String, onDone: () -> Unit, look: Look = Look.DONE) {
     val t = AppTheme.tokens
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Default.CheckCircle, null, tint = t.ok, modifier = Modifier.size(48.dp))
+        // A green tick on an error read as success (analisa 6 Des §5).
+        when (look) {
+            Look.DONE -> Icon(Icons.Default.CheckCircle, null, tint = t.ok, modifier = Modifier.size(48.dp))
+            Look.ERROR -> Icon(Icons.Default.ErrorOutline, null, tint = t.danger, modifier = Modifier.size(48.dp))
+            Look.IDLE -> Icon(Icons.Default.HourglassEmpty, null, tint = t.muted, modifier = Modifier.size(48.dp))
+        }
         Spacer(Modifier.height(AppSpace.lg))
         Text(title, style = MaterialTheme.typography.headlineMedium, color = t.ink)
         Text(body, style = MaterialTheme.typography.bodyLarge, color = t.muted, modifier = Modifier.padding(top = AppSpace.xs))
