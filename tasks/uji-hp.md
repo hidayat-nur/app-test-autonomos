@@ -110,3 +110,14 @@ Alur jalan sendiri sampai "Selesai": Hapus 6/6 (sudah) → Install 5 → Rating 
 - Test 19/23 ✓. Gagal: Muslim+ (crash sendiri tiap dibuka: WorkDatabase — **temuan untuk pemilik app**; alasan kini "kemungkinan crash", 359a1c2),
   AUFPOS & PPHTGD (app TWA tampil di Chrome → dianggap tidak di depan) dan Petani Cerdas (dialog izin Android di depan) → **fix c5a8516**.
 - Layar akhir tidak jujur: "Test semua 23/23 ✓" padahal 4 gagal; Install 3/5 vs daftar 4/5 → **fix (passed/total, daftar-AI mentok tetap Perlu manual)**.
+
+## Fase 1 — v1.9.0 (6 Des 2026) — daftar cek di HP tim
+APK: `dist/AppAutomation-v1.9.0.apk` (database naik ke v4, data lama tetap). Isi Izin → kartu "Akun Google tester" (opsional).
+- [ ] App tanpa kredensial yang tidak minta akun → Selesai.
+- [ ] App tanpa kredensial, minta akun, ada tombol Google → masuk Google; "Lihat login" = `<akun> (Google)`.
+- [ ] App tanpa kredensial, minta akun, tanpa Google → Selesai + "Terpasang · butuh akun …", tanpa baris AI di Riwayat.
+- [ ] App berkredensial → login seperti biasa (regresi).
+- [ ] App yang tidak ada di Play / HP tidak kompatibel → Gagal, tidak diulang di putaran ulang.
+- [ ] MULAI kedua di hari yang sama → tidak ada baris AI baru untuk app yang tadi "Perlu manual".
+- [ ] Logcat `RegisterStep` per app: label tombol yang terbaca (cek tombol login yang "tidak terlihat").
+Sudah dicek di emulator: Settings → Selesai; app macet → Gagal; memori 343 MB → jeda; migrasi v3→v4; APK rilis terbuka.
