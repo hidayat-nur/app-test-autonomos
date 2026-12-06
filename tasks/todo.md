@@ -21,4 +21,4 @@
 - [x] T12 circuit breaker + kuota habis
 - [x] T13 AI sekali per task per hari
 - [x] T14 screenshot hemat + cache prompt
-- [ ] ✔ Checkpoint 1C: cek perangkat, /review, APK dist/, owner rotasi key
+- [x] ✔ Checkpoint 1C: review 5 sumbu (1 kritis + 6 penting diperbaiki), proxy live + diperkeras, APK dist/AppAutomation-v1.9.0.apk (rilis, tanpa key). Sisa: uji HP tim + owner rotasi key
