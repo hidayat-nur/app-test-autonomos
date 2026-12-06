@@ -2,7 +2,7 @@
 
 ## 1A — aturan login
 - [x] T1 domain akun: NEEDS_ACCOUNT, offersGoogle, ONBOARDING_SKIP, derivasi
-- [ ] T2 RegisterStep = masuk Google saja (RegisterDecision + prompt + profil)
+- [x] T2 RegisterStep = masuk Google saja (RegisterDecision + prompt + profil)
 - [ ] T3 login Google untuk task berkredensial + SystemDialogs bersama
 - [ ] T4 label "Terpasang · butuh akun" di kartu
 - [ ] ✔ Checkpoint 1A (test/lint/build + AVD)

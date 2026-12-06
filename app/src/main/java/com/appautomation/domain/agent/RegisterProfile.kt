@@ -5,9 +5,9 @@ import kotlin.random.Random
 import kotlin.random.asKotlinRandom
 
 /**
- * The identity this phone uses when the agent signs up for an app (fase 2, simplified): name,
- * username and password are generated once per phone; [email] is optional and set by the operator.
- * Values never reach the model — it only names roles, [fill] supplies the value on the device.
+ * Per-phone profile. Since Fase 1 the agent never signs up by email/username (owner rule), so only
+ * [email] is used: the tester's Google account to pick on the account chooser (operator-set, optional).
+ * Name/username/password stay generated for older stored data; nothing reads them any more.
  */
 data class RegisterProfile(
     val name: String,
@@ -15,31 +15,6 @@ data class RegisterProfile(
     val password: String,
     val email: String?
 ) {
-    val roles: Set<FieldRole>
-        get() = buildSet {
-            add(FieldRole.NAME); add(FieldRole.USERNAME); add(FieldRole.PASSWORD); add(FieldRole.PASSWORD_CONFIRM)
-            if (!email.isNullOrBlank()) add(FieldRole.EMAIL)
-        }
-
-    fun fill(role: FieldRole): String? = when (role) {
-        FieldRole.NAME -> name
-        FieldRole.USERNAME -> username
-        FieldRole.EMAIL -> email?.takeIf { it.isNotBlank() }
-        FieldRole.PASSWORD, FieldRole.PASSWORD_CONFIRM -> password
-        FieldRole.PHONE -> null
-    }
-
-    /**
-     * What the operator needs to sign in again, in the same "user:pass" shape as Firestore
-     * credentials; a Google sign-up has no password, so it reads "<account> (Google)".
-     */
-    fun loginAfterRegister(typedRoles: Set<FieldRole>, googleAccount: String?): String? = when {
-        googleAccount != null -> "$googleAccount (Google)"
-        FieldRole.EMAIL in typedRoles && !email.isNullOrBlank() -> "$email:$password"
-        FieldRole.USERNAME in typedRoles -> "$username:$password"
-        else -> null
-    }
-
     /** Never print the password (data-class toString would). */
     override fun toString(): String = "RegisterProfile(name=$name, username=$username, email=$email, password=***)"
 

@@ -11,7 +11,9 @@ data class AgentContext(
     val digestLines: List<String>,
     val screenWidth: Int,
     val screenHeight: Int,
-    val language: String = "id"
+    val language: String = "id",
+    /** Email of the tester's Google account (operator-set), picked on the account chooser; null = first account. */
+    val googleAccountHint: String? = null
 )
 
 /** Cost estimate for the Riwayat screen. Prices: deepseek-flash, cache miss (spec fase 2 §2). */

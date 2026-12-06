@@ -45,6 +45,8 @@ class ScreenAgent(
         val availableRoles: Set<FieldRole>,
         /** Real value for a role, or null when this device has none. Never logged. */
         val filler: (FieldRole) -> String?,
+        /** Tester's Google account to pick on the chooser (operator-set), or null for the first one. */
+        val googleAccountHint: String? = null,
         val onStep: (String) -> Unit = {},
         val onLog: suspend (AgentStep) -> Unit = {}
     )
@@ -66,7 +68,7 @@ class ScreenAgent(
 
     suspend fun run(req: Request): Outcome {
         val dm = service.resources.displayMetrics
-        val policy = AgentLoopPolicy(req.goal, req.availableRoles, dm.widthPixels, dm.heightPixels)
+        val policy = AgentLoopPolicy(req.goal, req.availableRoles, dm.widthPixels, dm.heightPixels, req.googleAccountHint)
         val scope = ScreenActions.Scope { it == req.packageName || (req.goal == AgentGoal.REGISTER && it == GMS) }
         val label = if (req.goal == AgentGoal.LOGIN) "Login AI" else "Daftar AI"
         var tokensIn = 0

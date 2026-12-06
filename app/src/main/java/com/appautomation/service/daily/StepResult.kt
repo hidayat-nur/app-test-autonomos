@@ -8,8 +8,11 @@ import com.appautomation.service.agent.ScreenAgent
 
 /** Outcome of one pipeline step. Reasons are operator-facing Indonesian sentences. */
 sealed class StepResult {
-    /** [generatedCredentials]: login created by the register agent, "user:pass" or "<account> (Google)". */
-    data class Done(val loginState: LoginState? = null, val generatedCredentials: String? = null) : StepResult()
+    /**
+     * [generatedCredentials]: login created by the register agent, "user:pass" or "<account> (Google)".
+     * [note]: shown on the card although the task is done (e.g. "butuh akun").
+     */
+    data class Done(val loginState: LoginState? = null, val generatedCredentials: String? = null, val note: String? = null) : StepResult()
     data class Failed(val step: String, val reason: String) : StepResult()
     data class NeedsManual(val step: String, val reason: String, val loginState: LoginState? = null) : StepResult()
 }

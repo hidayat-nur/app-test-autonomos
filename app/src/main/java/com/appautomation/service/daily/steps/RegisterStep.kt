@@ -1,44 +1,64 @@
 package com.appautomation.service.daily.steps
 
-import android.util.Log
 import com.appautomation.domain.agent.AccountScreen
 import com.appautomation.domain.agent.AgentGoal
 import com.appautomation.domain.agent.DoneOutcome
+import com.appautomation.domain.agent.RegisterDecision
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.agent.ScreenAgent
+import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
 import com.appautomation.service.daily.StepContext
 import com.appautomation.service.daily.StepResult
+import kotlinx.coroutines.delay
 
 /**
- * Task without credentials (fase 2, simplified): open the app; if it asks for an account, let the
- * screen agent sign up (Google first, then email if the phone has one); if that gets stuck, the task
- * becomes "Perlu manual". An app that does not ask for an account is done at no cost.
+ * Task without credentials (owner rule, spec Fase 1 §2.1): open the app, skip onboarding, then
+ * - no account wanted → done;
+ * - a Google button → the screen agent signs in with the tester's Google account;
+ * - an account wanted but no Google → done, marked "butuh akun", without any AI call.
+ * Never signs up by email/username.
  */
 class RegisterStep : PipelineStep {
 
     companion object {
-        private const val TAG = "RegisterStep"
-        fun agentReason(reason: String, steps: Int): String = "Daftar AI: $steps langkah, berhenti: $reason"
+        private const val ONBOARDING_TAPS = 3
+        const val NEEDS_ACCOUNT_NOTE = "Terpasang · butuh akun (tanpa kredensial, tidak ada tombol Google)"
+        fun agentReason(reason: String, steps: Int): String = "Masuk Google AI: $steps langkah, berhenti: $reason"
     }
 
     override suspend fun run(ctx: StepContext): StepResult {
-        val factory = ctx.agentFactory ?: return StepResult.Done()
-        val profile = ctx.registerProfile() ?: return StepResult.Done()
-        val task = ctx.task
         ctx.onStep("Membuka app")
-        bringAppToFront(ctx)?.let { reason ->
-            // Installed is what the task needs; a launch hiccup is not worth a red card here.
-            Log.w(TAG, "skip register for ${task.packageName}: $reason")
-            return StepResult.Done()
-        }
-        if (!AccountScreen.asksForAccount(ctx.screen.snapshot().nodes)) return StepResult.Done()
+        // An app that does not open was never checked: a retryable failure, not a silent "Selesai".
+        bringAppToFront(ctx)?.let { reason -> return StepResult.Failed("register", reason) }
 
-        ctx.onStep("Daftar AI: mulai")
+        var nodes = ctx.screen.snapshot().nodes
+        repeat(ONBOARDING_TAPS) {
+            if (AccountScreen.asksForAccount(nodes) || AccountScreen.offersGoogle(nodes)) return@repeat
+            val next = AccountScreen.onboardingButton(nodes) ?: return@repeat
+            ctx.onStep("Melewati layar pembuka")
+            ctx.screen.click(ctx.screen.snapshot(), next)
+            delay(DailyRunTimings.APP_SETTLE)
+            nodes = ctx.screen.snapshot().nodes
+        }
+
+        return when (RegisterDecision.of(AccountScreen.asksForAccount(nodes), AccountScreen.offersGoogle(nodes))) {
+            RegisterDecision.NO_ACCOUNT_NEEDED -> StepResult.Done()
+            RegisterDecision.NEEDS_ACCOUNT -> StepResult.Done(LoginState.NEEDS_ACCOUNT, note = NEEDS_ACCOUNT_NOTE)
+            RegisterDecision.GOOGLE -> signInWithGoogle(ctx)
+        }
+    }
+
+    private suspend fun signInWithGoogle(ctx: StepContext): StepResult {
+        val task = ctx.task
+        val factory = ctx.agentFactory
+            ?: return StepResult.NeedsManual("register", "Ada tombol Google, tapi AI tidak aktif", LoginState.NEEDS_MANUAL)
+        ctx.onStep("Masuk Google AI: mulai")
         val outcome = factory().run(
             ScreenAgent.Request(
                 goal = AgentGoal.REGISTER, appName = task.appName, packageName = task.packageName,
-                availableRoles = profile.roles, filler = profile::fill,
+                availableRoles = emptySet(), filler = { null },
+                googleAccountHint = ctx.registerProfile()?.email,
                 onStep = ctx.onStep,
                 onLog = { step -> ctx.onAgentStep(AgentGoal.REGISTER, step) }
             )
@@ -46,7 +66,7 @@ class RegisterStep : PipelineStep {
         return when (outcome) {
             is ScreenAgent.Outcome.Success -> when (outcome.outcome) {
                 DoneOutcome.NO_ACCOUNT_NEEDED -> StepResult.Done()
-                else -> StepResult.Done(LoginState.DONE, profile.loginAfterRegister(outcome.typedRoles, outcome.googleAccount))
+                else -> StepResult.Done(LoginState.DONE, outcome.googleAccount?.let { "$it (Google)" })
             }
             is ScreenAgent.Outcome.Failure ->
                 StepResult.NeedsManual("register", agentReason(outcome.reason, outcome.steps), LoginState.NEEDS_MANUAL)

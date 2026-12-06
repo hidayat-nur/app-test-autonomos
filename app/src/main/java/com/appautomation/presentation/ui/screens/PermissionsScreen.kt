@@ -446,13 +446,11 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
 }
 
 /**
- * The identity the AI uses when an app without credentials asks for an account (fase 2).
- * Generated per phone; the operator may add an email so email sign-ups work too.
+ * The tester's Google account the agent picks on the account chooser (owner rule: Google only, never email sign-up).
  */
 @Composable
 private fun RegisterProfileCard(profile: com.appautomation.domain.agent.RegisterProfile, onSaveEmail: (String) -> Unit) {
     val t = AppTheme.tokens
-    val context = androidx.compose.ui.platform.LocalContext.current
     var email by remember(profile.email) { mutableStateOf(profile.email.orEmpty()) }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -464,31 +462,18 @@ private fun RegisterProfileCard(profile: com.appautomation.domain.agent.Register
                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Daftar akun otomatis", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Akun Google tester", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Dipakai AI bila app tanpa login minta daftar. Urutan: Google, lalu email. Mentok → Perlu manual.",
+                        "App tanpa kredensial hanya dimasukkan lewat tombol Google — tidak pernah daftar email. Isi email akun Google tester agar AI memilih akun itu; kosong = akun pertama di HP.",
                         style = MaterialTheme.typography.bodySmall, color = t.muted
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            ProfileRow("Nama", profile.name)
-            ProfileRow("Username", profile.username)
-            ProfileRow("Sandi", profile.password) {
-                // Sensitive clip: hidden from the clipboard preview/history on Android 13+.
-                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                val clip = android.content.ClipData.newPlainText("Sandi", profile.password)
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                    clip.description.extras = android.os.PersistableBundle().apply { putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true) }
-                }
-                cm.setPrimaryClip(clip)
-                android.widget.Toast.makeText(context, "Sandi disalin", android.widget.Toast.LENGTH_SHORT).show()
-            }
-            Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Email untuk daftar (opsional)") },
+                label = { Text("Email akun Google tester (opsional)") },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth()
@@ -498,17 +483,8 @@ private fun RegisterProfileCard(profile: com.appautomation.domain.agent.Register
                 onClick = { onSaveEmail(email) },
                 enabled = email.trim() != profile.email.orEmpty() && (email.isBlank() || email.contains('@')),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
-            ) { Text("Simpan email") }
+            ) { Text("Simpan") }
         }
     }
 }
 
-@Composable
-private fun ProfileRow(label: String, value: String, onCopy: (() -> Unit)? = null) {
-    val t = AppTheme.tokens
-    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = t.muted, modifier = Modifier.width(88.dp))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = t.ink, modifier = Modifier.weight(1f))
-        if (onCopy != null) TextButton(onClick = onCopy) { Text("Salin") }
-    }
-}

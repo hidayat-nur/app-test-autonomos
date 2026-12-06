@@ -53,8 +53,10 @@ class AgentRequestBuilderTest {
         assertTrue(register.contains("Continue with Google"))
         assertFalse(register.contains("sign up with email"))
         assertTrue(register.contains("give_up"))
+        // Owner rule (Fase 1): never an email sign-up, whatever roles the caller passes; no roles → no typing at all.
         val withEmail = AgentPrompt.system(ctx.copy(goal = AgentGoal.REGISTER, availableRoles = setOf(FieldRole.EMAIL, FieldRole.NAME, FieldRole.PASSWORD)))
-        assertTrue(withEmail.contains("sign up with email"))
+        assertFalse(withEmail.contains("sign up with email"))
+        assertTrue(AgentPrompt.system(ctx.copy(goal = AgentGoal.REGISTER, availableRoles = emptySet())).contains("never use type"))
     }
 
     @Test

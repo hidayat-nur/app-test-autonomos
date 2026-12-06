@@ -8,7 +8,8 @@ class AgentLoopPolicy(
     private val goal: AgentGoal,
     private val availableRoles: Set<FieldRole>,
     private val screenWidth: Int,
-    private val screenHeight: Int
+    private val screenHeight: Int,
+    private val googleAccountHint: String? = null
 ) {
     companion object {
         const val MAX_REJECTS_IN_ROW = 3
@@ -50,7 +51,7 @@ class AgentLoopPolicy(
     fun context(appName: String, digestLines: List<String>) = AgentContext(
         goal = goal, appName = appName, availableRoles = availableRoles, stepNo = stepNo,
         history = history.toList(), lastReject = lastReject, digestLines = digestLines,
-        screenWidth = screenWidth, screenHeight = screenHeight
+        screenWidth = screenWidth, screenHeight = screenHeight, googleAccountHint = googleAccountHint
     )
 
     /**

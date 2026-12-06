@@ -15,17 +15,16 @@ object AgentPrompt {
                 - Reply done with outcome "logged_in" ONLY when the app's main content is visible and no login form, password field or sign-in button remains.
             """
             AgentGoal.REGISTER -> {
-                val email = if (FieldRole.EMAIL in ctx.availableRoles) "\n                2) sign up with email: type roles name, email, username, password, password_confirm as the form asks." else ""
+                val account = ctx.googleAccountHint?.let { "the row that shows \"$it\" (if it is not listed, the FIRST account)" } ?: "the FIRST account listed"
                 """
-                GOAL: create a NEW account in the app "${ctx.appName}" for a QA tester, then reach the main content.
-                - If the app shows a Register/Daftar/Sign up/Buat akun button, tap it. If it only shows Login, look for a "Daftar"/"Sign up" link on that page.
-                - Sign-up paths, in this order (use the first one the screen offers):
-                1) a "Continue with Google" / "Lanjutkan dengan Google" button: tap it; on the Google account chooser tap the FIRST account listed.$email
-                - If the app ONLY offers sign-up by phone number, SMS/OTP code, ID card (KTP) or payment, reply give_up.
+                GOAL: sign in to the app "${ctx.appName}" with the QA tester's GOOGLE account, then reach the main content.
+                - Tap the "Continue with Google" / "Lanjutkan dengan Google" / "Masuk dengan Google" / "Daftar dengan Google" button. If it is behind a Login/Masuk or Daftar/Sign up button, tap that first.
+                - On the Google account chooser tap $account. Accept Google's own consent screen (Continue/Lanjutkan/Izinkan).
+                - NEVER create an account with email, username, phone number or password, and never fill a sign-up form. If Google is not offered or does not work, reply give_up.
                 - Tick mandatory terms/privacy checkboxes. Skip optional fields, promotions, referral codes, profile photos, onboarding slides ("Lewati"/"Skip").
-                - If the app asks for date of birth, gender or address, pick any plausible adult value by tapping options.
+                - If the app asks for date of birth, gender or address after Google sign-in, pick any plausible adult value by tapping options.
                 - If the app does not require an account at all (main content already visible), reply done with outcome "no_account_needed".
-                - Reply done with outcome "registered" ONLY when the app's main content is visible and no sign-up form remains.
+                - Reply done with outcome "registered" ONLY when the app's main content is visible and no sign-in screen remains.
                 """
             }
         }
@@ -37,7 +36,7 @@ object AgentPrompt {
 
             OUTPUT: exactly ONE JSON object, nothing else. One of:
               {"action":"tap","node":<id>,"why":"<short>"}      tap a node that has the click flag
-              {"action":"type","node":<id>,"role":"<role>"}     fill a node that has the edit flag; role ∈ ${roles.joinToString(" | ")}
+              {"action":"type","node":<id>,"role":"<role>"}     fill a node that has the edit flag; ${if (roles.isEmpty()) "NOT available on this run: never use type" else "role ∈ " + roles.joinToString(" | ")}
               {"action":"type_text","node":<id>,"text":"<≤8 chars>"}  ONLY for a captcha / arithmetic challenge shown on screen (e.g. "8 + 4 = ?" → "12"); never for credentials
               {"action":"scroll","direction":"down"|"up"}
               {"action":"back"}                                 Android back (max 2 per run)
