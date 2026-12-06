@@ -22,6 +22,9 @@ interface AgentStepDao {
     )
     fun observeSummaries(fromDate: String): Flow<List<AgentSummary>>
 
+    @Query("SELECT COUNT(*) FROM agent_steps WHERE taskId = :taskId AND date = :date")
+    suspend fun countFor(taskId: String, date: String): Int
+
     @Query("DELETE FROM agent_steps WHERE date < :beforeDate")
     suspend fun deleteBefore(beforeDate: String)
 }

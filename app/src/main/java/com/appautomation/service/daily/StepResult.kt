@@ -29,8 +29,10 @@ class StepContext(
     val openUrlInChrome: (String) -> Boolean,
     /** Called when the step moves to a new sub-step, for the progress UI/notification. */
     val onStep: (String) -> Unit,
-    /** Screen agent (fase 2) for this run, or null when no API key is configured. */
+    /** Screen agent (fase 2) for this run, or null when the AI is not available for this task. */
     val agentFactory: (() -> ScreenAgent)? = null,
+    /** Why [agentFactory] is null, for the operator (e.g. AI already tried today); null = not configured. */
+    val agentUnavailableReason: String? = null,
     /** Persists one agent step as it happens. */
     val onAgentStep: suspend (AgentGoal, ScreenAgent.AgentStep) -> Unit = { _, _ -> },
     /** This phone's sign-up identity (created on first use), or null to skip registering. */

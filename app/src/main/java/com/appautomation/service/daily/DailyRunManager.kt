@@ -17,6 +17,7 @@ import com.appautomation.data.repository.AgentStepRepository
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.RegisterProfileStore
 import com.appautomation.data.repository.TaskStatusRepository
+import com.appautomation.domain.agent.AgentRetryPolicy
 import com.appautomation.domain.agent.AiBreaker
 import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.LoginState
@@ -439,6 +440,10 @@ class DailyRunManager @Inject constructor(
                 results = it.results + (task.id to TaskProgress(RunStatus.RUNNING))
             )
         }
+        // Read before markRunning overwrites it: was this task already left to the operator after an AI try today?
+        val aiAllowed = try {
+            AgentRetryPolicy.allowed(statusRepository.get(task.id)?.status, agentSteps.countFor(task))
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { true }
         statusRepository.markRunning(task, item.stage.name.lowercase())
 
         val noRoom = RunPreflight.storageMessage(freeBytes(), item.stage)
@@ -456,7 +461,8 @@ class DailyRunManager @Inject constructor(
                 isInstalled = launcher::isAppInstalled,
                 openUrlInChrome = ::openInChrome,
                 onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } },
-                agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen, aiBreaker) }) else null,
+                agentFactory = if (deepSeek.isConfigured && aiAllowed) ({ ScreenAgent(deepSeek, service, screen, aiBreaker) }) else null,
+                agentUnavailableReason = if (!aiAllowed) AgentRetryPolicy.SKIPPED_REASON else null,
                 onAgentStep = { goal, step ->
                     // Never swallow a Stop: the agent must not act after the run was cancelled (review fase 2 #5).
                     try { agentSteps.log(task, goal, step) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "agent step log", e) }

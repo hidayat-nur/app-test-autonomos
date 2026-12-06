@@ -24,6 +24,9 @@ class AgentStepRepository @Inject constructor(private val dao: AgentStepDao) {
 
     suspend fun forTask(taskId: String): List<AgentStepLog> = dao.forTask(taskId)
 
+    /** Model calls already made for this task on its date. */
+    suspend fun countFor(task: DailyTask): Int = dao.countFor(task.id, task.date)
+
     fun observeSummaries(fromDate: String): Flow<List<AgentSummary>> = dao.observeSummaries(fromDate)
 
     suspend fun pruneBefore(date: String) = dao.deleteBefore(date)

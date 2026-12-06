@@ -72,7 +72,7 @@ class RegisterStep : PipelineStep {
     private suspend fun signInWithGoogle(ctx: StepContext): StepResult {
         val task = ctx.task
         val factory = ctx.agentFactory
-            ?: return StepResult.NeedsManual("register", "Ada tombol Google, tapi AI tidak aktif", LoginState.NEEDS_MANUAL)
+            ?: return StepResult.NeedsManual("register", ctx.agentUnavailableReason ?: "Ada tombol Google, tapi AI tidak aktif", LoginState.NEEDS_MANUAL)
         ctx.onStep("Masuk Google AI: mulai")
         val outcome = factory().run(
             ScreenAgent.Request(

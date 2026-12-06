@@ -56,7 +56,9 @@ class LoginStep : PipelineStep {
     suspend fun run(ctx: StepContext, credentials: String): StepResult {
         val task = ctx.task.copy(credentials = credentials)
         val first = heuristic(ctx, task)
-        val factory = ctx.agentFactory ?: return first
+        val factory = ctx.agentFactory
+            // Say why the AI did not help this time (e.g. already tried today), next to the heuristic's reason.
+            ?: return ctx.agentUnavailableReason?.let { r -> (first as? StepResult.NeedsManual)?.let { it.copy(reason = "${it.reason} · $r") } } ?: first
         val inFront = ctx.screen.currentPackage() == task.packageName
         val extraFields = inFront && ctx.screen.snapshot().nodes.count { it.isVisible && it.isEditField } > 2
         if (!agentShouldTakeOver(first, appInFront = inFront, extraFields = extraFields)) return first
