@@ -30,12 +30,13 @@ object Observer {
     val canScreenshot: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     /** [inScope]: windows the agent may see; everything else (notifications, other apps) is left out. */
-    suspend fun capture(screen: ScreenActions, service: AutomationAccessibilityService, withImage: Boolean, inScope: (String?) -> Boolean): Observation {
+    /** [withImage]: decided from the digest, so the screenshot is only taken when it will be sent. */
+    suspend fun capture(screen: ScreenActions, service: AutomationAccessibilityService, withImage: (ScreenDigest) -> Boolean, inScope: (String?) -> Boolean): Observation {
         val s = screen.snapshot()
         val digest = ScreenDigest.of(s.nodes, inScope)
         // Typed values must not leave the device in pixels either: black out every filled field (review fase 2 #1/#2).
         val filled = s.nodes.filter { it.isVisible && it.isEditField && !it.isShowingHint && !it.text.isNullOrEmpty() }.map { it.bounds }
-        val image = if (withImage && canScreenshot) screenshotJpegBase64(service, filled) else null
+        val image = if (canScreenshot && withImage(digest)) screenshotJpegBase64(service, filled) else null
         return Observation(s, digest, image)
     }
 

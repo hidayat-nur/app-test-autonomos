@@ -31,4 +31,11 @@ class AgentPromptTest {
         assertTrue(p.contains("sign in with google"))
         assertTrue(p.contains("tim.qa@gmail.com"))
     }
+
+    @Test fun `system prompt is the same for every app so its prefix can be cached`() {
+        for (goal in AgentGoal.values()) {
+            assertTrue(AgentPrompt.system(ctx(goal)) == AgentPrompt.system(ctx(goal).copy(appName = "Platinum")))
+        }
+        assertTrue(AgentPrompt.user(ctx(AgentGoal.LOGIN), hasImage = false).contains("Liqaa"))
+    }
 }

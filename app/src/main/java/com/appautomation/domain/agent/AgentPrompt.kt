@@ -7,7 +7,7 @@ object AgentPrompt {
         val roles = ctx.availableRoles.map { it.name.lowercase() }.sorted()
         val goal = when (ctx.goal) {
             AgentGoal.LOGIN -> """
-                GOAL: sign in to the app "${ctx.appName}" with the tester's EXISTING account.
+                GOAL: sign in to the app named in the user message with the tester's EXISTING account.
                 - If a landing page shows a Login/Masuk/Sign in button, tap it first.
                 - On a login form: type the username/email/phone field (role username or email as the field asks), type the password field, then tap the submit button (Masuk/Login/Sign in/Lanjut).
                 - Two-step logins (username page, then password page) are normal: fill what is on screen, tap next.
@@ -17,7 +17,7 @@ object AgentPrompt {
             AgentGoal.REGISTER -> {
                 val account = ctx.googleAccountHint?.let { "the row that shows \"$it\" (if it is not listed, the FIRST account)" } ?: "the FIRST account listed"
                 """
-                GOAL: sign in to the app "${ctx.appName}" with the QA tester's GOOGLE account, then reach the main content.
+                GOAL: sign in to the app named in the user message with the QA tester's GOOGLE account, then reach the main content.
                 - Tap the "Continue with Google" / "Lanjutkan dengan Google" / "Masuk dengan Google" / "Daftar dengan Google" button. If it is behind a Login/Masuk or Daftar/Sign up button, tap that first.
                 - On the Google account chooser tap $account. Accept Google's own consent screen (Continue/Lanjutkan/Izinkan).
                 - NEVER create an account with email, username, phone number or password, and never fill a sign-up form. If Google is not offered or does not work, reply give_up.

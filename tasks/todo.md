@@ -20,5 +20,5 @@
 - [x] T11 app memakai proxy, key keluar dari APK
 - [x] T12 circuit breaker + kuota habis
 - [x] T13 AI sekali per task per hari
-- [ ] T14 screenshot hemat + cache prompt
+- [x] T14 screenshot hemat + cache prompt
 - [ ] ✔ Checkpoint 1C: cek perangkat, /review, APK dist/, owner rotasi key

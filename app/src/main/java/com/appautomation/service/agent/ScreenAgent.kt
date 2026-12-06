@@ -99,7 +99,7 @@ class ScreenAgent(
             }
             if (!scope.allows(current)) return fail("keluar dari app (sekarang: ${current ?: "?"})")
 
-            val obs = Observer.capture(screen, service, withImage = true, inScope = scope::allows)
+            val obs = Observer.capture(screen, service, withImage = policy::wantsImage, inScope = scope::allows)
             if (!scope.allows(obs.screen.packageName)) return fail("keluar dari app (sekarang: ${obs.screen.packageName ?: "?"})")
             policy.onScreen(obs.digest.hash)
             policy.stopReason()?.let { return fail(it) }
