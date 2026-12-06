@@ -16,7 +16,7 @@
 - [x] ✔ Checkpoint 1B: 223 test, lint 0 error; AVD: memori 343 MB → jeda + task tetap Belum; migrasi v3→v4 OK. "Tidak ada di Play" belum teruji di perangkat (emulator tanpa akun) → HP tim
 
 ## 1C — AI hemat & aman
-- [ ] T10 proxy /api/ai/chat (OK owner sebelum deploy)
+- [x] T10 proxy /api/ai/chat (OK owner sebelum deploy)
 - [ ] T11 app memakai proxy, key keluar dari APK
 - [ ] T12 circuit breaker + kuota habis
 - [ ] T13 AI sekali per task per hari

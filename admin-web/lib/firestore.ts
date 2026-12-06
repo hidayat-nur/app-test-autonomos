@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction } from 'firebase/firestore';
+import { quotaVerdict, type QuotaVerdict } from './ai-proxy';
 import { addDays } from './utils';
 import firebaseConfig from './firebase-config';
 
@@ -427,4 +428,25 @@ export async function addOperationalCost(data: Omit<OperationalCost, 'id'>): Pro
 
 export async function deleteOperationalCost(id: string): Promise<void> {
     await deleteDoc(doc(db, OPERATIONAL_COSTS_COLLECTION, id));
+}
+
+// ============ AI PROXY USAGE ============
+// One doc per WIB day: { total, devices: { <deviceId>: count } }. Read by nobody but the proxy.
+
+const AI_USAGE_COLLECTION = 'ai_usage';
+
+/** Counts one AI call for [deviceId] on [date] when the quota allows it; the verdict says which limit was hit. */
+export async function reserveAiCall(date: string, deviceId: string, limits: { perDevice: number; total: number }): Promise<QuotaVerdict> {
+    const ref = doc(db, AI_USAGE_COLLECTION, date);
+    return runTransaction(db, async tx => {
+        const snap = await tx.get(ref);
+        const data = snap.exists() ? snap.data() : {};
+        const devices = (data.devices ?? {}) as Record<string, number>;
+        const used = { device: devices[deviceId] ?? 0, total: (data.total as number | undefined) ?? 0 };
+        const verdict = quotaVerdict(used, limits);
+        if (verdict === 'ok') {
+            tx.set(ref, { total: used.total + 1, devices: { ...devices, [deviceId]: used.device + 1 }, updatedAt: Date.now() });
+        }
+        return verdict;
+    });
 }
