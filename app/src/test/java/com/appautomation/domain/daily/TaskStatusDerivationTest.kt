@@ -27,6 +27,12 @@ class TaskStatusDerivationTest {
     }
 
     @Test
+    fun `test app that needs an account without google stays done and keeps the mark`() {
+        assertEquals(TaskProgress(RunStatus.DONE, LoginState.NEEDS_ACCOUNT),
+            derive(TaskType.TEST_APP, TaskProgress(RunStatus.DONE, LoginState.NEEDS_ACCOUNT), installed = true))
+    }
+
+    @Test
     fun `test app with credentials needs manual until login verified`() {
         assertEquals(TaskProgress(RunStatus.NEEDS_MANUAL, LoginState.NONE), derive(TaskType.TEST_APP, null, true, cred = "u:p"))
         assertEquals(TaskProgress(RunStatus.DONE, LoginState.DONE),

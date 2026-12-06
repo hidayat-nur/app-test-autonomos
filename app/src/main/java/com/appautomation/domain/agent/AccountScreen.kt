@@ -22,4 +22,29 @@ object AccountScreen {
             REGISTER.any { label == it || label.startsWith("$it ") && !label.startsWith("daftar isi") } || label.contains("akun") || label.contains("google")
         } ?: false
     }
+
+    /** Google sign-in phrases; matched with `contains`. Wider than [ButtonText.GOOGLE_SIGN_IN]: sign-up wording too. */
+    val GOOGLE = ButtonText.GOOGLE_SIGN_IN + setOf("sign up with google", "daftar dengan google", "masuk via google",
+        "login via google", "daftar via google", "lanjut dengan google", "get started with google", "continue using google")
+
+    /**
+     * Does the screen offer a tappable Google sign-in? The only way the owner allows an account to be made
+     * (spec Fase 1 §2.1). Free check: the agent is only paid for when this is true.
+     */
+    fun offersGoogle(nodes: List<NodeSnapshot>): Boolean {
+        if (ButtonText.findClickable(nodes, GOOGLE, contains = true, maxHops = 2) != null) return true
+        // Icon-only buttons: the logo's description is just "Google", or the view id names it.
+        return nodes.any { n ->
+            n.isVisible && n.isEnabled && n.isClickable &&
+                (n.label == "google" || n.viewId?.substringAfter(":id/")?.lowercase()?.contains("google") == true)
+        }
+    }
+
+    /** Onboarding slides: "skip" buttons win over "next" ones. Exact labels only. */
+    val ONBOARDING_SKIP = setOf("lewati", "skip", "lewati semua", "skip all", "nanti", "nanti saja", "not now", "lain kali")
+    val ONBOARDING_NEXT = setOf("next", "berikutnya", "selanjutnya", "lanjut", "lanjutkan", "continue", "get started", "ayo mulai", "mulai sekarang")
+
+    /** The button that moves an onboarding slide on, or null when the screen has none. */
+    fun onboardingButton(nodes: List<NodeSnapshot>): NodeSnapshot? =
+        ButtonText.findClickable(nodes, ONBOARDING_SKIP, maxHops = 2) ?: ButtonText.findClickable(nodes, ONBOARDING_NEXT, maxHops = 2)
 }

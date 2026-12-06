@@ -1,7 +1,7 @@
 # TODO — Fase 1 (detail di `tasks/plan.md`, spec `tasks/spec-fase1.md`)
 
 ## 1A — aturan login
-- [ ] T1 domain akun: NEEDS_ACCOUNT, offersGoogle, ONBOARDING_SKIP, derivasi
+- [x] T1 domain akun: NEEDS_ACCOUNT, offersGoogle, ONBOARDING_SKIP, derivasi
 - [ ] T2 RegisterStep = masuk Google saja (RegisterDecision + prompt + profil)
 - [ ] T3 login Google untuk task berkredensial + SystemDialogs bersama
 - [ ] T4 label "Terpasang · butuh akun" di kartu

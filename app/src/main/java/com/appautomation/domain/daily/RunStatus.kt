@@ -15,7 +15,8 @@ enum class LoginState {
     NONE,          // no credentials, or never attempted
     DONE,          // form filled and submitted; password field disappeared
     NEEDS_MANUAL,  // app installed but the login form was not recognised
-    FAILED         // form recognised but submit did not succeed
+    FAILED,        // form recognised but submit did not succeed
+    NEEDS_ACCOUNT  // no credentials, the app wants an account and offers no Google sign-in: left alone (owner rule)
 }
 
 /** Progress snapshot of one task, decoupled from the Room entity so domain code stays pure. */
