@@ -372,9 +372,9 @@ private fun TaskRow(
         status = status,
         reason = reason,
         badge = if (task.hasCredentials) ({ Icon(Icons.Default.Lock, contentDescription = "Ada kredensial", tint = t.muted, modifier = Modifier.size(14.dp)) }) else null,
-        actions = {
-            val canAutomate = state.permissionsOk && !state.runActive && !state.otherRunActive
-            if ((status == RunStatus.FAILED || status == RunStatus.NEEDS_MANUAL) && canAutomate) {
+        // While a run is going the phone must not be touched: cards show status only (owner, 6 Des).
+        actions = if (state.runActive || state.otherRunActive) null else ({
+            if ((status == RunStatus.FAILED || status == RunStatus.NEEDS_MANUAL) && state.permissionsOk) {
                 Button(onClick = onRetry) { Text("Coba lagi") }
             }
             when (stage) {
@@ -397,7 +397,7 @@ private fun TaskRow(
                     else if (status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Tandai selesai") }
                 }
             }
-        }
+        })
     )
 }
 
