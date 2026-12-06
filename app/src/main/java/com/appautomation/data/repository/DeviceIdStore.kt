@@ -1,6 +1,7 @@
 package com.appautomation.data.repository
 
 import android.content.Context
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -16,7 +17,7 @@ class DeviceIdStore @Inject constructor(@ApplicationContext private val context:
     fun get(): String {
         cached?.let { return it }
         val prefs = context.getSharedPreferences("device", Context.MODE_PRIVATE)
-        val id = prefs.getString("id", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("id", it).apply() }
+        val id = prefs.getString("id", null) ?: UUID.randomUUID().toString().also { prefs.edit { putString("id", it) } }
         cached = id
         return id
     }
