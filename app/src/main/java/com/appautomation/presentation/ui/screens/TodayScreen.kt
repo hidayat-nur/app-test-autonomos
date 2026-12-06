@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
@@ -158,7 +159,8 @@ fun TodayScreen(
                 actions = {
                     IconButton(onClick = { viewModel.shiftDate(-1) }) { Icon(Icons.Default.ChevronLeft, contentDescription = "Hari sebelumnya", tint = t.ink) }
                     if (!state.isToday) {
-                        TextButton(onClick = { viewModel.goToday() }) { Text("Hari ini", color = t.brand) }
+                        // An icon, not a "Hari ini" text button: at 360 dp + font 1.3 the text squeezed the title to "Kemari/n".
+                        IconButton(onClick = { viewModel.goToday() }) { Icon(Icons.Default.Today, contentDescription = "Kembali ke hari ini", tint = t.brand) }
                     }
                     IconButton(onClick = { viewModel.shiftDate(1) }) { Icon(Icons.Default.ChevronRight, contentDescription = "Hari berikutnya", tint = t.ink) }
                     IconButton(onClick = onNavigateToPermissions) { Icon(Icons.Default.Settings, contentDescription = "Pengaturan HP", tint = t.ink) }
