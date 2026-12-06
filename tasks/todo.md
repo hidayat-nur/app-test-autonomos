@@ -12,7 +12,7 @@
 - [x] T6 PlayPageVerdict (tidak kompatibel / tidak ada)
 - [x] T7 Blocked: verifikasi usia, Chrome belum login → jeda sekali
 - [x] T8 memori bebas < 500 MB + telepon
-- [ ] T9 ketukan acak aman
+- [x] T9 ketukan acak aman
 - [ ] ✔ Checkpoint 1B
 
 ## 1C — AI hemat & aman

@@ -6,6 +6,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.util.DisplayMetrics
 import android.util.Log
+import com.appautomation.domain.daily.RandomTapFilter
 import android.view.accessibility.AccessibilityEvent
 import com.appautomation.domain.daily.Bounds
 import com.appautomation.domain.daily.RatingScreen
@@ -643,19 +644,10 @@ class AutomationAccessibilityService : AccessibilityService() {
             
             Log.d(TAG, "📊 Found ${clickableNodes.size} clickable elements")
             
-            // Simple filter - just avoid back/close buttons
-            val safeNodes = clickableNodes.filter { node ->
-                val text = node.text?.toString()?.lowercase() ?: ""
-                val desc = node.contentDescription?.toString()?.lowercase() ?: ""
-                
-                val isDangerous = text.contains("back") || text.contains("close") || 
-                                 text.contains("exit") || desc.contains("back") || 
-                                 desc.contains("close") || desc.contains("navigate up")
-                
-                !isDangerous && node.isVisibleToUser
+            // Never buy/subscribe/log out/leave: same words the AI guard refuses (Fase 1 T9).
+            val targetNodes = clickableNodes.filter { node ->
+                node.isVisibleToUser && RandomTapFilter.isSafe(node.text?.toString(), node.contentDescription?.toString())
             }
-            
-            val targetNodes = if (safeNodes.isNotEmpty()) safeNodes else clickableNodes.take(10)
 
             if (targetNodes.isEmpty()) {
                 return false
