@@ -25,14 +25,17 @@ android {
             useSupportLibrary = true
         }
 
-        // Screen-agent model key (spec fase 2). Lives in local.properties (gitignored):
-        //   deepseek.apiKey=sk-...
-        // Empty key = agent disabled, the heuristic pipeline still runs.
+        // Screen agent goes through the admin-web proxy (spec Fase 1 §2.3); the DeepSeek key never ships
+        // in the APK. local.properties (gitignored):
+        //   ai.proxyUrl=https://app-test-autonomos.vercel.app/api/ai/chat
+        //   ai.proxyToken=<Vercel env APP_PROXY_TOKEN>
+        // Empty = agent disabled, the heuristic pipeline still runs.
         val localProps = Properties().apply {
             val f = rootProject.file("local.properties")
             if (f.exists()) f.inputStream().use { load(it) }
         }
-        buildConfigField("String", "DEEPSEEK_API_KEY", "\"${localProps.getProperty("deepseek.apiKey", "")}\"")
+        buildConfigField("String", "AI_PROXY_URL", "\"${localProps.getProperty("ai.proxyUrl", "")}\"")
+        buildConfigField("String", "AI_PROXY_TOKEN", "\"${localProps.getProperty("ai.proxyToken", "")}\"")
     }
 
     signingConfigs {

@@ -14,10 +14,12 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.util.Base64
 
-/** Real API call; skipped unless DEEPSEEK_API_KEY is set (CI/offline safe). */
+/** Real call through the admin-web proxy; skipped unless AI_PROXY_URL and AI_PROXY_TOKEN are set (CI/offline safe). */
 class DeepSeekSmokeTest {
 
-    private val key = System.getenv("DEEPSEEK_API_KEY") ?: ""
+    private val url = System.getenv("AI_PROXY_URL") ?: ""
+    private val key = if (url.isBlank()) "" else System.getenv("AI_PROXY_TOKEN") ?: ""
+    private fun DeepSeekClient(token: String) = DeepSeekClient(url, token, { "smoketest-0001" })
 
     private fun ctx(goal: AgentGoal, lines: List<String>, roles: Set<FieldRole>, history: List<String> = emptyList()) = AgentContext(
         goal = goal, appName = "Contoh", availableRoles = roles, stepNo = history.size + 1, history = history,

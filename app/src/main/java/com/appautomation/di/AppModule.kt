@@ -3,6 +3,7 @@ package com.appautomation.di
 import android.content.Context
 import com.appautomation.BuildConfig
 import com.appautomation.data.repository.DailyTaskRepository
+import com.appautomation.data.repository.DeviceIdStore
 import com.appautomation.service.AppLauncher
 import com.appautomation.service.AppMonitor
 import com.appautomation.service.agent.DeepSeekClient
@@ -36,10 +37,11 @@ object AppModule {
         return FirebaseFirestore.getInstance()
     }
     
-    /** Empty key (no local.properties entry) = screen agent disabled; the heuristic pipeline still runs. */
+    /** No proxy url/token (no local.properties entry) = screen agent disabled; the heuristic pipeline still runs. */
     @Provides
     @Singleton
-    fun provideDeepSeekClient(): DeepSeekClient = DeepSeekClient(BuildConfig.DEEPSEEK_API_KEY)
+    fun provideDeepSeekClient(deviceIds: DeviceIdStore): DeepSeekClient =
+        DeepSeekClient(BuildConfig.AI_PROXY_URL, BuildConfig.AI_PROXY_TOKEN, deviceIds::get)
 
     @Provides
     @Singleton

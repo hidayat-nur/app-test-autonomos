@@ -9,19 +9,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Minimal OpenAI-compatible chat client for DeepSeek (plain JVM, so it runs in unit tests).
+ * Minimal OpenAI-compatible chat client for DeepSeek (plain JVM, so it runs in unit tests). Since
+ * Fase 1 it talks to the admin-web proxy ([endpoint]): the API key stays on the server, the app sends
+ * its own [token] and this phone's id, and a 429 means the daily quota is used up.
  * One retry on network errors / 5xx; 4xx is reported as-is.
  */
 class DeepSeekClient(
-    private val apiKey: String,
-    private val baseUrl: String = "https://api.deepseek.com",
-    private val timeoutMs: Int = 20_000
+    private val endpoint: String,
+    private val token: String,
+    private val deviceId: () -> String,
+    private val timeoutMs: Int = 25_000
 ) {
     data class Reply(val content: String, val tokensIn: Int, val tokensOut: Int, val latencyMs: Long)
 
-    class ApiException(val status: Int, message: String) : IOException("DeepSeek $status: $message")
+    open class ApiException(val status: Int, message: String) : IOException("DeepSeek $status: $message")
 
-    val isConfigured: Boolean get() = apiKey.isNotBlank()
+    /** The proxy refused: this phone (or all phones) used today's AI quota. */
+    class QuotaException(detail: String) : ApiException(429, "kuota AI hari ini habis ($detail)")
+
+    val isConfigured: Boolean get() = endpoint.isNotBlank() && token.isNotBlank()
 
     suspend fun complete(body: JsonObject): Reply = withContext(Dispatchers.IO) {
         var last: IOException? = null
@@ -41,18 +47,20 @@ class DeepSeekClient(
 
     private fun once(body: JsonObject): Reply {
         val started = System.currentTimeMillis()
-        val conn = (URL("$baseUrl/chat/completions").openConnection() as HttpURLConnection).apply {
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Authorization", "Bearer $apiKey")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("X-Device-Id", deviceId())
         }
         try {
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
             val text = (if (status in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (status == 429) throw QuotaException(text.take(80))
             if (status !in 200..299) throw ApiException(status, text.take(300))
             // A captive portal or proxy can answer 200 with HTML: treat any unreadable body as a network
             // problem (→ "Perlu manual"), never as a crash that marks the task red (review fase 2 #6).
