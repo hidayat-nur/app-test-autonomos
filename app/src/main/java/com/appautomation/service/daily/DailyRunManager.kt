@@ -432,8 +432,8 @@ class DailyRunManager @Inject constructor(
 
         val (progress, reason) = when (result) {
             is StepResult.Done -> {
-                statusRepository.markDone(task, result.loginState, result.generatedCredentials)
-                TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE) to null
+                statusRepository.markDone(task, result.loginState, result.generatedCredentials, result.note)
+                TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE) to result.note
             }
             is StepResult.Failed -> {
                 statusRepository.markFailed(task, result.step, result.reason)

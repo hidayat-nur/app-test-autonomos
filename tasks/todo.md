@@ -4,7 +4,7 @@
 - [x] T1 domain akun: NEEDS_ACCOUNT, offersGoogle, ONBOARDING_SKIP, derivasi
 - [x] T2 RegisterStep = masuk Google saja (RegisterDecision + prompt + profil)
 - [x] T3 login Google untuk task berkredensial + SystemDialogs bersama
-- [ ] T4 label "Terpasang · butuh akun" di kartu
+- [x] T4 label "Terpasang · butuh akun" di kartu
 - [ ] ✔ Checkpoint 1A (test/lint/build + AVD)
 
 ## 1B — jenis kegagalan

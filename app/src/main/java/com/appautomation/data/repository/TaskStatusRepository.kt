@@ -23,9 +23,10 @@ class TaskStatusRepository @Inject constructor(
         it.copy(status = RunStatus.RUNNING, step = step, errorMessage = null, attempts = it.attempts + 1)
     }
 
-    suspend fun markDone(task: DailyTask, loginState: LoginState? = null, generatedCredentials: String? = null) = write(task) {
+    /** [note]: kept in errorMessage so a done card can still say e.g. "butuh akun". */
+    suspend fun markDone(task: DailyTask, loginState: LoginState? = null, generatedCredentials: String? = null, note: String? = null) = write(task) {
         it.copy(
-            status = RunStatus.DONE, step = null, errorMessage = null, loginState = loginState ?: it.loginState,
+            status = RunStatus.DONE, step = null, errorMessage = note, loginState = loginState ?: it.loginState,
             generatedCredentials = generatedCredentials ?: it.generatedCredentials
         )
     }

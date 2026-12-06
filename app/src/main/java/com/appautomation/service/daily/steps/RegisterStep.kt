@@ -4,6 +4,7 @@ import com.appautomation.domain.agent.AccountScreen
 import com.appautomation.domain.agent.AgentGoal
 import com.appautomation.domain.agent.DoneOutcome
 import com.appautomation.domain.agent.RegisterDecision
+import com.appautomation.domain.daily.CardReason
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.agent.ScreenAgent
 import com.appautomation.service.daily.DailyRunTimings
@@ -23,7 +24,6 @@ class RegisterStep : PipelineStep {
 
     companion object {
         private const val ONBOARDING_TAPS = 3
-        const val NEEDS_ACCOUNT_NOTE = "Terpasang · butuh akun (tanpa kredensial, tidak ada tombol Google)"
         fun agentReason(reason: String, steps: Int): String = "Masuk Google AI: $steps langkah, berhenti: $reason"
     }
 
@@ -44,7 +44,7 @@ class RegisterStep : PipelineStep {
 
         return when (RegisterDecision.of(AccountScreen.asksForAccount(nodes), AccountScreen.offersGoogle(nodes))) {
             RegisterDecision.NO_ACCOUNT_NEEDED -> StepResult.Done()
-            RegisterDecision.NEEDS_ACCOUNT -> StepResult.Done(LoginState.NEEDS_ACCOUNT, note = NEEDS_ACCOUNT_NOTE)
+            RegisterDecision.NEEDS_ACCOUNT -> StepResult.Done(LoginState.NEEDS_ACCOUNT, note = CardReason.NEEDS_ACCOUNT)
             RegisterDecision.GOOGLE -> signInWithGoogle(ctx)
         }
     }

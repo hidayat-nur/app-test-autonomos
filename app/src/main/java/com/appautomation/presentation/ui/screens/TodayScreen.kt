@@ -57,7 +57,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appautomation.data.model.DailyTask
+import com.appautomation.domain.daily.CardReason
 import com.appautomation.domain.daily.RunStatus
+import com.appautomation.domain.daily.TaskProgress
 import com.appautomation.domain.daily.Stage
 import com.appautomation.domain.daily.StageSummary
 import com.appautomation.domain.daily.StageToggles
@@ -355,11 +357,7 @@ private fun TaskRow(
     val t = AppTheme.tokens
     val status = state.status(task)
     val installed = task.packageName in state.installed
-    val reason = when (status) {
-        RunStatus.FAILED, RunStatus.NEEDS_MANUAL -> state.reasons[task.id]
-            ?: if (status == RunStatus.NEEDS_MANUAL && task.hasCredentials) "Login belum diverifikasi" else null
-        else -> null
-    }
+    val reason = CardReason.of(state.effective[task.id] ?: TaskProgress(status), state.reasons[task.id], task.hasCredentials)
     val login = state.login(task)
     val aiAccount = !task.hasCredentials && login.isNotBlank()
     val subtitle = buildString {
