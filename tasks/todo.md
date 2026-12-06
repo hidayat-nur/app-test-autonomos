@@ -13,7 +13,7 @@
 - [x] T7 Blocked: verifikasi usia, Chrome belum login → jeda sekali
 - [x] T8 memori bebas < 500 MB + telepon
 - [x] T9 ketukan acak aman
-- [ ] ✔ Checkpoint 1B
+- [x] ✔ Checkpoint 1B: 223 test, lint 0 error; AVD: memori 343 MB → jeda + task tetap Belum; migrasi v3→v4 OK. "Tidak ada di Play" belum teruji di perangkat (emulator tanpa akun) → HP tim
 
 ## 1C — AI hemat & aman
 - [ ] T10 proxy /api/ai/chat (OK owner sebelum deploy)
