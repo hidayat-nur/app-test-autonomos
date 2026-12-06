@@ -30,7 +30,11 @@ data class TaskRunStatus(
     /** FAILED that will not change today (Fase 1): skipped by MULAI and the sweep. */
     @ColumnInfo(defaultValue = "0") val failPermanent: Boolean = false
 ) {
-    fun toProgress() = TaskProgress(status, loginState, permanent = status == RunStatus.FAILED && failPermanent)
+    fun toProgress() = TaskProgress(
+        status, loginState,
+        permanent = status == RunStatus.FAILED && failPermanent,
+        afterInstall = status == RunStatus.FAILED && step in TaskProgress.AFTER_INSTALL_STEPS
+    )
 
     /** Never print a credential (data-class toString would). */
     override fun toString(): String =

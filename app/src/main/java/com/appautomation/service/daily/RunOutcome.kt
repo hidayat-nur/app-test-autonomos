@@ -13,7 +13,10 @@ sealed class RunOutcome {
     companion object {
         fun of(result: StepResult): RunOutcome = when (result) {
             is StepResult.Done -> Record(TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE), result.note)
-            is StepResult.Failed -> Record(TaskProgress(RunStatus.FAILED, permanent = result.permanent), result.reason)
+            is StepResult.Failed -> Record(
+                TaskProgress(RunStatus.FAILED, permanent = result.permanent, afterInstall = result.step in TaskProgress.AFTER_INSTALL_STEPS),
+                result.reason
+            )
             is StepResult.NeedsManual -> Record(TaskProgress(RunStatus.NEEDS_MANUAL, result.loginState ?: LoginState.NONE), result.reason)
             is StepResult.Blocked -> Pause(result.reason)
         }

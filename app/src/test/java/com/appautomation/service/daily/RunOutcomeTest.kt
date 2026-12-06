@@ -16,6 +16,7 @@ class RunOutcomeTest {
         assertEquals(RunOutcome.Record(TaskProgress(RunStatus.FAILED, permanent = true), "tidak kompatibel"),
             RunOutcome.of(StepResult.Failed("install", "tidak kompatibel", permanent = true)))
         assertEquals(RunOutcome.Record(TaskProgress(RunStatus.FAILED), "macet"), RunOutcome.of(StepResult.Failed("install", "macet")))
+        assertEquals(RunOutcome.Record(TaskProgress(RunStatus.FAILED, afterInstall = true), "crash"), RunOutcome.of(StepResult.Failed("register", "crash")))
     }
 
     @Test fun `done keeps its note and manual its login state`() {

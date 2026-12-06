@@ -74,4 +74,11 @@ class TaskStatusDerivationTest {
         assertEquals(RunStatus.DONE, derive(TaskType.TEST_APP, null, true).status)
         assertEquals(RunStatus.DONE, derive(TaskType.TEST_APP, TaskProgress(RunStatus.FAILED), true).status)   // installed by hand
     }
+
+    // Review Fase 1: a failure AFTER the install (app crashed on open, AI unreachable) must stay a retryable FAILED.
+    @Test fun `a failure after the install stays failed, with or without credentials`() {
+        val afterInstall = TaskProgress(RunStatus.FAILED, afterInstall = true)
+        assertEquals(afterInstall, derive(TaskType.TEST_APP, afterInstall, installed = true))
+        assertEquals(afterInstall, derive(TaskType.TEST_APP, afterInstall, installed = true, cred = "u:p"))
+    }
 }

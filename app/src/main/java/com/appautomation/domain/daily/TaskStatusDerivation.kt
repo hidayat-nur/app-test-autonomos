@@ -19,6 +19,8 @@ object TaskStatusDerivation {
                 else s
             TaskType.TEST_APP -> when {
                 !installed -> if (s.status == RunStatus.DONE) TaskProgress(RunStatus.PENDING) else s
+                // Crashed on open / AI unreachable after the install: retry it, never "Selesai" (review Fase 1).
+                s.status == RunStatus.FAILED && s.afterInstall -> s
                 // No login to check: installed is enough, unless the AI sign-up got stuck (that stays visible).
                 !task.hasCredentials -> if (s.status == RunStatus.NEEDS_MANUAL) s else TaskProgress(RunStatus.DONE, s.loginState)
                 s.loginState == LoginState.DONE -> TaskProgress(RunStatus.DONE, LoginState.DONE)

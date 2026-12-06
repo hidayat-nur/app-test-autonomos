@@ -24,5 +24,12 @@ data class TaskProgress(
     val status: RunStatus,
     val loginState: LoginState = LoginState.NONE,
     /** FAILED for a reason that will not change today (incompatible phone, app not on Play): not retried. */
-    val permanent: Boolean = false
-)
+    val permanent: Boolean = false,
+    /** FAILED after the app was installed (it crashed on open, AI unreachable): never read as "installed = done". */
+    val afterInstall: Boolean = false
+) {
+    companion object {
+        /** Steps that run once the app is on the phone. */
+        val AFTER_INSTALL_STEPS = setOf("login", "register")
+    }
+}

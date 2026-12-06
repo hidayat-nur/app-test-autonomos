@@ -8,6 +8,7 @@ import com.appautomation.domain.agent.RegisterDecision
 import com.appautomation.domain.daily.CardReason
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.domain.daily.NodeSnapshot
+import com.appautomation.domain.daily.SystemDialogs
 import com.appautomation.service.agent.ScreenAgent
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
@@ -36,14 +37,14 @@ class RegisterStep : PipelineStep {
         // An app that does not open was never checked: a retryable failure, not a silent "Selesai".
         bringAppToFront(ctx)?.let { reason -> return StepResult.Failed("register", reason) }
 
-        var nodes = settledNodes(ctx)
+        var nodes = settledNodes(ctx) ?: return appGone(ctx)
         repeat(ONBOARDING_TAPS) {
             if (wantsAccount(nodes)) return@repeat
             val next = AccountScreen.onboardingButton(nodes) ?: return@repeat
             ctx.onStep("Melewati layar pembuka")
             ctx.screen.click(ctx.screen.snapshot(), next)
             delay(DailyRunTimings.AFTER_CLICK)
-            nodes = settledNodes(ctx)
+            nodes = settledNodes(ctx) ?: return appGone(ctx)
         }
 
         val decision = RegisterDecision.of(AccountScreen.asksForAccount(nodes), AccountScreen.offersGoogle(nodes))
@@ -64,10 +65,23 @@ class RegisterStep : PipelineStep {
      * The screen once something decisive shows (sign-in, Google, onboarding button), or after
      * [DailyRunTimings.ACCOUNT_SCREEN]: buttons often appear after the splash text (Play Store, 6 Des).
      */
-    private suspend fun settledNodes(ctx: StepContext): List<NodeSnapshot> =
-        ctx.screen.await(DailyRunTimings.ACCOUNT_SCREEN, ScreenActions.app(ctx.task.packageName)) { s ->
+    private suspend fun settledNodes(ctx: StepContext): List<NodeSnapshot>? {
+        val pkg = ctx.task.packageName
+        ctx.screen.await(DailyRunTimings.ACCOUNT_SCREEN, ScreenActions.app(pkg)) { s ->
             s.nodes.takeIf { wantsAccount(it) || AccountScreen.onboardingButton(it) != null }
-        } ?: ctx.screen.snapshot().nodes
+        }?.let { return it }
+        // A permission prompt at first launch: dismiss it (never grant) and look once more.
+        if (SystemDialogs.isPermissionOrInstaller(ctx.screen.currentPackage())) {
+            ctx.screen.pressBack()
+            delay(DailyRunTimings.AFTER_CLICK)
+        }
+        // Never judge another app's screen: a crash leaves the launcher or "keeps stopping" in front (review Fase 1).
+        if (ctx.screen.currentPackage() != pkg) return null
+        return ctx.screen.snapshot().nodes
+    }
+
+    private fun appGone(ctx: StepContext): StepResult =
+        StepResult.Failed("register", "App tertutup atau crash setelah dibuka (sekarang: ${ctx.screen.currentPackage() ?: "?"})")
 
     private suspend fun signInWithGoogle(ctx: StepContext): StepResult {
         val task = ctx.task
