@@ -29,9 +29,10 @@ object RunPreflight {
         Blocker.OFFLINE -> "Tidak ada internet — sambungkan, lalu tekan Lanjutkan"
     }
 
-    /** Pause reason when an install/update would not fit, else null. Other stages need no space. */
-    fun storageMessage(freeBytes: Long, stage: Stage): String? {
-        if (stage != Stage.INSTALL && stage != Stage.UPDATE) return null
+    /** Pause reason when the task would download (install, update, or rating an app not yet on the phone) without room. */
+    fun storageMessage(freeBytes: Long, stage: Stage, installed: Boolean): String? {
+        val downloads = stage == Stage.UPDATE || (!installed && (stage == Stage.INSTALL || stage == Stage.RATE))
+        if (!downloads) return null
         if (freeBytes >= MIN_FREE_BYTES) return null
         return "Memori HP tinggal ${freeBytes / (1024 * 1024)} MB — kosongkan minimal ${MIN_FREE_BYTES / (1024 * 1024)} MB, lalu tekan Lanjutkan"
     }

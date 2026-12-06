@@ -108,6 +108,18 @@ class AgentGuardTest {
         rejected(AgentAction.TypeText(1, "rahasia@x.com"))   // looks like an email/credential, not a captcha answer
     }
 
+    // Review Fase 1: the owner rule (no sign-up by typing) is enforced by the guard, not only the prompt.
+    @Test fun `google sign-in may type_text only into a code or captcha field`() {
+        val form = ScreenDigest.of(listOf(
+            node(1, text = "Nama lengkap", cls = "android.widget.EditText", editable = true).copy(isShowingHint = true),
+            node(2, text = "Kode captcha", cls = "android.widget.EditText", editable = true).copy(isShowingHint = true),
+            node(3, text = "Lanjut", cls = "android.widget.Button", clickable = true)
+        ))
+        val register = state(goal = AgentGoal.REGISTER, roles = emptySet())
+        rejected(AgentAction.TypeText(1, "Budi"), form, register)
+        assertTrue(allowed(AgentAction.TypeText(2, "12"), form, register))
+    }
+
     /** Review #2: revealing the password would put it on screen (and in the screenshot). */
     @Test fun `show password toggles are forbidden`() {
         val d = ScreenDigest.of(listOf(

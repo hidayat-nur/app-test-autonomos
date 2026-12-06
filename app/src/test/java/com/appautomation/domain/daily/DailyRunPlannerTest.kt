@@ -59,4 +59,11 @@ class DailyRunPlannerTest {
         assertEquals(listOf("flaky"), DailyRunPlanner.plan(t, eff).map { it.task.id })
         assertEquals(listOf("gone", "flaky"), DailyRunPlanner.plan(t, eff, includePermanent = true).map { it.task.id })
     }
+
+    @Test
+    fun `summary does not count a permanent failure as something to retry`() {
+        val t = listOf(task("gone", TaskType.TEST_APP), task("flaky", TaskType.TEST_APP))
+        val eff = mapOf("gone" to TaskProgress(RunStatus.FAILED, permanent = true), "flaky" to TaskProgress(RunStatus.FAILED))
+        assertEquals(1, DailyRunPlanner.summarize(t, eff).first { it.stage == Stage.INSTALL }.retry)
+    }
 }

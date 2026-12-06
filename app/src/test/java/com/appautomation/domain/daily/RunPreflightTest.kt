@@ -21,13 +21,15 @@ class RunPreflightTest {
     @Test fun `a phone call blocks, before the network check`() =
         assertEquals(RunPreflight.Blocker.IN_CALL, RunPreflight.blocker(ok().copy(inCall = true, online = false)))
 
-    @Test fun `free storage under the limit blocks install and update only`() {
+    @Test fun `free storage under the limit blocks anything that downloads`() {
         val low = 400L * 1024 * 1024
-        assertEquals(true, RunPreflight.storageMessage(low, Stage.INSTALL)?.contains("Lanjutkan"))
-        assertEquals(true, RunPreflight.storageMessage(low, Stage.UPDATE) != null)
-        assertNull(RunPreflight.storageMessage(low, Stage.RATE))
-        assertNull(RunPreflight.storageMessage(low, Stage.UNINSTALL))
-        assertNull(RunPreflight.storageMessage(2L * 1024 * 1024 * 1024, Stage.INSTALL))
+        assertEquals(true, RunPreflight.storageMessage(low, Stage.INSTALL, installed = false)?.contains("Lanjutkan"))
+        assertEquals(true, RunPreflight.storageMessage(low, Stage.UPDATE, installed = true) != null)
+        assertEquals(true, RunPreflight.storageMessage(low, Stage.RATE, installed = false) != null)   // must install first
+        assertNull(RunPreflight.storageMessage(low, Stage.RATE, installed = true))
+        assertNull(RunPreflight.storageMessage(low, Stage.INSTALL, installed = true))
+        assertNull(RunPreflight.storageMessage(low, Stage.UNINSTALL, installed = true))
+        assertNull(RunPreflight.storageMessage(2L * 1024 * 1024 * 1024, Stage.INSTALL, installed = false))
     }
 
     @Test fun `offline blocks`() = assertEquals(RunPreflight.Blocker.OFFLINE, RunPreflight.blocker(ok().copy(online = false)))

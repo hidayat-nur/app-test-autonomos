@@ -73,12 +73,14 @@ object DailyRunPlanner {
     fun summarize(tasks: List<DailyTask>, effective: Map<String, TaskProgress>): List<StageSummary> =
         Stage.values().map { stage ->
             val inStage = tasks.filter { stageOf(it.taskType) == stage }
-            val statuses = inStage.map { effective[it.id]?.status ?: RunStatus.PENDING }
+            val progress = inStage.map { effective[it.id] ?: TaskProgress(RunStatus.PENDING) }
+            val statuses = progress.map { it.status }
             StageSummary(
                 stage = stage,
                 total = inStage.size,
                 pending = statuses.count { it == RunStatus.PENDING || it == RunStatus.RUNNING || it == RunStatus.SKIPPED },
-                retry = statuses.count { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL },
+                // A permanent failure is not retried by "Coba lagi semua", so it is not counted here either.
+                retry = progress.count { (it.status == RunStatus.FAILED && !it.permanent) || it.status == RunStatus.NEEDS_MANUAL },
                 withLogin = inStage.count { it.hasCredentials }
             )
         }.filter { it.total > 0 }

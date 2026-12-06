@@ -21,4 +21,8 @@ class AgentRetryPolicyTest {
 
     @Test fun `a network failure is retried with AI`() =
         assertTrue(AgentRetryPolicy.allowed(previous = RunStatus.FAILED, aiStepsToday = 3))
+
+    // Review Fase 1: Blocked/Stop/a crash reset the row to PENDING — that must not buy a second AI run.
+    @Test fun `a task reset to pending after an AI try today does not use AI again`() =
+        assertFalse(AgentRetryPolicy.allowed(previous = RunStatus.PENDING, aiStepsToday = 5))
 }

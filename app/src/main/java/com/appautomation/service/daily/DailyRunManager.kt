@@ -255,6 +255,8 @@ class DailyRunManager @Inject constructor(
         val s = _state.value
         if (s.phase != DailyRunState.Phase.PAUSED) return
         pauseRequested = false
+        // The operator fixed what paused the run (often the internet): give the AI a fresh chance.
+        aiBreaker = AiBreaker()
         AttentionAlarm.stop()
         _state.update { it.copy(phase = DailyRunState.Phase.RUNNING, stepLabel = "Melanjutkan", pauseReason = null) }
         job = scope.launch { runFrom(s.items, s.index) }
@@ -446,8 +448,7 @@ class DailyRunManager @Inject constructor(
         } catch (e: CancellationException) { throw e } catch (e: Exception) { true }
         statusRepository.markRunning(task, item.stage.name.lowercase())
 
-        val noRoom = RunPreflight.storageMessage(freeBytes(), item.stage)
-            ?.takeIf { item.stage == Stage.UPDATE || !launcher.isAppInstalled(task.packageName) }
+        val noRoom = RunPreflight.storageMessage(freeBytes(), item.stage, launcher.isAppInstalled(task.packageName))
         val result: StepResult = if (noRoom != null) {
             StepResult.Blocked(noRoom)
         } else if (service == null) {

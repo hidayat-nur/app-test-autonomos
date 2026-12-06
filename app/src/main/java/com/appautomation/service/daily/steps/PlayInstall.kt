@@ -25,23 +25,29 @@ internal suspend fun ensureInstalled(ctx: StepContext): StepResult? {
     if (ctx.isInstalled(pkg)) return null
     val optIn = optIn(ctx)
     installFromPlay(ctx)?.let { failed ->
-        // "Not on Play" is only final when the opt-in went through; otherwise the app is hidden by the opt-in problem.
         // Chrome signed out: no app can be opted in, so pause once instead of failing every task.
-        if (optIn?.reason == CHROME_SIGNED_OUT_REASON) return StepResult.Blocked("$CHROME_SIGNED_OUT_REASON — login di Chrome, lalu tekan Lanjutkan")
-        if (optIn != null && failed is StepResult.Failed) return failed.copy(reason = "${failed.reason} — opt-in: ${optIn.reason}", permanent = false)
+        if (optIn.problem?.reason == CHROME_SIGNED_OUT_REASON) return StepResult.Blocked("$CHROME_SIGNED_OUT_REASON — login di Chrome, lalu tekan Lanjutkan")
+        // "Not on Play" is only final when this phone was already a tester: right after joining (or a failed
+        // opt-in) Play needs minutes to show the app, so the sweep should try again (review Fase 1).
+        if (failed is StepResult.Failed && (optIn.problem != null || optIn.justJoined)) {
+            val why = optIn.problem?.let { "opt-in: ${it.reason}" } ?: "baru jadi tester, Play butuh beberapa menit"
+            return failed.copy(reason = "${failed.reason} — $why", permanent = false)
+        }
         return failed
     }
     // Installed. If opt-in needed the operator, surface that in the log but keep going.
-    if (optIn != null) Log.w(TAG, "opt-in needs manual for $pkg: ${optIn.reason}")
+    optIn.problem?.let { Log.w(TAG, "opt-in needs manual for $pkg: ${it.reason}") }
     return null
 }
 
-/** Returns a NeedsManual to report (non-blocking), or null when opted in / nothing to do. */
-internal suspend fun optIn(ctx: StepContext): StepResult.NeedsManual? {
+/** [problem]: what the operator must fix (non-blocking); [justJoined]: this run pressed "Become a tester". */
+internal class OptInResult(val problem: StepResult.NeedsManual? = null, val justJoined: Boolean = false)
+
+internal suspend fun optIn(ctx: StepContext): OptInResult {
     val url = ctx.task.acceptUrl
-    if (!UrlOpener.isValidHttpUrl(url)) return null
+    if (!UrlOpener.isValidHttpUrl(url)) return OptInResult()
     ctx.onStep("Membuka halaman tester")
-    if (!ctx.openUrlInChrome(url)) return StepResult.NeedsManual("opt-in", "Chrome tidak tersedia untuk membuka link tester")
+    if (!ctx.openUrlInChrome(url)) return OptInResult(StepResult.NeedsManual("opt-in", "Chrome tidak tersedia untuk membuka link tester"))
 
     val outcome = ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.CHROME) { s ->
         when {
@@ -52,15 +58,15 @@ internal suspend fun optIn(ctx: StepContext): StepResult.NeedsManual? {
         }
     }
     return when (outcome) {
-        "already" -> null
+        "already" -> OptInResult()
         "join" -> {
             ctx.onStep("Menjadi tester")
             ctx.screen.clickFirst(ButtonText.BECOME_TESTER, DailyRunTimings.BUTTON_APPEAR, ScreenActions.CHROME, contains = true)
             val ok = ctx.screen.awaitVisible(ButtonText.ALREADY_TESTER, DailyRunTimings.OPT_IN_RESULT, ScreenActions.CHROME, contains = true)
-            if (ok) null else StepResult.NeedsManual("opt-in", "Klik 'Become a tester' tidak terkonfirmasi")
+            if (ok) OptInResult(justJoined = true) else OptInResult(StepResult.NeedsManual("opt-in", "Klik 'Become a tester' tidak terkonfirmasi"), justJoined = true)
         }
-        "signin" -> StepResult.NeedsManual("opt-in", CHROME_SIGNED_OUT_REASON)
-        else -> StepResult.NeedsManual("opt-in", "Halaman tester tidak terbaca")
+        "signin" -> OptInResult(StepResult.NeedsManual("opt-in", CHROME_SIGNED_OUT_REASON))
+        else -> OptInResult(StepResult.NeedsManual("opt-in", "Halaman tester tidak terbaca"))
     }
 }
 

@@ -13,7 +13,6 @@ class AgentLoopPolicy(
 ) {
     companion object {
         const val MAX_REJECTS_IN_ROW = 3
-        private val CODE_FIELD = Regex("captcha|kode|code|verif|otp|=")
     }
 
     private var stepNo = 1
@@ -52,7 +51,7 @@ class AgentLoopPolicy(
         digest.interactive.size < 3 ||
             (lastExecuted && digest.hash == lastHash) || sameDigestCount >= 1 ||
             lastReject != null ||
-            digest.entries.any { it.editable && CODE_FIELD.containsMatchIn(it.label.lowercase()) }
+            digest.entries.any { it.editable && AgentGuard.CODE_FIELD.containsMatchIn(it.label.lowercase()) }
 
     fun guardState(hasScreenshot: Boolean) = AgentGuard.State(
         goal = goal, stepNo = stepNo, sameDigestCount = sameDigestCount, backsUsed = backsUsed,

@@ -13,6 +13,8 @@ object AgentGuard {
     const val MAX_BACKS = 2
     /** type_text is for captcha answers ("12", "k7x9"): short and never something that looks like a credential. */
     const val MAX_TYPE_TEXT = 8
+    /** Labels of captcha / one-time-code fields (also: when the screenshot is worth sending). */
+    val CODE_FIELD = Regex("captcha|kode|code|verif|otp|=")
 
     data class State(
         val goal: AgentGoal,
@@ -70,6 +72,9 @@ object AgentGuard {
                 if (e.password || looksLikePassword(e)) return Verdict.Reject("type_text tidak boleh ke field sandi")
                 if (action.text.length > MAX_TYPE_TEXT) return Verdict.Reject("type_text hanya untuk jawaban pendek (captcha)")
                 if (action.text.any { it == '@' || it == ' ' }) return Verdict.Reject("type_text bukan untuk email/kalimat")
+                // Google sign-in never fills a sign-up form (owner rule): only a captcha/code answer.
+                if (state.goal == AgentGoal.REGISTER && !CODE_FIELD.containsMatchIn(e.label.lowercase()))
+                    return Verdict.Reject("saat masuk Google, type_text hanya untuk kode/captcha")
                 Verdict.Allow
             }
             is AgentAction.Scroll -> Verdict.Allow

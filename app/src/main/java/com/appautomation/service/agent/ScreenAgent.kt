@@ -99,6 +99,8 @@ class ScreenAgent(
             }
             if (!scope.allows(current)) return fail("keluar dari app (sekarang: ${current ?: "?"})")
 
+            // Before the screenshot: no point capturing a screen no model will see.
+            breaker.kind?.let { return fail(breaker.reason ?: "AI dimatikan", it) }
             val obs = Observer.capture(screen, service, withImage = policy::wantsImage, inScope = scope::allows)
             if (!scope.allows(obs.screen.packageName)) return fail("keluar dari app (sekarang: ${obs.screen.packageName ?: "?"})")
             policy.onScreen(obs.digest.hash)
@@ -106,7 +108,6 @@ class ScreenAgent(
 
             val ctx = policy.context(req.appName, obs.digest.lines)
             req.onStep("$label: langkah ${ctx.stepNo}/${AgentGuard.MAX_STEPS}")
-            breaker.kind?.let { return fail(breaker.reason ?: "AI dimatikan", it) }
             val reply = try {
                 client.complete(AgentRequestBuilder.build(ctx, obs.imageJpegBase64)).also { breaker.onSuccess() }
             } catch (e: DeepSeekClient.QuotaException) {
