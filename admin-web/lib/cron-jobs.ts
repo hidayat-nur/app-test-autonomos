@@ -1,4 +1,4 @@
-import { getMasterApps, getTasksByDate, createTaskWithId, updateMasterApp, type MasterApp } from './firestore';
+import { getMasterApps, getTasksByDate, createTaskWithId, archiveWithDeleteTask, type MasterApp } from './firestore';
 import { pickRatingToPush, decideUninstall, type PlayCheck } from './auto-push';
 
 // Server-side jobs behind /api/cron/*. Both are safe to run twice: task ids are fixed per date.
@@ -39,7 +39,8 @@ export async function pushRating(date: string) {
 const CHECK_WORKERS = 8;
 
 async function checkPlayPage(app: MasterApp): Promise<PlayCheck> {
-    const url = `https://play.google.com/store/apps/details?id=${app.packageName}`;
+    // gl=ID: the cron runs outside Indonesia; see the store as the owner's laptop does.
+    const url = `https://play.google.com/store/apps/details?id=${app.packageName}&gl=ID`;
     try {
         const res = await fetch(url, {
             headers: { 'User-Agent': 'link-checker/1.0' },
@@ -52,8 +53,11 @@ async function checkPlayPage(app: MasterApp): Promise<PlayCheck> {
 }
 
 // link_checker.py on the "Copy URL Play Store" list, then uninstall every app whose Play page is public.
+// Apps due for rating today are left for tomorrow so the rating happens before the uninstall.
+// Only the Firestore steps are retried — the ~220 page checks run once.
 export async function uninstallPublic(date: string, dryRun: boolean) {
-    const apps = (await getMasterApps()).filter(a => a.status !== 'ARCHIVED' && a.packageName);
+    const apps = (await retryOnce('uninstall-public', getMasterApps))
+        .filter(a => a.status !== 'ARCHIVED' && a.packageName && a.rateDate !== date);
     const checks: PlayCheck[] = [];
     let next = 0;
     await Promise.all(Array.from({ length: CHECK_WORKERS }, async () => {
@@ -64,7 +68,7 @@ export async function uninstallPublic(date: string, dryRun: boolean) {
     const summary = {
         checked: checks.length,
         notFound: checks.filter(c => c.status === 404).length,
-        failed: checks.filter(c => c.status !== 200 && c.status !== 404).map(c => `${c.app.packageName} (${c.status})`),
+        failed: checks.filter(c => c.status !== 404 && !targets.includes(c.app)).map(c => `${c.app.packageName} (${c.status})`),
         public: targets.map(a => a.packageName!).sort(),
         abort: abort ?? null,
         dryRun,
@@ -72,8 +76,8 @@ export async function uninstallPublic(date: string, dryRun: boolean) {
     if (abort || dryRun) return { ...summary, uninstalled: 0 };
 
     for (const app of targets) {
-        await createTaskWithId(`delete-${date}-${app.id}`, { date, ...taskFields(app), taskType: 'DELETE_APP' });
-        await updateMasterApp(app.id!, { status: 'ARCHIVED' });
+        await retryOnce('uninstall-public', () => archiveWithDeleteTask(app.id!, `delete-${date}-${app.id}`,
+            { date, ...taskFields(app), taskType: 'DELETE_APP' }));
     }
     return { ...summary, uninstalled: targets.length };
 }

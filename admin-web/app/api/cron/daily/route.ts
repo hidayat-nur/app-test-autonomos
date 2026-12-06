@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const date = wibToday();
     const run = async <T,>(label: string, job: () => Promise<T>) => {
         try {
-            const result = await retryOnce(label, job);
+            const result = await job();
             console.log(`[${label}] ${date}:`, result);
             return result;
         } catch (e) {
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
             return { error: `${label} failed` };
         }
     };
-    const rating = await run('push-rating', () => pushRating(date));
+    const rating = await run('push-rating', () => retryOnce('push-rating', () => pushRating(date)));
     const uninstall = await run('uninstall-public', () => uninstallPublic(date, false));
     const failed = 'error' in rating || 'error' in uninstall;
     return NextResponse.json({ date, rating, uninstall }, { status: failed ? 500 : 200 });

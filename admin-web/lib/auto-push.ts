@@ -32,23 +32,27 @@ export interface PlayCheck {
 }
 
 // The public Play Store page exists — what link_checker.py reports as "OK".
+// Requires a real app page (name tag + package), not just any 200 from Google.
 export function isPublicPlayPage(check: PlayCheck): boolean {
     return check.status === 200 &&
         check.finalUrl.startsWith('https://play.google.com/store/apps/details') &&
-        !!check.app.packageName && check.body.includes(check.app.packageName);
+        !!check.app.packageName && check.body.includes(check.app.packageName) &&
+        check.body.includes('itemprop="name"');
 }
 
 const MAX_FAILED_SHARE = 0.1;   // more failures than this looks like Google blocking us
 const MAX_PUBLIC_SHARE = 0.25;  // far above the usual handful — likely not real app pages
+const MAX_PUBLIC_COUNT = 20;    // a normal day is under 10
 
 // Apps to uninstall, or an abort reason when the run looks unreliable (then nothing is uninstalled).
+// A 200 that isn't a real app page (consent, captcha) counts as a failure, not as "not public".
 export function decideUninstall(checks: PlayCheck[]): { targets: MasterApp[]; abort?: string } {
-    const failed = checks.filter(c => c.status !== 200 && c.status !== 404).length;
     const targets = checks.filter(isPublicPlayPage).map(c => c.app);
+    const failed = checks.filter(c => c.status !== 404 && !isPublicPlayPage(c)).length;
     if (failed > checks.length * MAX_FAILED_SHARE) {
         return { targets: [], abort: `${failed}/${checks.length} cek Play Store gagal` };
     }
-    if (targets.length > checks.length * MAX_PUBLIC_SHARE) {
+    if (targets.length > MAX_PUBLIC_COUNT || targets.length > checks.length * MAX_PUBLIC_SHARE) {
         return { targets: [], abort: `${targets.length}/${checks.length} app terbaca publik, tidak wajar` };
     }
     return { targets };

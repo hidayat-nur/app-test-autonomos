@@ -39,9 +39,12 @@ di-uninstall (task `DELETE_APP` hari ini + master jadi ARCHIVED, sama dengan tom
 ## Keputusan
 - Satu cron harian `/api/cron/daily` (14.00–14.59 WIB): dorong rating dulu, lalu uninstall.
 - Daftar = sama dengan tombol Copy URL: master bukan ARCHIVED/DELETED, punya packageName.
-- "Publik" = status 200, URL akhir tetap di halaman detail Play Store, dan isi halaman memuat package-nya.
-- Pengaman (uninstall dibatalkan total hari itu): ≥10% cek gagal/status aneh (tanda diblokir Google),
-  atau yang "publik" > 25% dari daftar (tanda halaman palsu/consent).
+- "Publik" = status 200, URL akhir tetap di halaman detail Play Store (`&gl=ID`), isi halaman memuat
+  package-nya dan tag nama app (`itemprop="name"`).
+- Pengaman (uninstall dibatalkan total hari itu): >10% cek gagal (status selain 404 yang bukan halaman app,
+  tanda diblokir Google), atau yang "publik" > 20 app / > 25% dari daftar.
+- App yang jadwal ratingnya hari ini tidak di-uninstall hari itu (rating dulu, uninstall besoknya).
+- Task DELETE_APP + master ARCHIVED ditulis dalam satu batch; hanya langkah Firestore yang di-retry.
 - Task id tetap `delete-<tanggal>-<masterId>` → aman bila terpanggil dua kali.
 - `?dryRun=1` = hanya daftar, tanpa menulis. Semua app OK di-uninstall (owner tidak mengecualikan).
 

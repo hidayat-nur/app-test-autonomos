@@ -56,7 +56,7 @@ test('manual push skips apps the cron already pushed for the target date', () =>
 
 const PLAY = 'https://play.google.com/store/apps/details?id=';
 const check = (pkg: string, status: number, over: Partial<PlayCheck> = {}): PlayCheck => ({
-    app: app({ id: pkg, packageName: pkg }), status, finalUrl: PLAY + pkg, body: status === 200 ? `<html>${pkg}</html>` : '', ...over,
+    app: app({ id: pkg, packageName: pkg }), status, finalUrl: PLAY + pkg, body: status === 200 ? `<html><h1 itemprop="name">App</h1>${pkg}</html>` : '', ...over,
 });
 
 test('public = 200 on the Play detail page that mentions the package', () => {
@@ -64,6 +64,7 @@ test('public = 200 on the Play detail page that mentions the package', () => {
     assert.equal(isPublicPlayPage(check('com.a', 404)), false);
     assert.equal(isPublicPlayPage(check('com.a', 200, { finalUrl: 'https://consent.google.com/x' })), false);
     assert.equal(isPublicPlayPage(check('com.a', 200, { body: '<html>other</html>' })), false);
+    assert.equal(isPublicPlayPage(check('com.a', 200, { body: '<a href="?id=com.a">not an app page</a>' })), false);
 });
 
 test('uninstalls the public apps on a normal run', () => {
@@ -85,4 +86,15 @@ test('aborts when an implausible share of apps reads as public', () => {
     const r = decideUninstall(checks);
     assert.deepEqual(r.targets, []);
     assert.match(r.abort!, /tidak wajar/);
+});
+
+test('a 200 that is not an app page counts as failed, so a consent wall aborts', () => {
+    const consent = (pkg: string) => check(pkg, 200, { body: '<html>consent</html>' });
+    const checks = [consent('com.a'), consent('com.b'), ...Array.from({ length: 8 }, (_, i) => check(`com.n${i}`, 404))];
+    assert.match(decideUninstall(checks).abort!, /gagal/);
+});
+
+test('aborts above the hard cap even when the share looks fine', () => {
+    const checks = [...Array.from({ length: 21 }, (_, i) => check(`com.p${i}`, 200)), ...Array.from({ length: 200 }, (_, i) => check(`com.n${i}`, 404))];
+    assert.match(decideUninstall(checks).abort!, /tidak wajar/);
 });

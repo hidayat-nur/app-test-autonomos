@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isCronAuthorized, retryOnce, uninstallPublic } from '@/lib/cron-jobs';
+import { isCronAuthorized, uninstallPublic } from '@/lib/cron-jobs';
 import { wibToday } from '@/lib/auto-push';
 
 export const maxDuration = 60;
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     const date = wibToday();
     const dryRun = new URL(request.url).searchParams.get('dryRun') === '1';
     try {
-        const result = await retryOnce('uninstall-public', () => uninstallPublic(date, dryRun));
+        const result = await uninstallPublic(date, dryRun); // retries its own Firestore steps
         console.log(`[uninstall-public] ${date}:`, result);
         return NextResponse.json({ date, ...result });
     } catch (e) {

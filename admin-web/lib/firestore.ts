@@ -118,6 +118,15 @@ export async function createTaskWithId(id: string, task: Omit<DailyTask, 'id' | 
     });
 }
 
+// Uninstall in one atomic write: the DELETE_APP task (fixed id) + master ARCHIVED, as the uninstall button does
+export async function archiveWithDeleteTask(masterId: string, taskId: string, task: Omit<DailyTask, 'id' | 'createdAt'>): Promise<void> {
+    const now = Date.now();
+    const batch = writeBatch(db);
+    batch.set(doc(db, COLLECTION_NAME, taskId), { ...task, createdAt: now });
+    batch.update(doc(db, MASTER_APPS_COLLECTION, masterId), { status: 'ARCHIVED', updatedAt: now });
+    await batch.commit();
+}
+
 // Update task
 export async function updateTask(id: string, task: Partial<DailyTask>): Promise<void> {
     const docRef = doc(db, COLLECTION_NAME, id);
