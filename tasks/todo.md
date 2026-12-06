@@ -18,7 +18,7 @@
 ## 1C — AI hemat & aman
 - [x] T10 proxy /api/ai/chat (OK owner sebelum deploy)
 - [x] T11 app memakai proxy, key keluar dari APK
-- [ ] T12 circuit breaker + kuota habis
+- [x] T12 circuit breaker + kuota habis
 - [ ] T13 AI sekali per task per hari
 - [ ] T14 screenshot hemat + cache prompt
 - [ ] ✔ Checkpoint 1C: cek perangkat, /review, APK dist/, owner rotasi key

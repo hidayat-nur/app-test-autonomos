@@ -79,7 +79,7 @@ class LoginStep : PipelineStep {
         )
         return when (outcome) {
             is ScreenAgent.Outcome.Success -> StepResult.Done(LoginState.DONE)
-            is ScreenAgent.Outcome.Failure -> StepResult.NeedsManual("login", agentReason(outcome.reason, outcome.steps), LoginState.NEEDS_MANUAL)
+            is ScreenAgent.Outcome.Failure -> agentFailure("login", outcome.kind, agentReason(outcome.reason, outcome.steps))
         }
     }
 

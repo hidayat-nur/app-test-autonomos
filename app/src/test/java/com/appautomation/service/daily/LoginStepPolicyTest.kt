@@ -3,6 +3,7 @@ package com.appautomation.service.daily
 import com.appautomation.domain.agent.FieldRole
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.daily.steps.LoginStep
+import com.appautomation.service.daily.steps.agentFailure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,16 @@ class LoginStepPolicyTest {
         assertTrue(com.appautomation.service.agent.ScreenAgent.inScope("com.google.android.gms", "com.a"))
         assertTrue(com.appautomation.service.agent.ScreenAgent.inScope("com.a", "com.a"))
         assertFalse(com.appautomation.service.agent.ScreenAgent.inScope("com.whatsapp", "com.a"))
+    }
+
+    @Test
+    fun `agent failure kinds - network is retryable, quota and giving up go to manual`() {
+        val net = agentFailure("login", com.appautomation.domain.agent.AgentFailureKind.NETWORK, "AI tidak terjangkau")
+        assertTrue(net is StepResult.Failed && !net.permanent)
+        val quota = agentFailure("login", com.appautomation.domain.agent.AgentFailureKind.QUOTA, "kuota AI hari ini habis")
+        assertTrue(quota is StepResult.NeedsManual && quota.reason.contains("kuota"))
+        val gaveUp = agentFailure("register", com.appautomation.domain.agent.AgentFailureKind.GAVE_UP, "x")
+        assertEquals(StepResult.NeedsManual("register", "x", LoginState.NEEDS_MANUAL), gaveUp)
     }
 
     @Test

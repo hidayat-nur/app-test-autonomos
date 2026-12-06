@@ -1,7 +1,10 @@
 package com.appautomation.service.daily.steps
 
+import com.appautomation.domain.agent.AgentFailureKind
+import com.appautomation.domain.daily.LoginState
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.StepContext
+import com.appautomation.service.daily.StepResult
 import kotlinx.coroutines.delay
 
 /**
@@ -21,4 +24,13 @@ internal suspend fun bringAppToFront(ctx: StepContext): String? {
     if (!inFront) return "App tidak muncul di depan (sekarang: ${ctx.screen.currentPackage() ?: "?"})"
     delay(DailyRunTimings.APP_SETTLE)
     return null
+}
+
+/**
+ * A screen-agent failure as a step result (spec Fase 1 §2.2): unreachable AI is a retryable failure
+ * (the sweep tries again); a used-up quota or a model that gave up is left to the operator.
+ */
+internal fun agentFailure(step: String, kind: AgentFailureKind, reason: String): StepResult = when (kind) {
+    AgentFailureKind.NETWORK -> StepResult.Failed(step, reason)
+    AgentFailureKind.QUOTA, AgentFailureKind.GAVE_UP -> StepResult.NeedsManual(step, reason, LoginState.NEEDS_MANUAL)
 }

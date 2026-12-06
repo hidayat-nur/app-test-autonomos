@@ -88,8 +88,7 @@ class RegisterStep : PipelineStep {
                 DoneOutcome.NO_ACCOUNT_NEEDED -> StepResult.Done()
                 else -> StepResult.Done(LoginState.DONE, outcome.googleAccount?.let { "$it (Google)" })
             }
-            is ScreenAgent.Outcome.Failure ->
-                StepResult.NeedsManual("register", agentReason(outcome.reason, outcome.steps), LoginState.NEEDS_MANUAL)
+            is ScreenAgent.Outcome.Failure -> agentFailure("register", outcome.kind, agentReason(outcome.reason, outcome.steps))
         }
     }
 }

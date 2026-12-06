@@ -2,6 +2,8 @@ package com.appautomation.service.agent
 
 import android.util.Log
 import com.appautomation.domain.agent.AgentAction
+import com.appautomation.domain.agent.AgentFailureKind
+import com.appautomation.domain.agent.AiBreaker
 import com.appautomation.domain.agent.AgentGoal
 import com.appautomation.domain.agent.AgentGuard
 import com.appautomation.domain.agent.AgentLoopPolicy
@@ -29,7 +31,9 @@ import java.io.IOException
 class ScreenAgent(
     private val client: DeepSeekClient,
     private val service: AutomationAccessibilityService,
-    private val screen: ScreenActions
+    private val screen: ScreenActions,
+    /** Shared by every agent of one run: once open, no more model calls this run. */
+    private val breaker: AiBreaker = AiBreaker()
 ) {
     companion object {
         private const val TAG = "ScreenAgent"
@@ -66,7 +70,10 @@ class ScreenAgent(
             val outcome: DoneOutcome, override val steps: Int, override val tokensIn: Int, override val tokensOut: Int,
             val typedRoles: Set<FieldRole> = emptySet(), val googleAccount: String? = null
         ) : Outcome()
-        data class Failure(val reason: String, override val steps: Int, override val tokensIn: Int, override val tokensOut: Int) : Outcome()
+        data class Failure(
+            val reason: String, override val steps: Int, override val tokensIn: Int, override val tokensOut: Int,
+            val kind: AgentFailureKind = AgentFailureKind.GAVE_UP
+        ) : Outcome()
     }
 
     suspend fun run(req: Request): Outcome {
@@ -80,7 +87,7 @@ class ScreenAgent(
         var systemDialogs = 0
         val typedRoles = HashSet<FieldRole>()
         var googleAccount: String? = null
-        fun fail(reason: String) = Outcome.Failure(reason, steps, tokensIn, tokensOut)
+        fun fail(reason: String, kind: AgentFailureKind = AgentFailureKind.GAVE_UP) = Outcome.Failure(reason, steps, tokensIn, tokensOut, kind)
 
         while (true) {
             val current = screen.currentPackage()
@@ -99,11 +106,16 @@ class ScreenAgent(
 
             val ctx = policy.context(req.appName, obs.digest.lines)
             req.onStep("$label: langkah ${ctx.stepNo}/${AgentGuard.MAX_STEPS}")
+            breaker.kind?.let { return fail(breaker.reason ?: "AI dimatikan", it) }
             val reply = try {
-                client.complete(AgentRequestBuilder.build(ctx, obs.imageJpegBase64))
+                client.complete(AgentRequestBuilder.build(ctx, obs.imageJpegBase64)).also { breaker.onSuccess() }
+            } catch (e: DeepSeekClient.QuotaException) {
+                breaker.onFailure(quota = true)
+                return fail(breaker.reason ?: "kuota AI hari ini habis", AgentFailureKind.QUOTA)
             } catch (e: IOException) {
                 Log.w(TAG, "model call failed", e)
-                return fail("AI tidak terjangkau: ${e.message?.take(80) ?: "jaringan"}")
+                breaker.onFailure(quota = false)
+                return fail("AI tidak terjangkau: ${e.message?.take(80) ?: "jaringan"}", AgentFailureKind.NETWORK)
             }
             steps++
             tokensIn += reply.tokensIn

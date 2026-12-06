@@ -17,6 +17,7 @@ import com.appautomation.data.repository.AgentStepRepository
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.RegisterProfileStore
 import com.appautomation.data.repository.TaskStatusRepository
+import com.appautomation.domain.agent.AiBreaker
 import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.LoginState
 import com.appautomation.domain.daily.PlannedItem
@@ -133,6 +134,8 @@ class DailyRunManager @Inject constructor(
     private var runOnly: Set<String>? = null
     private var sweepDone = false
     private var screenLock: PowerManager.WakeLock? = null
+    /** One per run: AI off for the rest of the run after repeated outages or a used-up quota. */
+    private var aiBreaker = AiBreaker()
 
     /** Plan from Firestore + Room + PackageManager, then run. Safe to call from the main thread. */
     /** [includePermanent]: the operator retries one task by hand, so a permanent failure runs too. */
@@ -161,6 +164,7 @@ class DailyRunManager @Inject constructor(
         runToggles = toggles
         runOnly = onlyTaskIds
         sweepDone = false
+        aiBreaker = AiBreaker()
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -194,6 +198,7 @@ class DailyRunManager @Inject constructor(
         pauseRequested = false
         runOnly = setOf(taskId)
         sweepDone = true   // a debug re-run is exactly one task
+        aiBreaker = AiBreaker()
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -229,6 +234,7 @@ class DailyRunManager @Inject constructor(
         runToggles = StageToggles()
         runOnly = items.map { it.task.id }.toSet()
         sweepDone = true
+        aiBreaker = AiBreaker()
         _state.value = DailyRunState(
             phase = DailyRunState.Phase.STARTING, date = date, items = items,
             startedAt = System.currentTimeMillis(), stepStartedAt = System.currentTimeMillis()
@@ -450,7 +456,7 @@ class DailyRunManager @Inject constructor(
                 isInstalled = launcher::isAppInstalled,
                 openUrlInChrome = ::openInChrome,
                 onStep = { label -> _state.update { it.copy(stepLabel = label, stepStartedAt = System.currentTimeMillis()) } },
-                agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen) }) else null,
+                agentFactory = if (deepSeek.isConfigured) ({ ScreenAgent(deepSeek, service, screen, aiBreaker) }) else null,
                 onAgentStep = { goal, step ->
                     // Never swallow a Stop: the agent must not act after the run was cancelled (review fase 2 #5).
                     try { agentSteps.log(task, goal, step) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w(TAG, "agent step log", e) }
