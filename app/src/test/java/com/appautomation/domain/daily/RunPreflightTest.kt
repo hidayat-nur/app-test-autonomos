@@ -18,6 +18,18 @@ class RunPreflightTest {
         assertEquals(RunPreflight.Blocker.SCREEN_LOCKED, RunPreflight.blocker(ok().copy(keyguardLocked = true)))
     }
 
+    @Test fun `a phone call blocks, before the network check`() =
+        assertEquals(RunPreflight.Blocker.IN_CALL, RunPreflight.blocker(ok().copy(inCall = true, online = false)))
+
+    @Test fun `free storage under the limit blocks install and update only`() {
+        val low = 400L * 1024 * 1024
+        assertEquals(true, RunPreflight.storageMessage(low, Stage.INSTALL)?.contains("Lanjutkan"))
+        assertEquals(true, RunPreflight.storageMessage(low, Stage.UPDATE) != null)
+        assertNull(RunPreflight.storageMessage(low, Stage.RATE))
+        assertNull(RunPreflight.storageMessage(low, Stage.UNINSTALL))
+        assertNull(RunPreflight.storageMessage(2L * 1024 * 1024 * 1024, Stage.INSTALL))
+    }
+
     @Test fun `offline blocks`() = assertEquals(RunPreflight.Blocker.OFFLINE, RunPreflight.blocker(ok().copy(online = false)))
 
     @Test fun `every blocker has an operator-facing instruction`() {

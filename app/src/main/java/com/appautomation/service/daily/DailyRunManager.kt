@@ -2,7 +2,10 @@ package com.appautomation.service.daily
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.os.Environment
+import android.os.StatFs
 import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.content.Intent
@@ -356,21 +359,37 @@ class DailyRunManager @Inject constructor(
         keepScreenOn()
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val deadline = System.currentTimeMillis() + DailyRunTimings.OFFLINE_WAIT
+        val started = System.currentTimeMillis()
         while (true) {
             val blocker = RunPreflight.blocker(
                 RunPreflight.Checks(
                     accessibilityOn = AutomationAccessibilityService.getInstance() != null,
                     screenOn = pm.isInteractive,
                     keyguardLocked = km.isKeyguardLocked,
-                    online = isOnline()
+                    online = isOnline(),
+                    inCall = inCall()
                 )
             )
-            if (blocker != RunPreflight.Blocker.OFFLINE || System.currentTimeMillis() > deadline) return blocker
-            _state.update { it.copy(stepLabel = "Menunggu internet…") }
+            val waited = System.currentTimeMillis() - started
+            when {
+                blocker == RunPreflight.Blocker.OFFLINE && waited < DailyRunTimings.OFFLINE_WAIT ->
+                    _state.update { it.copy(stepLabel = "Menunggu internet…") }
+                blocker == RunPreflight.Blocker.IN_CALL && waited < DailyRunTimings.CALL_WAIT ->
+                    _state.update { it.copy(stepLabel = "Menunggu telepon selesai…") }
+                else -> return blocker
+            }
             delay(5_000)
         }
     }
+
+    /** Ringing, a phone call or a VoIP call (WhatsApp): taps would land in the call screen. */
+    private fun inCall(): Boolean = try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE
+    } catch (e: Exception) { false }
+
+    /** Free bytes on the data partition, where Play installs apps. */
+    private fun freeBytes(): Long = try { StatFs(Environment.getDataDirectory().path).availableBytes } catch (e: Exception) { Long.MAX_VALUE }
 
     private fun isOnline(): Boolean = try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -416,7 +435,11 @@ class DailyRunManager @Inject constructor(
         }
         statusRepository.markRunning(task, item.stage.name.lowercase())
 
-        val result: StepResult = if (service == null) {
+        val noRoom = RunPreflight.storageMessage(freeBytes(), item.stage)
+            ?.takeIf { item.stage == Stage.UPDATE || !launcher.isAppInstalled(task.packageName) }
+        val result: StepResult = if (noRoom != null) {
+            StepResult.Blocked(noRoom)
+        } else if (service == null) {
             StepResult.Failed(item.stage.name.lowercase(), "Accessibility service mati di tengah jalan")
         } else {
             val screen = ScreenActions(service)

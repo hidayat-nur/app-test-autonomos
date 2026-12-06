@@ -7,13 +7,17 @@ package com.appautomation.domain.daily
  */
 object RunPreflight {
 
-    data class Checks(val accessibilityOn: Boolean, val screenOn: Boolean, val keyguardLocked: Boolean, val online: Boolean)
+    data class Checks(val accessibilityOn: Boolean, val screenOn: Boolean, val keyguardLocked: Boolean, val online: Boolean, val inCall: Boolean = false)
 
-    enum class Blocker { ACCESSIBILITY_OFF, SCREEN_LOCKED, OFFLINE }
+    enum class Blocker { ACCESSIBILITY_OFF, SCREEN_LOCKED, IN_CALL, OFFLINE }
+
+    /** Below this, Play downloads stall for minutes and then fail (spec Fase 1 §2.2). */
+    const val MIN_FREE_BYTES = 500L * 1024 * 1024
 
     fun blocker(c: Checks): Blocker? = when {
         !c.accessibilityOn -> Blocker.ACCESSIBILITY_OFF
         !c.screenOn || c.keyguardLocked -> Blocker.SCREEN_LOCKED
+        c.inCall -> Blocker.IN_CALL
         !c.online -> Blocker.OFFLINE
         else -> null
     }
@@ -21,6 +25,14 @@ object RunPreflight {
     fun message(b: Blocker): String = when (b) {
         Blocker.ACCESSIBILITY_OFF -> "Accessibility mati — aktifkan di Izin, lalu tekan Lanjutkan"
         Blocker.SCREEN_LOCKED -> "Layar terkunci — buka kunci HP, lalu tekan Lanjutkan"
+        Blocker.IN_CALL -> "Ada panggilan telepon — selesaikan, lalu tekan Lanjutkan"
         Blocker.OFFLINE -> "Tidak ada internet — sambungkan, lalu tekan Lanjutkan"
+    }
+
+    /** Pause reason when an install/update would not fit, else null. Other stages need no space. */
+    fun storageMessage(freeBytes: Long, stage: Stage): String? {
+        if (stage != Stage.INSTALL && stage != Stage.UPDATE) return null
+        if (freeBytes >= MIN_FREE_BYTES) return null
+        return "Memori HP tinggal ${freeBytes / (1024 * 1024)} MB — kosongkan minimal ${MIN_FREE_BYTES / (1024 * 1024)} MB, lalu tekan Lanjutkan"
     }
 }

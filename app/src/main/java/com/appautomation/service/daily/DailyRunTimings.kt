@@ -17,6 +17,7 @@ object DailyRunTimings {
     const val AFTER_CLICK = 1_000L
     const val BUTTON_APPEAR = 3_000L         // a button we just saw should be clickable within this
     const val TASK_MAX = 12 * 60_000L        // hard cap per task (install/update 4 min + login AI)
+    const val CALL_WAIT = 120_000L          // a phone call usually ends: wait before pausing the run
     const val OFFLINE_WAIT = 60_000L         // wait this long for the network before pausing the run
     const val SCREEN_LOCK_MAX = 3 * 60 * 60_000L // screen kept on at most this long per run segment
     const val AGENT_SETTLE = 800L            // screen agent: animation pause once the screen has changed
