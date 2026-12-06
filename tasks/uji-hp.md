@@ -121,3 +121,15 @@ APK: `dist/AppAutomation-v1.9.0.apk` (database naik ke v4, data lama tetap). Isi
 - [ ] MULAI kedua di hari yang sama → tidak ada baris AI baru untuk app yang tadi "Perlu manual".
 - [ ] Logcat `RegisterStep` per app: label tombol yang terbaca (cek tombol login yang "tidak terlihat").
 Sudah dicek di emulator: Settings → Selesai; app macet → Gagal; memori 343 MB → jeda; migrasi v3→v4; APK rilis terbuka.
+
+## Fase 2 — v1.10.0 (7 Des 2026) — tampilan kecil
+APK: `dist/AppAutomation-v1.10.0.apk` (versionCode 12, data lama tetap). Screenshot emulator: `dist/screens-v1.10.0/`.
+- [ ] MULAI: di bawah strip charger ada baris "Chrome & Play Store login akun tester HP ini".
+- [ ] Saat jalan: lingkaran menyebut `<tahap> · <nama app>` + `3/12`; di bawahnya "Berikutnya: <app>" (Test juga).
+- [ ] Saat jalan: kartu task tanpa tombol; setelah selesai/berhenti tombol kembali.
+- [ ] Dijeda otomatis (mis. internet mati): alasan penuh di strip kuning di atas Lanjutkan; jeda manual tanpa strip.
+- [ ] Notifikasi: "Otomasi berjalan", tombol Jeda/Lanjut/Hentikan tanpa emoji; gelembung pakai ikon, bukan emoji.
+- [ ] HP kecil / font besar: tombol kartu turun baris, judul "Kemarin" tidak terpotong.
+Sudah dicek di emulator (360 dp font 1.3 gelap + 411 dp font 1.0 terang): jeda, nama panjang 2 baris, kartu 3 tombol
+membungkus, kartu tanpa tombol saat jalan, judul tanggal; APK rilis terbuka. Notifikasi belum dilihat langsung (jalur uji debug
+tidak menyalakan service) → cek di HP tim.
