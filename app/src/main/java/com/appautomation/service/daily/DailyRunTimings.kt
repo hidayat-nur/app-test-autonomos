@@ -10,6 +10,7 @@ object DailyRunTimings {
     const val UPDATE_COMPLETE = 4 * 60_000L
     const val APP_LAUNCH = 10_000L           // app comes to the foreground
     const val APP_SETTLE = 3_000L            // splash / first frame
+    const val ACCOUNT_SCREEN = 6_000L        // late sign-in/onboarding buttons after the splash (Play Store, 6 Des)
     const val LOGIN_SUBMIT = 10_000L         // password field disappears after submit
     const val RATING_PAGE_LOAD = 4_000L      // existing rating flow's wait
     const val BETWEEN_TASKS = 1_200L

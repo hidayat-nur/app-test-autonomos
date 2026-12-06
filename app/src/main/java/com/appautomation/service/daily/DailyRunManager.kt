@@ -175,6 +175,15 @@ class DailyRunManager @Inject constructor(
         if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
         val task = withTimeoutOrNull(FIRESTORE_TIMEOUT) { taskRepository.getTasksByDate(date).first() }?.firstOrNull { it.id == taskId }
             ?: return StartResult.Error("Task $taskId tidak ada di $date")
+        return startSingleForDebug(task)
+    }
+
+    /** Debug builds only: run a task that is not in Firestore (emulator checks, see DebugRunReceiver). */
+    suspend fun startSingleForDebug(task: DailyTask): StartResult {
+        if (_state.value.isActive) return StartResult.Busy
+        if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
+        val date = task.date
+        val taskId = task.id
         val stage = DailyRunPlanner.stageOf(task.taskType) ?: return StartResult.NothingToDo
         if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
         val items = listOf(PlannedItem(task, stage))

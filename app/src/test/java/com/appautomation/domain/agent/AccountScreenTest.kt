@@ -29,6 +29,15 @@ class AccountScreenTest {
         assertTrue(AccountScreen.asksForAccount(listOf(button(1, "Buat Akun Baru"))))
     }
 
+    @Test fun `a sign-in Button not flagged clickable still asks for an account`() {
+        // Play Store without an account (emulator, 6 Des): Button "Sign in" with clickable=false.
+        val nodes = listOf(
+            label(1, "Sign in to find the latest Android apps, games, movies, music, & more"),
+            NodeSnapshot(2, 0, text = "Sign in", className = "android.widget.Button", bounds = Bounds(380, 1570, 700, 1665))
+        )
+        assertTrue(AccountScreen.asksForAccount(nodes))
+    }
+
     @Test fun `a plain home screen does not`() {
         assertFalse(AccountScreen.asksForAccount(listOf(label(1, "Selamat pagi"), button(2, "Mulai belajar"), button(3, "Beranda"))))
     }

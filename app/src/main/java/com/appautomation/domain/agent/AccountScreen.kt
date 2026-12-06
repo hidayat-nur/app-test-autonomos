@@ -14,8 +14,12 @@ object AccountScreen {
     val REGISTER = setOf("daftar", "register", "sign up", "signup", "buat akun", "create account", "daftar sekarang",
         "daftar gratis", "get started with google", "registrasi")
 
+    private val BUTTON_LABELS = ButtonText.LOGIN_ENTRY + REGISTER
+
     fun asksForAccount(nodes: List<NodeSnapshot>): Boolean {
         if (LoginFormHeuristics.classify(nodes) != LoginScreen.Unknown) return true
+        // Some apps (Play Store, 6 Des) expose their "Sign in" Button without the clickable flag.
+        if (nodes.any { it.isVisible && it.className?.endsWith("Button") == true && it.label in BUTTON_LABELS }) return true
         return ButtonText.findClickable(nodes, REGISTER, contains = true, maxHops = 2)?.let { btn ->
             // "Daftar isi" / "Daftar pelajaran" are lists, not sign-up: the label must start with the keyword phrase.
             val label = btn.label.ifEmpty { nodes.firstOrNull { it.parentId == btn.id && it.label.isNotEmpty() }?.label.orEmpty() }
