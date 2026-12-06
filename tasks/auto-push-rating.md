@@ -26,3 +26,26 @@ Notifikasi ke owner, otomatisasi uninstall, jam presisi (butuh Pro / Hermes).
 ## Verifikasi
 - Test logika lolos; build + lint lolos.
 - Tanpa/dengan secret salah → 401. Dengan secret → JSON `{date, pushed, alreadyPushed}`; panggil kedua kali → pushed 0.
+
+---
+
+# Spec 2: Uninstall otomatis app yang sudah publik (2026-12-06)
+
+## Objective
+Menggantikan alur manual: Copy URL Play Store → `link-checker/link_checker.py` → app yang "OK"
+di-uninstall (task `DELETE_APP` hari ini + master jadi ARCHIVED, sama dengan tombol uninstall).
+`link_checker.py` hanya GET halaman publik Play Store tanpa login, jadi bisa jalan di server.
+
+## Keputusan
+- Satu cron harian `/api/cron/daily` (14.00–14.59 WIB): dorong rating dulu, lalu uninstall.
+- Daftar = sama dengan tombol Copy URL: master bukan ARCHIVED/DELETED, punya packageName.
+- "Publik" = status 200, URL akhir tetap di halaman detail Play Store, dan isi halaman memuat package-nya.
+- Pengaman (uninstall dibatalkan total hari itu): ≥10% cek gagal/status aneh (tanda diblokir Google),
+  atau yang "publik" > 25% dari daftar (tanda halaman palsu/consent).
+- Task id tetap `delete-<tanggal>-<masterId>` → aman bila terpanggil dua kali.
+- `?dryRun=1` = hanya daftar, tanpa menulis. Semua app OK di-uninstall (owner tidak mengecualikan).
+
+## Plan
+5. Logika murni `isPublicPlayPage` + `decideUninstall` + test.
+6. `lib/cron-jobs.ts` (pushRating, uninstallPublic) + route `uninstall-public` & `daily`; vercel.json → daily.
+7. Deploy → dry run di Vercel, bandingkan dengan `link_checker.py` lokal → kalau sama, jalankan sungguhan untuk hari ini.
