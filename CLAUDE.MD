@@ -28,7 +28,7 @@
 - **Naming**: `PascalCase` for Widgets/Classes, `camelCase` for variables/functions.
 - **State**: Use `StateFlow` and `collectAsStateWithLifecycle()` in Compose.
 - **Dependency**: Always inject via Hilt; avoid manual instantiation of Managers/Repositories.
-- **Resources**: Use `stringResource()` for all text (i18n ready).
+- **Text**: The app is Indonesian-only — Indonesian UI text may be written inline; `stringResource()` is optional (owner decision 2026-12-06).
 
 ---
 
