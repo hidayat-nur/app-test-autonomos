@@ -29,10 +29,14 @@ class RegisterStep : PipelineStep {
     companion object {
         private const val TAG = "RegisterStep"
         private const val ONBOARDING_TAPS = 3
+        private const val TWA_NOTE = "App web (tampil di Chrome) — akun tidak dicek otomatis"
         fun agentReason(reason: String, steps: Int): String = "Masuk Google AI: $steps langkah, berhenti: $reason"
     }
 
     override suspend fun run(ctx: StepContext): StepResult {
+        // A web app (TWA) runs inside Chrome, so "is the app in front?" can never hold: installed is all
+        // we can check, as before v1.9 (PPHTGD/AUFPOS, A71 29 Nov).
+        if (ctx.launcher.isTrustedWebApp(ctx.task.packageName)) return StepResult.Done(note = TWA_NOTE)
         ctx.onStep("Membuka app")
         // An app that does not open was never checked: a retryable failure, not a silent "Selesai".
         bringAppToFront(ctx)?.let { reason -> return StepResult.Failed("register", reason) }
