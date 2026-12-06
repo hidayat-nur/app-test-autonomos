@@ -2,6 +2,7 @@ package com.appautomation.service.daily.steps
 
 import android.util.Log
 import com.appautomation.domain.daily.ButtonText
+import com.appautomation.domain.daily.PlayPageVerdict
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.ScreenActions
 import com.appautomation.service.daily.StepContext
@@ -12,7 +13,6 @@ import kotlinx.coroutines.delay
 private const val TAG = "PlayInstall"
 private const val PLAY_STORE_PKG = "com.android.vending"
 internal const val AGE_VERIFICATION_REASON = "Akun Google di HP ini perlu verifikasi usia (sekali, oleh pemilik akun di g.co/play/verifyage)"
-private val NOT_AVAILABLE = setOf("item not found", "not available", "tidak tersedia", "tidak ditemukan", "isn't available", "can't find")
 
 /**
  * Make sure the task's app is installed: opt in on the testing page (non-blocking), then Install on
@@ -23,7 +23,11 @@ internal suspend fun ensureInstalled(ctx: StepContext): StepResult? {
     val pkg = ctx.task.packageName
     if (ctx.isInstalled(pkg)) return null
     val optIn = optIn(ctx)
-    installFromPlay(ctx)?.let { return it }
+    installFromPlay(ctx)?.let { failed ->
+        // "Not on Play" is only final when the opt-in went through; otherwise the app is hidden by the opt-in problem.
+        if (optIn != null && failed is StepResult.Failed) return failed.copy(reason = "${failed.reason} — opt-in: ${optIn.reason}", permanent = false)
+        return failed
+    }
     // Installed. If opt-in needed the operator, surface that in the log but keep going.
     if (optIn != null) Log.w(TAG, "opt-in needs manual for $pkg: ${optIn.reason}")
     return null
@@ -63,17 +67,11 @@ internal suspend fun installFromPlay(ctx: StepContext): StepResult? {
     ctx.onStep("Membuka Play Store")
     if (!ctx.launcher.openInPlayStore(pkg)) return StepResult.Failed("install", "Play Store tidak bisa dibuka")
 
-    val found = ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.PLAY_STORE) { s ->
-        when {
-            ButtonText.findClickable(s.nodes, ButtonText.INSTALL) != null -> "install"
-            ButtonText.anyVisible(s.nodes, NOT_AVAILABLE, contains = true) -> "missing"
-            ButtonText.findClickable(s.nodes, ButtonText.OPEN) != null -> "open"
-            else -> null
-        }
-    }
-    when (found) {
-        "missing" -> return StepResult.Failed("install", "App tidak tersedia di Play Store (belum opt-in atau belum publish)")
-        "open" -> { if (ctx.isInstalled(pkg)) return null }
+    when (ctx.screen.await(DailyRunTimings.PAGE_LOAD, ScreenActions.PLAY_STORE) { s -> PlayPageVerdict.of(s.nodes) }) {
+        PlayPageVerdict.INCOMPATIBLE -> return StepResult.Failed("install", "HP ini tidak kompatibel dengan app ini (kata Play Store)", permanent = true)
+        PlayPageVerdict.MISSING -> return StepResult.Failed("install", "App tidak tersedia di Play Store (belum opt-in atau belum publish)", permanent = true)
+        PlayPageVerdict.OPEN -> { if (ctx.isInstalled(pkg)) return null }
+        PlayPageVerdict.INSTALL -> {}
         null -> return StepResult.Failed("install", "Tombol Install tidak ditemukan di Play Store")
     }
     ctx.onStep("Menekan Install")
