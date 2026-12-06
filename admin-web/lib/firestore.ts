@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction, getAggregateFromServer, sum, increment } from 'firebase/firestore';
 import { quotaVerdict, type QuotaVerdict } from './ai-proxy';
 import { addDays } from './utils';
 import firebaseConfig from './firebase-config';
@@ -431,22 +431,29 @@ export async function deleteOperationalCost(id: string): Promise<void> {
 }
 
 // ============ AI PROXY USAGE ============
-// One doc per WIB day: { total, devices: { <deviceId>: count } }. Read by nobody but the proxy.
+// One doc per phone per WIB day ({ date, device, count }) so phones never contend on one document;
+// the all-phones total is a sum() aggregation over the day (a soft cap, a race costs at most a few calls).
 
 const AI_USAGE_COLLECTION = 'ai_usage';
 
 /** Counts one AI call for [deviceId] on [date] when the quota allows it; the verdict says which limit was hit. */
 export async function reserveAiCall(date: string, deviceId: string, limits: { perDevice: number; total: number }): Promise<QuotaVerdict> {
-    const ref = doc(db, AI_USAGE_COLLECTION, date);
+    const totalSnap = await getAggregateFromServer(
+        query(collection(db, AI_USAGE_COLLECTION), where('date', '==', date)),
+        { total: sum('count') }
+    );
+    const total = totalSnap.data().total ?? 0;
+    const ref = doc(db, AI_USAGE_COLLECTION, `${date}_${deviceId}`);
     return runTransaction(db, async tx => {
         const snap = await tx.get(ref);
-        const data = snap.exists() ? snap.data() : {};
-        const devices = (data.devices ?? {}) as Record<string, number>;
-        const used = { device: devices[deviceId] ?? 0, total: (data.total as number | undefined) ?? 0 };
-        const verdict = quotaVerdict(used, limits);
-        if (verdict === 'ok') {
-            tx.set(ref, { total: used.total + 1, devices: { ...devices, [deviceId]: used.device + 1 }, updatedAt: Date.now() });
-        }
+        const device = snap.exists() ? (snap.data().count as number) ?? 0 : 0;
+        const verdict = quotaVerdict({ device, total }, limits);
+        if (verdict === 'ok') tx.set(ref, { date, device: deviceId, count: device + 1, updatedAt: Date.now() });
         return verdict;
     });
+}
+
+/** Gives back a call DeepSeek did not bill (error, its own rate limit, network). */
+export async function refundAiCall(date: string, deviceId: string): Promise<void> {
+    await updateDoc(doc(db, AI_USAGE_COLLECTION, `${date}_${deviceId}`), { count: increment(-1), updatedAt: Date.now() });
 }

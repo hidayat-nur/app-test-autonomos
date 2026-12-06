@@ -6,6 +6,30 @@ import { timingSafeEqual } from 'node:crypto';
 export const MODEL = 'deepseek-flash';
 export const MAX_TOKENS_CAP = 300;
 const MAX_MESSAGES = 40;
+/** Per text part: the app's system prompt is ~3k chars, a 60-node screen ~4k. */
+export const MAX_TEXT = 20_000;
+/** Per screenshot data URL: the app sends a 540 px JPEG (~100k chars of base64). */
+export const MAX_IMAGE = 300_000;
+/** Whole request body, checked before parsing. */
+export const MAX_BODY = 400_000;
+const ROLES = new Set(['system', 'user', 'assistant']);
+
+/** Counts images; false when a part is not plain text or a small JPEG/PNG data URL. */
+function validContent(content: unknown, images: { n: number }): boolean {
+    if (typeof content === 'string') return content.length <= MAX_TEXT;
+    if (!Array.isArray(content)) return false;
+    return content.every(part => {
+        if (!part || typeof part !== 'object') return false;
+        const p = part as { type?: unknown; text?: unknown; image_url?: { url?: unknown } };
+        if (p.type === 'text') return typeof p.text === 'string' && p.text.length <= MAX_TEXT;
+        if (p.type === 'image_url') {
+            const url = p.image_url?.url;
+            images.n++;
+            return typeof url === 'string' && url.startsWith('data:image/') && url.length <= MAX_IMAGE;
+        }
+        return false;
+    });
+}
 
 export type QuotaVerdict = 'ok' | 'device' | 'total';
 
@@ -26,6 +50,12 @@ export function sanitizeChatBody(input: unknown): Record<string, unknown> | null
     if (!input || typeof input !== 'object') return null;
     const b = input as Record<string, unknown>;
     if (!Array.isArray(b.messages) || b.messages.length === 0 || b.messages.length > MAX_MESSAGES) return null;
+    const images = { n: 0 };
+    const shaped = b.messages.every(m => {
+        const msg = m as { role?: unknown; content?: unknown } | null;
+        return !!msg && typeof msg.role === 'string' && ROLES.has(msg.role) && validContent(msg.content, images);
+    });
+    if (!shaped || images.n > 1) return null;
     const asked = typeof b.max_tokens === 'number' && b.max_tokens > 0 ? b.max_tokens : MAX_TOKENS_CAP;
     const out: Record<string, unknown> = {
         model: MODEL,
@@ -43,4 +73,9 @@ export function quotaVerdict(used: { device: number; total: number }, limits: { 
     if (used.device >= limits.perDevice) return 'device';
     if (used.total >= limits.total) return 'total';
     return 'ok';
+}
+
+/** DeepSeek does not bill a call that errored or was rate-limited (or never arrived): give the quota back. */
+export function isUpstreamUnbilled(status: number | null): boolean {
+    return status === null || status === 429 || status >= 500;
 }

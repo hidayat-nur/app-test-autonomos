@@ -65,4 +65,15 @@ class DeepSeekClientTest {
         assertEquals(false, DeepSeekClient("https://x", "", { "d" }).isConfigured)
         assertEquals(true, DeepSeekClient("https://x", "tok", { "d" }).isConfigured)
     }
+
+    // Review Fase 1: a 5xx from the proxy already reached DeepSeek or was refused on purpose; retrying pays twice.
+    @Test fun `a 5xx from the proxy is not retried`() = runBlocking {
+        val url = serve(503, """{"error":"not configured"}""")   // one-shot server: a retry would hang/fail differently
+        try {
+            DeepSeekClient(url, "tok", { "dev-12345678" }).complete(JsonObject())
+            fail("expected ApiException")
+        } catch (e: DeepSeekClient.ApiException) {
+            assertEquals(503, e.status)
+        }
+    }
 }

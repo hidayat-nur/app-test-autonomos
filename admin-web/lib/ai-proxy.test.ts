@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAppAuthorized, isValidDeviceId, sanitizeChatBody, quotaVerdict, MAX_TOKENS_CAP, MODEL } from './ai-proxy.ts';
+import { isAppAuthorized, isValidDeviceId, sanitizeChatBody, quotaVerdict, isUpstreamUnbilled, MAX_TOKENS_CAP, MODEL, MAX_TEXT, MAX_IMAGE } from './ai-proxy.ts';
 
 const req = (headers: Record<string, string>) => new Request('https://x/api/ai/chat', { method: 'POST', headers });
 
@@ -48,4 +48,25 @@ test('quota: per device first, then the total', () => {
     assert.equal(quotaVerdict({ device: 299, total: 10 }, limits), 'ok');
     assert.equal(quotaVerdict({ device: 300, total: 10 }, limits), 'device');
     assert.equal(quotaVerdict({ device: 5, total: 3000 }, limits), 'total');
+});
+
+// Review Fase 1: the token ships in the APK, so the body must not be a way to burn tokens.
+test('message shapes: roles, text length, images', () => {
+    const ok = (messages: unknown[]) => sanitizeChatBody({ messages }) !== null;
+    const img = (len: number) => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + 'A'.repeat(len) } });
+    assert.equal(ok([{ role: 'system', content: 'x' }, { role: 'user', content: [{ type: 'text', text: 'y' }, img(1000)] }]), true);
+    assert.equal(ok([{ role: 'tool', content: 'x' }]), false);
+    assert.equal(ok([{ role: 'user', content: 'x'.repeat(MAX_TEXT + 1) }]), false);
+    assert.equal(ok([{ role: 'user', content: [img(MAX_IMAGE + 1)] }]), false);
+    assert.equal(ok([{ role: 'user', content: [img(10), img(10)] }]), false);   // one screenshot per call
+    assert.equal(ok([{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'https://evil/x.png' } }] }]), false);
+    assert.equal(ok([{ role: 'user', content: 42 }]), false);
+});
+
+test('a failed upstream call is not billed, so its quota is given back', () => {
+    assert.equal(isUpstreamUnbilled(500), true);
+    assert.equal(isUpstreamUnbilled(429), true);
+    assert.equal(isUpstreamUnbilled(null), true);   // network error
+    assert.equal(isUpstreamUnbilled(200), false);
+    assert.equal(isUpstreamUnbilled(400), false);
 });

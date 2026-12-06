@@ -12,13 +12,15 @@ import java.net.URL
  * Minimal OpenAI-compatible chat client for DeepSeek (plain JVM, so it runs in unit tests). Since
  * Fase 1 it talks to the admin-web proxy ([endpoint]): the API key stays on the server, the app sends
  * its own [token] and this phone's id, and a 429 means the daily quota is used up.
- * One retry on network errors / 5xx; 4xx is reported as-is.
+ * One retry when the request never got an answer (network); any HTTP error — 5xx included — is
+ * reported as-is, since the proxy may already have paid for it (review Fase 1).
  */
 class DeepSeekClient(
     private val endpoint: String,
     private val token: String,
     private val deviceId: () -> String,
-    private val timeoutMs: Int = 25_000
+    /** Longer than the proxy's own 20 s upstream timeout: the phone never abandons a call the server pays for. */
+    private val timeoutMs: Int = 30_000
 ) {
     data class Reply(val content: String, val tokensIn: Int, val tokensOut: Int, val latencyMs: Long)
 
@@ -35,8 +37,7 @@ class DeepSeekClient(
             try {
                 return@withContext once(body)
             } catch (e: ApiException) {
-                if (e.status < 500 || attempt == 1) throw e
-                last = e
+                throw e
             } catch (e: IOException) {
                 if (attempt == 1) throw e
                 last = e
