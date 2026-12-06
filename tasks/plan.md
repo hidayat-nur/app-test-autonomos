@@ -1,138 +1,128 @@
-# Plan — Fase 2: Login & daftar otomatis berbantuan AI ("Agen Layar")
+# Plan — Fase 1: aturan login, ketahanan, AI hemat
 
-> Sumber: `tasks/spec-phase2-ai-login.md` (ACC owner 2026-11-28, D8–D13 = rekomendasi). Satu task = satu commit.
-> Checklist eksekusi: `tasks/todo.md`. Plan v2 sebelumnya: `tasks/archive-2026-11-plan-rombak-v2.md`.
-
-## Ringkasan
-Heuristik login v2 tetap jalan dulu (gratis). Bila gagal, **Agen Layar** mengamati layar (ringkasan node accessibility +
-screenshot bila Android ≥ 11), minta satu aksi ke DeepSeek (`deepseek-flash`, thinking disabled, jawaban JSON), menyaring
-aksi lewat `AgentGuard` (murni, ber-test), menjalankannya, lalu mengulang maksimal 12 langkah. Task tanpa kredensial yang
-menampilkan layar akun → agen **mendaftar** dengan profil HP, kredensial hasil daftar disimpan & tampil di "Lihat login".
-Sandi tidak pernah dikirim ke model: model hanya menyebut **peran** field, app yang mengisi nilainya.
+> Sumber: `tasks/spec-fase1.md` (ACC owner 6 Des 2026). Checklist: `tasks/todo.md`. Satu task = satu commit.
+> Plan sebelumnya: `tasks/archive-2026-11-plan-fase2-agen.md`.
 
 ## Keputusan arsitektur
-- **Tanpa dependensi baru.** HTTP via `HttpURLConnection` + Gson (sudah ada). Profil HP di DataStore Preferences (sudah ada).
-- **API key** dari `local.properties` → `BuildConfig.DEEPSEEK_API_KEY` (`buildFeatures.buildConfig = true`). Key kosong →
-  agen nonaktif, alasan "AI belum dikonfigurasi di build ini" (heuristik tetap jalan). Risiko key terbaca dari APK diterima
-  (saldo kecil, bisa dirotasi); APK hanya disebar ke HP tim.
-- **Pilih node, bukan piksel.** Observasi = daftar node ringkas `[id] kelas label flag bounds`. Model menjawab `node` id;
-  `tap_xy` hanya diizinkan bila daftar node interaktif kosong (Flutter tanpa semantics) **dan** ada screenshot.
-- **Screenshot**: `AccessibilityService.takeScreenshot` (API 30+, butuh `android:canTakeScreenshot="true"`), diperkecil
-  ke lebar 540 px, JPEG q80 (lebih kecil dari PNG di jaringan HP; token vision ditentukan resolusi, bukan byte). Android < 11
-  atau layar `FLAG_SECURE` → mode teks saja. Screenshot **tidak** disimpan ke disk.
-- **Dua lapis guard**: `AgentGuard` (murni) menolak label `ButtonText.NEVER`, `type` ke node non-editable, aksi di luar
-  scope package, budget langkah, layar tidak berubah 2× (hash digest); lalu `ScreenActions` (allow-list package) seperti sekarang.
-  Scope agen = package app target + `com.google.android.gms` (pemilih akun Google) saja.
-- **Peran field → nilai lokal**: `username|email|phone|password|otp|name|password_confirm`. LOGIN memakai kredensial task,
-  REGISTER memakai `DeviceProfile`. Model tidak pernah menerima nilai; log langkah hanya menyimpan peran.
-- **Penyimpanan**: Room v3 — tabel `agent_steps` (riwayat langkah + token + biaya) dan kolom
-  `task_run_status.generatedCredentials` (hasil daftar, format `user:pass` seperti Firestore). Migrasi 2→3 eksplisit + schema 3.json.
-- **Penyesuaian D11 (fakta Android, bukan pilihan):** app pihak ketiga **tidak bisa membaca** daftar akun Google
-  (`AccountManager` sejak Android 8 hanya memperlihatkan akun yang dibuka untuk app itu) dan `getLine1Number()` hampir selalu kosong
-  di SIM Indonesia. Jadi profil HP: **nama** acak Indonesia (otomatis, bisa diedit), **email** dipilih lewat pemilih akun sistem
-  (`AccountManager.newChooseAccountIntent`, tanpa izin, satu klik), **nomor HP** diketik operator sekali, **sandi standar** dibuat
-  otomatis sekali per HP (tampil, bisa disalin). Semua di layar Izin, bagian "Profil daftar akun".
-- **OTP**: `RECEIVE_SMS` izin runtime (kartu baru di Izin, opsional). Receiver didaftarkan **dinamis hanya saat** agen
-  menunggu OTP (≤ 90 dtk), ambil kode 4–6 digit pertama, lalu dilepas. Tanpa izin → jalur nomor HP dilewati (Google → email → menyerah).
-- **Pemicu daftar** tanpa model (gratis): task tanpa kredensial, app sudah di depan, dan layar menampilkan form login / tombol
-  Masuk / Google / kata kunci daftar ("daftar", "register", "sign up", "buat akun", "create account"). Layar lain → `Done` seperti v2.
+- **"Butuh akun" = `RunStatus.DONE` + `LoginState.NEEDS_ACCOUNT`** (bukan status baru): tidak dihitung masalah, tidak
+  diulang, tetap terlihat lewat alasan di kartu. Enum disimpan sebagai string → tanpa migrasi.
+- **Gagal permanen = kolom `failPermanent`** di `task_run_status` (Room v3 → v4, migrasi `ADD COLUMN … DEFAULT 0`)
+  + `TaskProgress.permanent`. Planner & sweep melewati FAILED+permanent.
+- **`StepResult.Blocked(reason)`**: manager menjeda run seperti preflight; task di-reset ke PENDING (bukan merah).
+- **REGISTER menjadi "masuk dengan Google" saja.** Keputusan "ada tombol Google?" diambil **tanpa AI**
+  (`AccountScreen.offersGoogle`); AI hanya dipanggil bila tombol Google ada. Profil tidak lagi menawarkan peran daftar.
+- **Proxy**: `admin-web/app/api/ai/chat/route.ts` + logika kuota murni di `admin-web/lib/ai-proxy.ts` (dites `node --test`).
+  Hitungan di Firestore `ai_usage/{tanggal WIB}` (`increment`), pola akses sama dengan cron (SDK klien di server).
+- **Klien app**: `DeepSeekClient` dipakai ulang dengan `baseUrl` proxy + header token & device id; key tidak lagi di
+  BuildConfig. 429 → `QuotaException`. Device id = UUID di SharedPreferences.
+- **Circuit breaker & "AI sekali per hari"** sebagai kelas murni kecil, dipakai `DailyRunManager` saat membuat `agentFactory`.
 
-## Penyederhanaan (arahan owner 28 Nov malam)
-> "Pakai AI untuk login kalau ada kredensial; kalau tidak ada, coba daftar dengan AI; kalau mentok, manual. AI juga boleh
-> dipakai untuk hal lain yang memang butuh." → Sisa plan dipangkas. **Dibuang:** izin SMS/OTP, layar profil HP, aksi khusus
-> pemilih akun Google & tunggu OTP. App minta OTP/KTP/bayar → agen menyerah → **Perlu manual**.
+## Urutan & dependensi
+```
+1A  T1 domain akun ─┬─ T2 RegisterStep Google-only ── T4 label kartu
+                    └─ T3 LoginStep Google + dialog sistem bersama
+1B  T5 permanen (Room v4) ── T6 PlayPageVerdict
+    T7 Blocked (usia, Chrome) ── T8 memori + telepon
+    T9 ketukan acak aman (mandiri)
+1C  T10 proxy admin-web ── T11 klien app via proxy ── T12 breaker + kuota habis
+    T13 AI sekali/hari (mandiri) · T14 screenshot hemat + cache prompt (mandiri)
+```
+Risiko tertinggi lebih dulu di tiap blok: T2 (perilaku daftar berubah), T5 (migrasi Room), T10–T11 (jaringan baru).
 
-## Status
-- [x] T1 domain agen (aksi, parser, digest, guard) · [x] T2 klien DeepSeek + prompt · [x] T3 loop agen + screenshot ·
-  [x] T4 LoginStep → agen + Room v3 + Riwayat · [x] fix A71: tunggu layar berubah, captcha `type_text`
+## Tasks
 
-## Sisa task
-### S1 — Uji login AI di A71 _(tanpa kode baru kecuali perbaikan)_
-Platinum (login di menu + captcha), OREBITRA (pohon minim → screenshot + tap_xy), Liqaa regresi (0 panggilan AI).
-AC: hasil + langkah + biaya per app tercatat di `tasks/uji-hp.md` §Fase 2.
+### Blok 1A — aturan login
+**T1 · Domain akun (S)** — `LoginState.NEEDS_ACCOUNT`; `AccountScreen.offersGoogle(nodes)`; `ButtonText.ONBOARDING_SKIP`
+(Lewati/Skip/Nanti/Next/Lanjut…); `TaskStatusDerivation` mempertahankan DONE+NEEDS_ACCOUNT.
+- Terima: unit test untuk tombol Google (id/en, label di anak node), tombol onboarding, derivasi.
+- Files: `domain/daily/RunStatus.kt`, `domain/agent/AccountScreen.kt`, `domain/daily/ButtonText.kt`, test terkait.
 
-### S2 — Daftar dengan AI _(M)_
-Task tanpa kredensial: setelah install, buka app. Ada layar akun (form login / tombol Masuk / Daftar / Google) → agen
-`REGISTER`; tidak ada → selesai seperti v2 (0 panggilan AI). Data daftar dibuat otomatis sekali per HP dan disimpan lokal:
-nama acak Indonesia + sandi acak. Email opsional: satu field "Email untuk daftar" di layar Izin; kosong = hanya jalur
-"Lanjutkan dengan Google". Pemilih akun Google (`com.google.android.gms`) masuk scope saat daftar; agen mengetuk akun
-pertama seperti tombol biasa. Aksi `choose_google_account` dan `wait_otp` dihapus.
-- AC: urutan di prompt: Google → email → menyerah. OTP/nomor HP/KTP/bayar → `give_up` → Perlu manual + alasan.
-- AC: app tanpa layar akun → biaya 0. Unit test: deteksi layar akun, roles per profil.
+**T2 · RegisterStep = masuk Google saja (M)** — buka app; gagal buka → `Failed` (bisa diulang); lewati onboarding ≤3×;
+tidak minta akun → Done; minta akun tanpa Google → `Done(NEEDS_ACCOUNT)` tanpa AI; ada Google → agen.
+Prompt REGISTER: hanya jalur Google; pilih baris akun yang memuat email tester (bila diisi) atau akun pertama.
+`RegisterProfile.roles` tidak lagi berisi nama/username/sandi.
+- Terima: keputusan langkah diekstrak ke fungsi murni `RegisterDecision` + test tabel spec §2.1; test prompt tidak memuat "sign up with email".
+- Files: `service/daily/steps/RegisterStep.kt`, `domain/agent/AgentPrompt.kt`, `domain/agent/RegisterProfile.kt`, `domain/agent/RegisterDecision.kt` (baru), test.
 
-### S3 — Akun hasil daftar tampil & dipakai ulang _(S)_
-Sukses daftar → `task_run_status.generatedCredentials` (`email:sandi` atau `Google: <akun>`); "Lihat login" muncul juga
-untuk akun buatan; hari berikutnya task yang sama tanpa kredensial memakai akun ini untuk login AI.
+**T3 · Login Google untuk task berkredensial + dialog sistem bersama (S)** — `LoginScreen.GoogleOnly` → agen (bukan manual);
+prompt LOGIN tidak lagi menyuruh give_up untuk Google; scope agen mengizinkan GMS untuk LOGIN juga.
+Satu konstanta `SystemDialogs` (Google + AOSP permissioncontroller, packageinstaller) dipakai LoginStep, ScreenAgent, TestTarget.
+- Terima: `LoginStepPolicyTest` menutup GoogleOnly; grep paket dialog hanya di satu tempat.
+- Files: `LoginStep.kt`, `ScreenAgent.kt`, `AgentPrompt.kt`, `domain/daily/TestTarget.kt`, test.
 
-### S4 — AI untuk langkah lain yang mentok _(nanti, berbasis bukti)_
-Kandidat: tombol Install/opt-in/Update tidak ketemu. Dikerjakan hanya bila uji HP menunjukkan langkah itu sering gagal
-(sekarang Install 8/8 jalan tanpa AI).
+**T4 · Label "Terpasang · butuh akun" (S)** — `markDone` menerima catatan; kartu menampilkan
+"Terpasang · butuh akun (tanpa kredensial, tidak ada tombol Google)". Tidak ada perubahan gaya lain.
+- Terima: kartu task NEEDS_ACCOUNT menampilkan teks itu (cek di AVD); task tidak masuk hitungan "perlu dicek".
+- Files: `TaskStatusRepository.kt`, `DailyRunManager.kt`, `TodayViewModel.kt` (bila perlu), `TaskCard.kt`.
 
-### S5 — Review 5 sumbu + lint + memori handoff _(S)_
+**✔ Checkpoint 1A** — test + lint + build hijau; AVD: 1 app tanpa akun → Selesai, 1 app butuh akun tanpa Google → label baru.
 
-## Risiko (yang tersisa)
+### Blok 1B — jenis kegagalan
+**T5 · Gagal permanen (M)** — `StepResult.Failed(permanent)`, `TaskProgress.permanent`, kolom `failPermanent` + MIGRATION_3_4,
+`markFailed(permanent)`, `DailyRunPlanner`/`RunSweep` melewati FAILED+permanent.
+- Terima: test planner & sweep; migrasi lolos (build + jalankan app di AVD dengan DB v3 lama).
+- Files: `StepResult.kt`, `RunStatus.kt`, `TaskRunStatus.kt`, `AppDatabase.kt`, `TaskStatusRepository.kt`, `DailyRunPlanner.kt`/`RunSweep.kt`.
+
+**T6 · PlayPageVerdict (S)** — fungsi murni: install / open / missing / incompatible dari node Play;
+`installFromPlay` memakainya; missing & incompatible = permanen; alasan opt-in ikut di pesan bila ada.
+- Terima: test frasa id/en untuk tiap verdict.
+- Files: `domain/daily/PlayPageVerdict.kt` (baru), `PlayInstall.kt`, test.
+
+**T7 · Blocked: verifikasi usia & Chrome belum login (M)** — `StepResult.Blocked`; `DailyRunManager.runOne` → reset task ke
+PENDING, jeda dengan `pauseReason` + alarm; Lanjutkan meneruskan dari task itu.
+- Terima: test murni untuk pemetaan hasil → aksi run (`RunOutcome`); di AVD alasan jeda tampil.
+- Files: `StepResult.kt`, `DailyRunManager.kt`, `PlayInstall.kt`, `domain/daily/RunOutcome.kt` (baru), test.
+
+**T8 · Memori bebas & telepon (S)** — sebelum task install/update: memori bebas < 500 MB → Blocked;
+`RunPreflight` dapat blocker `IN_CALL` (tunggu ≤2 mnt, lalu jeda).
+- Terima: `RunPreflightTest` + test ambang memori.
+- Files: `RunPreflight.kt`, `DailyRunManager.kt`, `PlayInstall.kt`/`InstallStep.kt`, test.
+
+**T9 · Ketukan acak aman (S)** — `domain/daily/RandomTapFilter.isSafe(text, desc)` = filter back/close lama
++ `AgentGuard.FORBIDDEN_WORDS` + `ButtonText.NEVER` + "keluar/logout/sign out"; dipakai `clickRandomClickableElement`.
+- Terima: test kata terlarang id/en; fallback `clickableNodes.take(10)` tidak lagi melewati filter.
+- Files: `RandomTapFilter.kt` (baru), `AutomationAccessibilityService.kt`, test.
+
+**✔ Checkpoint 1B** — test + lint + build; AVD: install app tidak ada → Gagal permanen, tidak diulang di putaran ulang.
+
+### Blok 1C — AI hemat & aman
+**T10 · Proxy `/api/ai/chat` (M)** — token Bearer, `X-Device-Id`, kuota per device & total (Firestore increment),
+paksa `model`/`max_tokens`, teruskan respons. 401/400/429/502.
+- Terima: `lib/ai-proxy.test.ts` (auth, kuota, validasi body); `npm test && npm run lint && npm run build` hijau.
+- Files: `admin-web/app/api/ai/chat/route.ts`, `admin-web/lib/ai-proxy.ts`, `admin-web/lib/ai-proxy.test.ts`, `admin-web/lib/firestore.ts`.
+- Deploy: push `main` + env Vercel (`DEEPSEEK_API_KEY`, `APP_PROXY_TOKEN`, kuota) — **minta OK owner sebelum push/set env.**
+
+**T11 · App memakai proxy (M)** — `BuildConfig.AI_PROXY_URL`/`AI_PROXY_TOKEN` dari `local.properties`; hapus
+`DEEPSEEK_API_KEY`; `DeepSeekClient` kirim header device id; 429 → `QuotaException`; `DeviceIdStore`.
+- Terima: `grep DEEPSEEK_API_KEY app/` kosong; smoke test ke proxy (debug); DeepSeekSmokeTest disesuaikan.
+- Files: `app/build.gradle.kts`, `DeepSeekClient.kt`, `di/AppModule.kt`, `data/repository/DeviceIdStore.kt` (baru), `AgentRequestBuilder.kt`.
+
+**T12 · Circuit breaker + kuota habis (S)** — `AiBreaker` murni: 3 gagal jaringan/kuota beruntun → AI mati untuk run itu;
+`ScreenAgent.Outcome.Failure.kind` (NETWORK/QUOTA/GAVE_UP); jaringan → Failed bisa diulang; kuota → Perlu manual "kuota AI hari ini habis".
+- Terima: test breaker; test pemetaan outcome di Login/Register.
+- Files: `domain/agent/AiBreaker.kt` (baru), `ScreenAgent.kt`, `LoginStep.kt`, `RegisterStep.kt`, `DailyRunManager.kt`.
+
+**T13 · AI sekali per task per hari (S)** — bila `agent_steps` sudah punya langkah untuk task itu hari ini, agen tidak dipanggil;
+hasil = Perlu manual dengan alasan "AI sudah mencoba hari ini".
+- Terima: test kebijakan; MULAI kedua di AVD = 0 baris agen baru.
+- Files: `AgentStepDao.kt`, `AgentStepRepository.kt`, `DailyRunManager.kt`, `StepResult.kt`.
+
+**T14 · Screenshot hemat + cache prompt (S)** — gambar hanya bila node interaktif < 3 atau aksi sebelumnya tidak mengubah layar;
+nama app pindah dari system prompt ke user prompt (system prompt sama untuk semua app).
+- Terima: test `AgentPrompt.system` identik untuk dua app; test kebijakan gambar.
+- Files: `AgentPrompt.kt`, `AgentLoopPolicy.kt`, `ScreenAgent.kt`, test.
+
+**✔ Checkpoint 1C / Fase 1 selesai** — semua kriteria spec §8; cek perangkat di HP tim/AVD; `/review` 5 sumbu;
+APK baru di `dist/`; owner merotasi key DeepSeek setelah semua HP memakai APK baru.
+
+## Risiko
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Screenshot gagal (FLAG_SECURE, Android < 11) | Agen buta di app Flutter | Mode teks; tap_xy dilarang tanpa gambar; alasan jelas di kartu |
-| Model bilang selesai padahal belum | Status salah | Guard menolak `done` saat field sandi masih terlihat |
-| Biaya | > Rp 100/app | Maks 12 langkah, gambar 540 px, biaya tampil di Riwayat |
-| Key tertanam di APK | Penyalahgunaan | Saldo kecil, rotasi; APK hanya untuk HP tim |
+| Tombol Google berlabel ikon saja (tanpa teks) | Sedang — app dianggap "butuh akun" | `offersGoogle` cek contentDescription + viewId "google"; kasus lolos → catat, Fase 3 |
+| Migrasi Room gagal di HP tim | Tinggi — app crash saat buka | migrasi `ADD COLUMN` saja + uji upgrade di AVD dari APK v1.8.1 |
+| Proxy lambat (cold start Vercel) | Sedang — langkah AI > 20 dtk | timeout klien 25 dtk; route ringan; region Vercel = sin1 bila tersedia |
+| Token proxy bocor dari APK | Rendah — hanya kuota | kuota per device + total; token bisa diganti lewat env |
+| Tidak ada HP uji bebas | Sedang | AVD baru tanpa PIN untuk alur; HP tim untuk run penuh |
 
-## Fitur kecil: penanda "pernah gagal" dari Warning admin web (owner 28 Nov, opsi "Strip + kartu")
-- Sumber: `master_apps` dengan `warning == true` (status ≠ DELETED), dicocokkan ke task lewat `packageName`; catatan = `warningNote`
-  ("gagal", "gagal1", …). App hanya membaca, tidak menulis.
-- Hari ini: strip kuning di bawah tombol besar ("⚠ N app pernah gagal di test · Kerjakan lebih teliti", ketuk = loncat ke kartu
-  pertama) + kartu bingkai kuning 2 dp dan baris "⚠ Pernah gagal: \"gagal1\"". Kartu tetap di tahapnya. Task NOTES tidak ditandai.
-- AC: unit test pemetaan (paket cocok, NOTES dilewati, catatan kosong → "gagal", DELETED diabaikan); Firestore gagal dibaca → tanpa
-  penanda, layar tetap jalan; screenshot A71 light.
-
-## Audit ketahanan "jangan ada app terlewat" (owner 28 Nov malam)
-Celah yang ditemukan (kode dibaca + uji A71) dan perbaikannya:
-- **R1 Prasyarat tiap task.** Wake lock sekarang PARTIAL (layar boleh mati) → saat layar mati/terkunci, Accessibility mati atau
-  internet putus, semua sisa task merah. Perbaikan: layar dijaga menyala selama run (screen wake lock); sebelum tiap task
-  `RunPreflight` (murni, ber-test) memeriksa Accessibility, layar menyala & tak terkunci, internet (tunggu ≤ 60 dtk) → bila
-  gagal, run **dijeda** dengan alasan ("Layar terkunci — buka kunci lalu Lanjutkan"), task belum disentuh tetap Belum.
-- **R2 Batas waktu per task** 12 menit (install/update besar 4 menit + login AI) → FAILED "macet", run lanjut.
-- **R3 Putaran sapu** sekali di akhir: muat ulang task + status, jalankan yang FAILED (bukan Perlu manual) dan task baru yang
-  ditambah di web selama run; progres dihitung per task unik.
-- **R4 Rating/Update pasang dulu** bila app belum terpasang (opt-in + Install, sama seperti tahap Install), baru rating/update.
-- **Di luar cakupan:** AI untuk tombol Play/opt-in (Install 8/8 jalan tanpa AI; dipakai bila uji menunjukkan perlu); lanjut
-  otomatis setelah HP restart.
-
-### Revisi owner 29 Nov: penanda pindah ke tab "App gagal"
-Owner: "tim saya pengen tau aja mana aja app yang warning" → penanda di Hari ini (strip + kartu) dihapus; tab ke-4 **"App gagal"**
-berisi semua app ber-Warning yang masih aktif (status bukan ARCHIVED/DELETED; 30 app per 29 Nov), terbaru dulu, catatan web,
-"Terpasang/Belum terpasang", ketuk = Play Store, badge jumlah di tab.
-
-## "Test semua hari ini" — tidak ada app terlewat (owner 29 Nov, opsi rekomendasi)
-Celah sekarang: batch tidak maju sendiri (`moveToNextBatch` tak pernah dipanggil → Test lagi = batch 1 lagi); hanya app dicentang;
-app gagal dibuka tak diulang; layar boleh mati dan app tetap dicatat "sudah dites"; app web belum terpasang tak terlihat.
-- **T-A domain murni:** `ForegroundCheck` (lulus bila app di depan ≥ 50% detik test), `DailyTestPlan` (sisa hari ini, estimasi,
-  app web belum terpasang) + test.
-- **T-B AutomationManager:** sampel app depan tiap detik → gagal bila < 50% (tidak dicatat "sudah dites"); gagal buka/gagal depan
-  diulang sekali di akhir; layar dijaga menyala; sebelum tiap app cek Accessibility + layar tak terkunci → **jeda otomatis dengan
-  alasan** (sisa antrian + yang gagal tersimpan, Lanjutkan meneruskan).
-- **T-C tab Test:** kartu "123/200 sudah dites hari ini · 77 belum · ±waktu", tombol **"Test semua yang belum (77)"** (tanpa batch,
-  tanpa centang), app belum dites di atas; batch manual tetap ada dan kini maju sendiri setelah selesai.
-- **T-D app web belum terpasang:** kartu "N app web belum terpasang di HP ini" + **"Pasang semua"** (konfirmasi; opt-in + Play
-  Install per app lewat mesin "Jalankan semua", tercatat di Riwayat). **Jangan dijalankan di A71** (HP pribadi owner).
-
-## "MULAI kerja hari ini" — satu tombol untuk semua (owner 29 Nov: lingkaran + cincin, efek ringan, 2 suara)
-Urutan: **Hapus → Install baru (+login/daftar AI) → Update → Rating → Test semua yang belum**. Satu tekan, HP jalan sendiri.
-- **D1 domain murni `DayProgress`:** bobot waktu (task harian ±90 dtk, test = durasi + 6 dtk), persen total, sisa waktu, status
-  tiap tahap (belum/jalan/selesai/ada gagal) + test.
-- **D2 mesin:** `TestAllPlanner` (app web terpasang yang belum dites hari ini, dipakai Test tab & orkestrator) +
-  `DayRunCoordinator` (jalankan DailyRunManager → setelah COMPLETED/tak ada task, AutomationManager "Test semua"; ikut jeda/stop;
-  notifikasi tetap hidup lintas tahap). Suara: **"selesai"** (bunyi + getar) dan **"butuh kamu"** (nada beda + getar, diulang tiap
-  2 mnt maks 30 mnt selama dijeda otomatis); jalan normal hening.
-- **D3 UI Hari ini:** lingkaran besar "MULAI · kerja hari ini · ± X jam" → cincin progres (persen, tahap + hitungan, sisa waktu;
-  ketuk = layar Progres) → kuning saat dijeda otomatis (alasan + Lanjutkan) → hijau "Selesai" + ringkasan. Di bawahnya 5 tahap
-  dengan centang. Pita "Colok charger · HP jangan dipakai". Efek ringan: cincin mengisi halus, centang pop, angka berjalan,
-  getar + denyut saat selesai.
-- **D4 uji:** unit test; alur lengkap di **emulator** (bukan A71 — HP pribadi owner); A71 hanya tampilan diam; rilis v1.7.
-- **Di luar:** "Pasang semua" app web yang belum terpasang tidak ikut otomatis (HP tim sudah terpasang; tetap tombol di tab Test).
-
-### Revisi owner 29 Nov malam: tab "Manual" + Pengaturan HP
-Kerja harian hanya lewat MULAI. Tab Test → **"Manual"**: cari app → ketuk → sheet "Test app ini · N mnt" / "Buka di Play Store";
-baris bertanda ✓ bila sudah dites hari ini. Batch, centang massal, pilih semua, hapus-massal **dihapus** (AppSelectionScreen/VM).
-⚙ jadi **"Pengaturan HP"**: izin, durasi test per app (dipakai MULAI & Manual), "Pasang app web yang belum ada (N)", profil daftar.
+## Pertanyaan terbuka
+Tidak ada — default spec §9 dipakai.
