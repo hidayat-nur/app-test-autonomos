@@ -3,7 +3,7 @@
 - [x] T1 DayRingModel: app sekarang, berikutnya, alasan jeda (+ test)
 - [x] T2 DayRing tampilkan now/next + strip jeda
 - [x] ✔ Checkpoint: test hijau + screenshot RUNNING/PAUSED (emulator, font 1.3: nama panjang 2 baris, alasan jeda penuh)
-- [ ] T3 tombol kartu FlowRow
+- [x] T3 tombol kartu FlowRow
 - [ ] T4 kartu tanpa tombol saat run aktif
 - [ ] T5 layar Error ikon danger
 - [ ] T6 cek sebelum MULAI

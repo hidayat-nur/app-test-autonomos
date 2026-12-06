@@ -4,11 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import com.appautomation.presentation.ui.theme.AppTheme
  * One task row: 4dp status strip on the left, title + package, status chip, optional reason
  * (failed / manual) and a row of manual actions. Exactly one frame, one surface, one chip.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskCard(
     title: String,
@@ -42,7 +44,7 @@ fun TaskCard(
     reason: String? = null,
     badge: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null
+    actions: (@Composable () -> Unit)? = null
 ) {
     val t = AppTheme.tokens
     val look = statusLook(status)
@@ -98,12 +100,12 @@ fun TaskCard(
                 )
             }
             if (actions != null) {
-                Row(
+                // Wraps instead of spilling past the card on 360 dp phones / large font (three buttons on Install).
+                FlowRow(
                     modifier = Modifier.padding(top = AppSpace.sm),
                     horizontalArrangement = Arrangement.spacedBy(AppSpace.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = actions
-                )
+                    verticalArrangement = Arrangement.spacedBy(AppSpace.xs)
+                ) { actions() }
             }
         }
     }
