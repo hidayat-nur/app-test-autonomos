@@ -17,6 +17,19 @@ class LoginStepPolicyTest {
         assertTrue(LoginStep.agentShouldTakeOver(unrecognised, appInFront = true, extraFields = false))
 
     @Test
+    fun `agent takes over a google-only login screen`() {
+        val googleOnly = StepResult.NeedsManual("login", "App hanya menyediakan login Google", LoginState.NEEDS_MANUAL)
+        assertTrue(LoginStep.agentShouldTakeOver(googleOnly, appInFront = true, extraFields = false))
+    }
+
+    @Test
+    fun `the agent may visit the google account chooser for login and sign-in`() {
+        assertTrue(com.appautomation.service.agent.ScreenAgent.inScope("com.google.android.gms", "com.a"))
+        assertTrue(com.appautomation.service.agent.ScreenAgent.inScope("com.a", "com.a"))
+        assertFalse(com.appautomation.service.agent.ScreenAgent.inScope("com.whatsapp", "com.a"))
+    }
+
+    @Test
     fun `no agent when the app is not in front`() =
         assertFalse(LoginStep.agentShouldTakeOver(unrecognised, appInFront = false, extraFields = true))
 

@@ -9,6 +9,7 @@ import com.appautomation.domain.agent.AgentRequestBuilder
 import com.appautomation.domain.agent.AgentResponseParser
 import com.appautomation.domain.agent.DoneOutcome
 import com.appautomation.domain.agent.ScreenDigest
+import com.appautomation.domain.daily.SystemDialogs
 import com.appautomation.domain.agent.FieldRole
 import com.appautomation.domain.agent.InputCommit
 import com.appautomation.domain.agent.ScrollDir
@@ -22,7 +23,7 @@ import java.io.IOException
 
 /**
  * The observe → decide → guard → act loop (spec fase 2 §3). Only ever touches the target app
- * (plus the Google account chooser while registering). Values for fields come from [Request.filler];
+ * (plus the Google account chooser for Google sign-in). Values for fields come from [Request.filler];
  * the model only names roles. Every model call is reported through [Request.onLog] as it happens.
  */
 class ScreenAgent(
@@ -33,9 +34,11 @@ class ScreenAgent(
     companion object {
         private const val TAG = "ScreenAgent"
         const val GMS = "com.google.android.gms"
-        private val SYSTEM_DIALOGS = setOf("com.google.android.permissioncontroller", "com.android.packageinstaller", "com.android.permissioncontroller")
         private const val MAX_SYSTEM_DIALOGS = 2
         private val EMAIL_IN = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+
+        /** The target app, plus Google's account chooser (Google sign-in is allowed for login and sign-in alike). */
+        fun inScope(current: String?, target: String): Boolean = current == target || current == GMS
     }
 
     class Request(
@@ -69,7 +72,7 @@ class ScreenAgent(
     suspend fun run(req: Request): Outcome {
         val dm = service.resources.displayMetrics
         val policy = AgentLoopPolicy(req.goal, req.availableRoles, dm.widthPixels, dm.heightPixels, req.googleAccountHint)
-        val scope = ScreenActions.Scope { it == req.packageName || (req.goal == AgentGoal.REGISTER && it == GMS) }
+        val scope = ScreenActions.Scope { inScope(it, req.packageName) }
         val label = if (req.goal == AgentGoal.LOGIN) "Login AI" else "Daftar AI"
         var tokensIn = 0
         var tokensOut = 0
@@ -81,7 +84,7 @@ class ScreenAgent(
 
         while (true) {
             val current = screen.currentPackage()
-            if (current in SYSTEM_DIALOGS && systemDialogs < MAX_SYSTEM_DIALOGS) {
+            if (SystemDialogs.isPermissionOrInstaller(current) && systemDialogs < MAX_SYSTEM_DIALOGS) {
                 // Runtime-permission prompt: dismiss, never grant on the app's behalf (SPEC §8).
                 systemDialogs++
                 screen.pressBack(); delay(DailyRunTimings.AFTER_CLICK)

@@ -6,6 +6,7 @@ import com.appautomation.domain.agent.FieldRole
 import com.appautomation.domain.daily.LoginFormHeuristics
 import com.appautomation.domain.daily.LoginScreen
 import com.appautomation.domain.daily.LoginState
+import com.appautomation.domain.daily.SystemDialogs
 import com.appautomation.service.daily.DailyRunTimings
 import com.appautomation.service.daily.PipelineStep
 import com.appautomation.service.daily.ScreenActions
@@ -24,8 +25,6 @@ class LoginStep : PipelineStep {
     companion object {
         private const val TAG = "LoginStep"
         private const val ROUNDS = 5
-        private const val PERMISSION_CONTROLLER = "com.google.android.permissioncontroller"
-        private const val PACKAGE_INSTALLER = "com.android.packageinstaller"
 
         /**
          * The agent only helps where the heuristics could not: the form was not recognised, or the
@@ -73,6 +72,7 @@ class LoginStep : PipelineStep {
                         else -> null
                     }
                 },
+                googleAccountHint = ctx.registerProfile()?.email,
                 onStep = ctx.onStep,
                 onLog = { step -> ctx.onAgentStep(AgentGoal.LOGIN, step) }
             )
@@ -92,7 +92,7 @@ class LoginStep : PipelineStep {
         var entryClicked = false
         repeat(ROUNDS) { round ->
             var current = ctx.screen.currentPackage()
-            if (current == PERMISSION_CONTROLLER || current == PACKAGE_INSTALLER) {
+            if (SystemDialogs.isPermissionOrInstaller(current)) {
                 // Runtime-permission prompt at first launch: dismiss, never grant on the app's behalf.
                 ctx.screen.pressBack(); delay(DailyRunTimings.AFTER_CLICK)
                 current = ctx.screen.currentPackage()

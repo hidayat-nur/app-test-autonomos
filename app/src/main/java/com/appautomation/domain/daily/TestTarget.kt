@@ -12,12 +12,11 @@ data class TestTarget(val packageName: String, val isWebApp: Boolean) {
         front == packageName -> true
         // Android's runtime-permission dialog sits on top of the app that asked; the gesture loop
         // dismisses it with Back (never grants) and the app is back in front.
-        front in PERMISSION_DIALOGS -> true
+        SystemDialogs.isPermission(front) -> true
         else -> isWebApp && front in BROWSERS
     }
 
     companion object {
-        val PERMISSION_DIALOGS = setOf("com.google.android.permissioncontroller", "com.android.permissioncontroller")
         val BROWSERS = setOf(
             "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "org.chromium.chrome",
             "org.mozilla.firefox", "com.opera.browser", "com.opera.mini.native", "com.brave.browser",

@@ -24,4 +24,11 @@ class AgentPromptTest {
         assertTrue(p.contains("tim.qa@gmail.com"))
     }
 
+
+    @Test fun `login signs in with google when that is the only way`() {
+        val p = AgentPrompt.system(ctx(AgentGoal.LOGIN, hint = "tim.qa@gmail.com")).lowercase()
+        assertFalse(p.contains("only way to sign in is google/facebook/apple, reply give_up"))
+        assertTrue(p.contains("sign in with google"))
+        assertTrue(p.contains("tim.qa@gmail.com"))
+    }
 }

@@ -11,7 +11,7 @@ object AgentPrompt {
                 - If a landing page shows a Login/Masuk/Sign in button, tap it first.
                 - On a login form: type the username/email/phone field (role username or email as the field asks), type the password field, then tap the submit button (Masuk/Login/Sign in/Lanjut).
                 - Two-step logins (username page, then password page) are normal: fill what is on screen, tap next.
-                - If the ONLY way to sign in is Google/Facebook/Apple, reply give_up.
+                - If there is no username/password form but a Google button, sign in with Google: on the Google account chooser tap ${ctx.googleAccountHint?.let { "the row that shows \"$it\" (if it is not listed, the FIRST account)" } ?: "the FIRST account listed"}. Facebook/Apple only: reply give_up.
                 - Reply done with outcome "logged_in" ONLY when the app's main content is visible and no login form, password field or sign-in button remains.
             """
             AgentGoal.REGISTER -> {
