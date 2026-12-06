@@ -306,7 +306,13 @@ class DailyRunManager @Inject constructor(
                         releaseScreen()
                         return
                     }
-                    runOne(items, i)
+                    runOne(items, i)?.let { reason ->
+                        // A problem every app would hit: pause once with the reason, this task stays "Belum".
+                        _state.update { it.copy(phase = DailyRunState.Phase.PAUSED, index = i, stepLabel = "Dijeda otomatis", pauseReason = reason) }
+                        AttentionAlarm.start(context)
+                        releaseScreen()
+                        return
+                    }
                     i++
                     if (i < items.size) delay(DailyRunTimings.BETWEEN_TASKS)
                 }
@@ -394,7 +400,8 @@ class DailyRunManager @Inject constructor(
         screenLock = null
     }
 
-    private suspend fun runOne(items: List<PlannedItem>, i: Int) {
+    /** Runs one task; returns a reason when the whole run must pause (phone/account problem), else null. */
+    private suspend fun runOne(items: List<PlannedItem>, i: Int): String? {
         val item = items[i]
         val task = item.task
         val service = AutomationAccessibilityService.getInstance()
@@ -440,19 +447,16 @@ class DailyRunManager @Inject constructor(
             }
         }
 
-        val (progress, reason) = when (result) {
-            is StepResult.Done -> {
-                statusRepository.markDone(task, result.loginState, result.generatedCredentials, result.note)
-                TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE) to result.note
-            }
-            is StepResult.Failed -> {
-                statusRepository.markFailed(task, result.step, result.reason, result.permanent)
-                TaskProgress(RunStatus.FAILED, permanent = result.permanent) to result.reason
-            }
-            is StepResult.NeedsManual -> {
-                statusRepository.markNeedsManual(task, result.step, result.reason, result.loginState)
-                TaskProgress(RunStatus.NEEDS_MANUAL, result.loginState ?: LoginState.NONE) to result.reason
-            }
+        val outcome = RunOutcome.of(result)
+        when (result) {
+            is StepResult.Done -> statusRepository.markDone(task, result.loginState, result.generatedCredentials, result.note)
+            is StepResult.Failed -> statusRepository.markFailed(task, result.step, result.reason, result.permanent)
+            is StepResult.NeedsManual -> statusRepository.markNeedsManual(task, result.step, result.reason, result.loginState)
+            is StepResult.Blocked -> statusRepository.reset(task)
+        }
+        val (progress, reason) = when (outcome) {
+            is RunOutcome.Record -> outcome.progress to outcome.reason
+            is RunOutcome.Pause -> TaskProgress(RunStatus.PENDING) to null
         }
         _state.update {
             it.copy(
@@ -460,7 +464,8 @@ class DailyRunManager @Inject constructor(
                 reasons = if (reason != null) it.reasons + (task.id to reason) else it.reasons - task.id
             )
         }
-        Log.d(TAG, "${item.stage} ${task.appName} -> ${progress.status} ${reason ?: ""}")
+        Log.d(TAG, "${item.stage} ${task.appName} -> ${progress.status} ${reason ?: ""}${(outcome as? RunOutcome.Pause)?.let { " (jeda: ${it.reason})" } ?: ""}")
+        return (outcome as? RunOutcome.Pause)?.reason
     }
 
     private fun stepFor(item: PlannedItem): PipelineStep = if (item.installOnly) InstallOnlyStep() else stepFor(item.stage)

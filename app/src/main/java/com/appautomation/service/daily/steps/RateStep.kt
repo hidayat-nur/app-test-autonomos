@@ -19,7 +19,7 @@ class RateStep(
         // Play only lets installed apps be rated: install first instead of skipping the task (audit R4).
         if (!ctx.isInstalled(pkg)) {
             ctx.onStep("Memasang dulu agar bisa diberi rating")
-            ensureInstalled(ctx)?.let { r -> return if (r is StepResult.Failed) StepResult.Failed("rating", "Belum terpasang dan gagal dipasang: ${r.reason}") else r }
+            ensureInstalled(ctx)?.let { r -> return if (r is StepResult.Failed) r.copy(step = "rating", reason = "Belum terpasang dan gagal dipasang: ${r.reason}") else r }
         }
         val service = AutomationAccessibilityService.getInstance()
             ?: return StepResult.Failed("rating", "Accessibility service tidak aktif")

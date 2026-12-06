@@ -12,7 +12,8 @@ import kotlinx.coroutines.delay
 
 private const val TAG = "PlayInstall"
 private const val PLAY_STORE_PKG = "com.android.vending"
-internal const val AGE_VERIFICATION_REASON = "Akun Google di HP ini perlu verifikasi usia (sekali, oleh pemilik akun di g.co/play/verifyage)"
+internal const val AGE_VERIFICATION_REASON = "Akun Google di HP ini perlu verifikasi usia (sekali, oleh pemilik akun di g.co/play/verifyage), lalu tekan Lanjutkan"
+internal const val CHROME_SIGNED_OUT_REASON = "Chrome belum login akun tester"
 
 /**
  * Make sure the task's app is installed: opt in on the testing page (non-blocking), then Install on
@@ -25,6 +26,8 @@ internal suspend fun ensureInstalled(ctx: StepContext): StepResult? {
     val optIn = optIn(ctx)
     installFromPlay(ctx)?.let { failed ->
         // "Not on Play" is only final when the opt-in went through; otherwise the app is hidden by the opt-in problem.
+        // Chrome signed out: no app can be opted in, so pause once instead of failing every task.
+        if (optIn?.reason == CHROME_SIGNED_OUT_REASON) return StepResult.Blocked("$CHROME_SIGNED_OUT_REASON — login di Chrome, lalu tekan Lanjutkan")
         if (optIn != null && failed is StepResult.Failed) return failed.copy(reason = "${failed.reason} — opt-in: ${optIn.reason}", permanent = false)
         return failed
     }
@@ -56,7 +59,7 @@ internal suspend fun optIn(ctx: StepContext): StepResult.NeedsManual? {
             val ok = ctx.screen.awaitVisible(ButtonText.ALREADY_TESTER, DailyRunTimings.OPT_IN_RESULT, ScreenActions.CHROME, contains = true)
             if (ok) null else StepResult.NeedsManual("opt-in", "Klik 'Become a tester' tidak terkonfirmasi")
         }
-        "signin" -> StepResult.NeedsManual("opt-in", "Chrome belum login akun tester")
+        "signin" -> StepResult.NeedsManual("opt-in", CHROME_SIGNED_OUT_REASON)
         else -> StepResult.NeedsManual("opt-in", "Halaman tester tidak terbaca")
     }
 }
@@ -95,7 +98,7 @@ internal suspend fun installFromPlay(ctx: StepContext): StepResult? {
         "installed" -> null
         "age" -> {
             ctx.screen.clickFirst(ButtonText.DIALOG_OK, DailyRunTimings.BUTTON_APPEAR, ScreenActions.PLAY_STORE)
-            StepResult.Failed("install", AGE_VERIFICATION_REASON)
+            StepResult.Blocked(AGE_VERIFICATION_REASON)
         }
         else -> StepResult.Failed("install", "Install tidak selesai dalam ${DailyRunTimings.INSTALL_COMPLETE / 60_000} menit")
     }

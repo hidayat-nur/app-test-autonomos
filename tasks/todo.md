@@ -10,7 +10,7 @@
 ## 1B — jenis kegagalan
 - [x] T5 gagal permanen (Room v4) + planner/sweep
 - [x] T6 PlayPageVerdict (tidak kompatibel / tidak ada)
-- [ ] T7 Blocked: verifikasi usia, Chrome belum login → jeda sekali
+- [x] T7 Blocked: verifikasi usia, Chrome belum login → jeda sekali
 - [ ] T8 memori bebas < 500 MB + telepon
 - [ ] T9 ketukan acak aman
 - [ ] ✔ Checkpoint 1B

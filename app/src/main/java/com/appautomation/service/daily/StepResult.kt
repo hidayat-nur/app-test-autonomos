@@ -15,6 +15,8 @@ sealed class StepResult {
     data class Done(val loginState: LoginState? = null, val generatedCredentials: String? = null, val note: String? = null) : StepResult()
     /** [permanent]: will not change today (incompatible phone, app not on Play) — not retried by MULAI or the sweep. */
     data class Failed(val step: String, val reason: String, val permanent: Boolean = false) : StepResult()
+    /** A phone/account problem that would hit every app (age check, Chrome signed out, storage full): pause the run once. */
+    data class Blocked(val reason: String) : StepResult()
     data class NeedsManual(val step: String, val reason: String, val loginState: LoginState? = null) : StepResult()
 }
 
