@@ -5,7 +5,7 @@
 - [x] T2 RegisterStep = masuk Google saja (RegisterDecision + prompt + profil)
 - [x] T3 login Google untuk task berkredensial + SystemDialogs bersama
 - [x] T4 label "Terpasang · butuh akun" di kartu
-- [ ] ✔ Checkpoint 1A (test/lint/build + AVD)
+- [~] ✔ Checkpoint 1A: test 206 + lint 0 error + build OK; AVD: Settings→Selesai, app tak di depan→Gagal. Jalur "butuh akun" + Google belum teruji (emulator tanpa app tester) → cek di HP tim
 
 ## 1B — jenis kegagalan
 - [ ] T5 gagal permanen (Room v4) + planner/sweep
