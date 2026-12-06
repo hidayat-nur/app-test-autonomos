@@ -96,6 +96,16 @@ class DayRingModelTest {
         assertEquals("Install baru · rate", p.now)
     }
 
+    @Test fun `operator pause has no reason strip`() {
+        val items = tasks.map { PlannedItem(it, Stage.INSTALL) }
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3)
+        val paused = DailyRunState(phase = DailyRunState.Phase.PAUSED, items = items, index = 1)
+        val ui = DayRingModel.build(today(), day, paused, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals(DayRingUi.Mode.PAUSED, ui.mode)
+        assertEquals(null, ui.pauseReason)
+        assertEquals("1/3", ui.subtitle)   // nothing finished yet
+    }
+
     @Test fun `done shows how many tasks need a look`() {
         val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DONE, dailyTotal = 3, testTotal = 10)
         val t = today().copy(effective = mapOf("del" to TaskProgress(RunStatus.DONE), "ins" to TaskProgress(RunStatus.NEEDS_MANUAL), "rate" to TaskProgress(RunStatus.DONE)))

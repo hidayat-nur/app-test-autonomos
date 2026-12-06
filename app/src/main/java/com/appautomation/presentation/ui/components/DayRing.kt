@@ -116,7 +116,7 @@ fun DayRing(
                 .scale(pulse.value)
                 .clip(CircleShape)
                 .then(if (onClick != null) Modifier.clickable(onClickLabel = if (idle) "Mulai kerja hari ini" else "Buka", onClick = onClick) else Modifier)
-                .semantics { contentDescription = listOfNotNull(ui.title, ui.now, ui.subtitle, ui.footnote, ui.next, ui.pauseReason).filter { it.isNotBlank() }.joinToString(". ") },
+                .semantics { contentDescription = listOfNotNull(ui.title, ui.now, ui.subtitle, ui.footnote).filter { it.isNotBlank() }.joinToString(". ") },
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {

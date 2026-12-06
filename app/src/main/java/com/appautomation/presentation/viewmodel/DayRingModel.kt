@@ -74,7 +74,8 @@ object DayRingModel {
         // Paused (operator or auto) — the ring turns amber with the reason.
         val autoPaused = auto as? AutomationManager.AutomationState.Paused
         if (daily.phase == DailyRunState.Phase.PAUSED || autoPaused != null) {
-            val reason = daily.pauseReason ?: autoPaused?.reason ?: "Dijeda — tekan Lanjutkan"
+            // Operator pause has no reason: no strip, the title and the Lanjutkan button already say it.
+            val reason = daily.pauseReason ?: autoPaused?.reason
             return DayRingUi(
                 DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda",
                 if (daily.isActive) count(daily.progress.finished, daily.progress.total) else "", null, stages, problems,
