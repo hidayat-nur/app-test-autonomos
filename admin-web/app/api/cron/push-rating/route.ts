@@ -12,23 +12,33 @@ export async function GET(request: Request) {
 
     const date = wibToday();
     try {
-        const [apps, tasks] = await Promise.all([getMasterApps(), getTasksByDate(date)]);
-        const targets = pickRatingToPush(apps, tasks, date);
-        await Promise.all(targets.map(app =>
-            createTaskWithId(`rate-${date}-${app.id}`, {
-                date,
-                appName: app.appName || app.clientName || 'Unknown',
-                packageName: app.packageName || '',
-                playStoreUrl: app.playStoreUrl || '',
-                acceptUrl: app.acceptUrl || '',
-                taskType: 'RATE_APP',
-            })
-        ));
-        const scheduled = apps.filter(a => a.rateDate === date && a.status !== 'ARCHIVED').length;
-        console.log(`[push-rating] ${date}: pushed ${targets.length} of ${scheduled}`);
-        return NextResponse.json({ date, pushed: targets.length, alreadyPushed: scheduled - targets.length });
+        const result = await pushRating(date).catch(e => {
+            // Vercel doesn't retry a failed cron; a cold Firestore connection can hit the 5s timeout.
+            console.warn('[push-rating] first attempt failed, retrying:', e);
+            return pushRating(date);
+        });
+        console.log(`[push-rating] ${date}: pushed ${result.pushed}, already pushed ${result.alreadyPushed}`);
+        return NextResponse.json({ date, ...result });
     } catch (e) {
         console.error('[push-rating] failed:', e);
         return NextResponse.json({ error: 'Push failed' }, { status: 500 });
     }
+}
+
+// Safe to run twice: already-pushed apps are skipped and ids are fixed per date.
+async function pushRating(date: string) {
+    const [apps, tasks] = await Promise.all([getMasterApps(), getTasksByDate(date)]);
+    const targets = pickRatingToPush(apps, tasks, date);
+    await Promise.all(targets.map(app =>
+        createTaskWithId(`rate-${date}-${app.id}`, {
+            date,
+            appName: app.appName || app.clientName || 'Unknown',
+            packageName: app.packageName || '',
+            playStoreUrl: app.playStoreUrl || '',
+            acceptUrl: app.acceptUrl || '',
+            taskType: 'RATE_APP',
+        })
+    ));
+    const scheduled = apps.filter(a => a.rateDate === date && a.status !== 'ARCHIVED').length;
+    return { pushed: targets.length, alreadyPushed: scheduled - targets.length };
 }

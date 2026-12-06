@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMasterApps, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { getMasterApps, getTasksByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { notYetPushedToRating } from '@/lib/auto-push';
 import { getTodayDate, addDays, getLocalDateFromTimestamp } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -267,8 +268,13 @@ const [bulkPushing, setBulkPushing] = useState(false);
         setBulkPushing(true);
         let done = 0;
         try {
+            // The daily cron may already have pushed today's ratings — don't create them twice.
+            const targets = taskType === 'RATE_APP'
+                ? notYetPushedToRating(filteredApps, await getTasksByDate(bulkPushDate), bulkPushDate)
+                : filteredApps;
+            const skipped = filteredApps.length - targets.length;
             await Promise.all(
-                filteredApps.map(app =>
+                targets.map(app =>
                     createTask({
                         date: bulkPushDate,
                         appName: app.appName || app.clientName || 'Unknown',
@@ -282,7 +288,8 @@ const [bulkPushing, setBulkPushing] = useState(false);
             if (taskType === 'DELETE_APP') {
                 await Promise.all(filteredApps.map(app => updateMasterApp(app.id!, { status: 'ARCHIVED' })));
             }
-            alert(`Berhasil! ${done} task ${label} dijadwalkan untuk ${formatDate(bulkPushDate)}.`);
+            alert(`Berhasil! ${done} task ${label} dijadwalkan untuk ${formatDate(bulkPushDate)}.`
+                + (skipped ? `\n${skipped} app dilewati karena sudah didorong.` : ''));
             loadApps(); loadCounts();
         } catch (e) {
             console.error(e);

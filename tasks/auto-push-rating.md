@@ -12,7 +12,7 @@ supaya owner tidak perlu memencet manual.
 - Anti-dobel: lewati app yang sudah punya task `RATE_APP` di tanggal itu (mis. sudah didorong manual).
   Task cron memakai id tetap `rate-<tanggal>-<masterId>` agar panggilan cron ganda tidak membuat dobel.
 - Endpoint `GET /api/cron/push-rating` dikunci `Authorization: Bearer $CRON_SECRET`.
-- Tombol manual tetap ada. Tab Uninstall TIDAK diotomatiskan (ikut mengarsipkan master).
+- Tombol manual tetap ada dan ikut melewati app yang sudah didorong (cron sudah jalan → tidak dobel). Tab Uninstall TIDAK diotomatiskan (ikut mengarsipkan master).
 
 ## Tidak dicakup
 Notifikasi ke owner, otomatisasi uninstall, jam presisi (butuh Pro / Hermes).
@@ -25,4 +25,4 @@ Notifikasi ke owner, otomatisasi uninstall, jam presisi (butuh Pro / Hermes).
 
 ## Verifikasi
 - Test logika lolos; build + lint lolos.
-- Tanpa/dengan secret salah → 401. Dengan secret → JSON `{date, pushed, skipped}`; panggil kedua kali → pushed 0.
+- Tanpa/dengan secret salah → 401. Dengan secret → JSON `{date, pushed, alreadyPushed}`; panggil kedua kali → pushed 0.

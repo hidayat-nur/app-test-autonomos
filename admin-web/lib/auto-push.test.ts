@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wibToday, pickRatingToPush } from './auto-push.ts';
+import { wibToday, pickRatingToPush, notYetPushedToRating } from './auto-push.ts';
 import type { DailyTask, MasterApp } from './firestore';
 
 const app = (over: Partial<MasterApp>): MasterApp => ({
@@ -42,4 +42,14 @@ test('skips apps already pushed to rating for that date', () => {
         task({ packageName: 'com.b', date: '2026-12-05' }),
     ];
     assert.deepEqual(pickRatingToPush(apps, tasks, '2026-12-06').map(a => a.id), ['b']);
+});
+
+test('manual push skips apps the cron already pushed for the target date', () => {
+    const apps = [
+        app({ id: 'a', packageName: 'com.a', rateDate: '2026-12-06' }),
+        app({ id: 'b', packageName: 'com.b', rateDate: '2026-12-06' }),
+    ];
+    const tasks = [task({ packageName: 'com.a' })];
+    assert.deepEqual(notYetPushedToRating(apps, tasks, '2026-12-06').map(a => a.id), ['b']);
+    assert.deepEqual(notYetPushedToRating(apps, tasks, '2026-12-07').map(a => a.id), ['a', 'b']);
 });
