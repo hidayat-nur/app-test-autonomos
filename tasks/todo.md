@@ -6,7 +6,7 @@
 - [x] T3 tombol kartu FlowRow
 - [x] T4 kartu tanpa tombol saat run aktif
 - [x] T5 layar Error ikon danger
-- [ ] T6 cek sebelum MULAI
+- [x] T6 cek sebelum MULAI
 - [ ] T7 notifikasi & gelembung Indonesia, tanpa emoji
 - [ ] ✔ Checkpoint: test + lint hijau, semua screenshot
 - [ ] T8 v1.10.0 + APK + review 5 sumbu → CHECKPOINT owner

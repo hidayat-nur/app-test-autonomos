@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
@@ -194,6 +195,17 @@ fun DayRing(
                     if (charging) "Sedang dicas · HP jangan dipakai selama berjalan" else "Colok charger · HP jangan dipakai selama berjalan",
                     style = MaterialTheme.typography.labelLarge, color = if (charging) t.onOkSoft else t.onWarnSoft
                 )
+            }
+        }
+        // Before MULAI: the one check the app cannot do itself (a logged-out Chrome/Play fails every task).
+        if (ui.mode == DayRingUi.Mode.IDLE) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = AppSpace.md, vertical = AppSpace.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.AccountCircle, contentDescription = null, tint = t.muted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(AppSpace.sm))
+                Text("Chrome & Play Store login akun tester HP ini", style = MaterialTheme.typography.labelLarge, color = t.muted)
             }
         }
         if (ui.problems > 0 && (ui.mode == DayRingUi.Mode.IDLE || ui.mode == DayRingUi.Mode.DONE || ui.mode == DayRingUi.Mode.NOTHING_LEFT)) {
