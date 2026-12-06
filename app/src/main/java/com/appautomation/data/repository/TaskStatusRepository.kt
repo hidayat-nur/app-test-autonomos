@@ -20,7 +20,7 @@ class TaskStatusRepository @Inject constructor(
     suspend fun get(taskId: String): TaskRunStatus? = dao.get(taskId)
 
     suspend fun markRunning(task: DailyTask, step: String) = write(task) {
-        it.copy(status = RunStatus.RUNNING, step = step, errorMessage = null, attempts = it.attempts + 1)
+        it.copy(status = RunStatus.RUNNING, step = step, errorMessage = null, attempts = it.attempts + 1, failPermanent = false)
     }
 
     /** [note]: kept in errorMessage so a done card can still say e.g. "butuh akun". */
@@ -34,8 +34,8 @@ class TaskStatusRepository @Inject constructor(
     /** Login the register agent created for [packageName] on any earlier day. */
     suspend fun latestGeneratedCredentials(packageName: String): String? = dao.latestGeneratedCredentials(packageName)
 
-    suspend fun markFailed(task: DailyTask, step: String, error: String) = write(task) {
-        it.copy(status = RunStatus.FAILED, step = step, errorMessage = error)
+    suspend fun markFailed(task: DailyTask, step: String, error: String, permanent: Boolean = false) = write(task) {
+        it.copy(status = RunStatus.FAILED, step = step, errorMessage = error, failPermanent = permanent)
     }
 
     suspend fun markNeedsManual(task: DailyTask, step: String, reason: String, loginState: LoginState? = null) = write(task) {
@@ -48,7 +48,7 @@ class TaskStatusRepository @Inject constructor(
 
     /** Back to PENDING (e.g. Stop pressed mid-task, or "Coba lagi"). Keeps the attempt count. */
     suspend fun reset(task: DailyTask) = write(task) {
-        it.copy(status = RunStatus.PENDING, step = null, errorMessage = null)
+        it.copy(status = RunStatus.PENDING, step = null, errorMessage = null, failPermanent = false)
     }
 
     suspend fun pruneBefore(date: String) = dao.deleteBefore(date)

@@ -51,4 +51,12 @@ class DailyRunPlannerTest {
         assertEquals(StageSummary(Stage.UNINSTALL, total = 1, pending = 0, retry = 1, withLogin = 0), s[Stage.UNINSTALL])
         assertEquals(1, s[Stage.UNINSTALL]!!.runnable)
     }
+
+    @Test
+    fun `a permanent failure is not planned again unless the operator asks for that task`() {
+        val t = listOf(task("gone", TaskType.TEST_APP), task("flaky", TaskType.TEST_APP))
+        val eff = mapOf("gone" to TaskProgress(RunStatus.FAILED, permanent = true), "flaky" to TaskProgress(RunStatus.FAILED))
+        assertEquals(listOf("flaky"), DailyRunPlanner.plan(t, eff).map { it.task.id })
+        assertEquals(listOf("gone", "flaky"), DailyRunPlanner.plan(t, eff, includePermanent = true).map { it.task.id })
+    }
 }

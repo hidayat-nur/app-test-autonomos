@@ -51,11 +51,14 @@ object DailyRunPlanner {
         tasks: List<DailyTask>,
         effective: Map<String, TaskProgress>,
         toggles: StageToggles = StageToggles(),
-        retryFailed: Boolean = true
+        retryFailed: Boolean = true,
+        /** Only when the operator retries that one task: a permanent failure is skipped otherwise. */
+        includePermanent: Boolean = false
     ): List<PlannedItem> {
         return tasks
             .mapNotNull { t -> stageOf(t.taskType)?.let { PlannedItem(t, it) } }
             .filter { toggles.isOn(it.stage) }
+            .filter { item -> includePermanent || effective[item.task.id]?.permanent != true }
             .filter { item ->
                 when (effective[item.task.id]?.status ?: RunStatus.PENDING) {
                     RunStatus.DONE -> false

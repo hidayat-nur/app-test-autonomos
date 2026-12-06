@@ -1,5 +1,6 @@
 package com.appautomation.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -25,9 +26,11 @@ data class TaskRunStatus(
     val attempts: Int = 0,
     val updatedAt: Long,
     /** "user:pass" created by the register agent (fase 2); shown under "Lihat login", reused next day. */
-    val generatedCredentials: String? = null
+    val generatedCredentials: String? = null,
+    /** FAILED that will not change today (Fase 1): skipped by MULAI and the sweep. */
+    @ColumnInfo(defaultValue = "0") val failPermanent: Boolean = false
 ) {
-    fun toProgress() = TaskProgress(status, loginState)
+    fun toProgress() = TaskProgress(status, loginState, permanent = status == RunStatus.FAILED && failPermanent)
 
     /** Never print a credential (data-class toString would). */
     override fun toString(): String =

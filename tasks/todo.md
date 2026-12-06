@@ -8,7 +8,7 @@
 - [~] ✔ Checkpoint 1A: test 206 + lint 0 error + build OK; AVD: Settings→Selesai, app tak di depan→Gagal. Jalur "butuh akun" + Google belum teruji (emulator tanpa app tester) → cek di HP tim
 
 ## 1B — jenis kegagalan
-- [ ] T5 gagal permanen (Room v4) + planner/sweep
+- [x] T5 gagal permanen (Room v4) + planner/sweep
 - [ ] T6 PlayPageVerdict (tidak kompatibel / tidak ada)
 - [ ] T7 Blocked: verifikasi usia, Chrome belum login → jeda sekali
 - [ ] T8 memori bebas < 500 MB + telepon

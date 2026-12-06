@@ -27,6 +27,13 @@ class TaskStatusDerivationTest {
     }
 
     @Test
+    fun `a permanent failure survives derivation while the app is not installed`() {
+        val gone = TaskProgress(RunStatus.FAILED, permanent = true)
+        assertEquals(gone, derive(TaskType.TEST_APP, gone, installed = false))
+        assertEquals(gone, derive(TaskType.UPDATE_APP, gone, installed = false))
+    }
+
+    @Test
     fun `test app that needs an account without google stays done and keeps the mark`() {
         assertEquals(TaskProgress(RunStatus.DONE, LoginState.NEEDS_ACCOUNT),
             derive(TaskType.TEST_APP, TaskProgress(RunStatus.DONE, LoginState.NEEDS_ACCOUNT), installed = true))

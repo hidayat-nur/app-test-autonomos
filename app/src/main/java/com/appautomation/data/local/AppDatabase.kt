@@ -14,7 +14,7 @@ import com.appautomation.data.model.TaskRunStatus
 
 @Database(
     entities = [AutomationSession::class, AutomationLog::class, TaskRunStatus::class, AgentStepLog::class],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(RunStatusConverters::class)
@@ -57,6 +57,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 -> v4 (Fase 1): permanent failures are not retried the same day. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `task_run_status` ADD COLUMN `failPermanent` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -65,7 +72,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "app_automation_database"
                 )
                     // Task status must survive upgrades (SPEC §8): explicit migrations only.
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
                 INSTANCE = instance

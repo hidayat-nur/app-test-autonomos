@@ -22,5 +22,7 @@ enum class LoginState {
 /** Progress snapshot of one task, decoupled from the Room entity so domain code stays pure. */
 data class TaskProgress(
     val status: RunStatus,
-    val loginState: LoginState = LoginState.NONE
+    val loginState: LoginState = LoginState.NONE,
+    /** FAILED for a reason that will not change today (incompatible phone, app not on Play): not retried. */
+    val permanent: Boolean = false
 )

@@ -132,7 +132,8 @@ class DailyRunManager @Inject constructor(
     private var screenLock: PowerManager.WakeLock? = null
 
     /** Plan from Firestore + Room + PackageManager, then run. Safe to call from the main thread. */
-    suspend fun start(date: String, toggles: StageToggles = StageToggles(), onlyTaskIds: Set<String>? = null): StartResult {
+    /** [includePermanent]: the operator retries one task by hand, so a permanent failure runs too. */
+    suspend fun start(date: String, toggles: StageToggles = StageToggles(), onlyTaskIds: Set<String>? = null, includePermanent: Boolean = false): StartResult {
         if (_state.value.isActive) return StartResult.Busy
         if (AutomationAccessibilityService.getInstance() == null) return StartResult.Error("Accessibility service tidak aktif")
         if (!runLock.tryAcquire(LOCK_OWNER)) return StartResult.Busy
@@ -144,7 +145,7 @@ class DailyRunManager @Inject constructor(
             val stored = statusRepository.getByDate(date).associate { it.taskId to it.toProgress() }
             val installed = tasks.map { it.packageName }.filter { launcher.isAppInstalled(it) }.toSet()
             val effective = TaskStatusDerivation.deriveAll(tasks, stored, installed)
-            DailyRunPlanner.plan(tasks, effective, toggles).filter { onlyTaskIds == null || it.task.id in onlyTaskIds }
+            DailyRunPlanner.plan(tasks, effective, toggles, includePermanent = includePermanent).filter { onlyTaskIds == null || it.task.id in onlyTaskIds }
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
             runLock.release(LOCK_OWNER)
@@ -445,8 +446,8 @@ class DailyRunManager @Inject constructor(
                 TaskProgress(RunStatus.DONE, result.loginState ?: LoginState.NONE) to result.note
             }
             is StepResult.Failed -> {
-                statusRepository.markFailed(task, result.step, result.reason)
-                TaskProgress(RunStatus.FAILED) to result.reason
+                statusRepository.markFailed(task, result.step, result.reason, result.permanent)
+                TaskProgress(RunStatus.FAILED, permanent = result.permanent) to result.reason
             }
             is StepResult.NeedsManual -> {
                 statusRepository.markNeedsManual(task, result.step, result.reason, result.loginState)

@@ -13,7 +13,8 @@ sealed class StepResult {
      * [note]: shown on the card although the task is done (e.g. "butuh akun").
      */
     data class Done(val loginState: LoginState? = null, val generatedCredentials: String? = null, val note: String? = null) : StepResult()
-    data class Failed(val step: String, val reason: String) : StepResult()
+    /** [permanent]: will not change today (incompatible phone, app not on Play) — not retried by MULAI or the sweep. */
+    data class Failed(val step: String, val reason: String, val permanent: Boolean = false) : StepResult()
     data class NeedsManual(val step: String, val reason: String, val loginState: LoginState? = null) : StepResult()
 }
 

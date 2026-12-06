@@ -212,7 +212,7 @@ class TodayViewModel @Inject constructor(
         dailyRunManager.start(_date.value, toggles)
 
     suspend fun retry(task: DailyTask): DailyRunManager.StartResult =
-        dailyRunManager.start(_date.value, StageToggles(), onlyTaskIds = setOf(task.id))
+        dailyRunManager.start(_date.value, StageToggles(), onlyTaskIds = setOf(task.id), includePermanent = true)
 
     suspend fun retryAllFailed(): DailyRunManager.StartResult {
         val s = uiState.value

@@ -17,6 +17,12 @@ class RunSweepTest {
         assertEquals(listOf("failed", "new"), sweep.map { it.task.id }.sorted())
     }
 
+    @Test fun `sweep never retries a permanent failure`() {
+        val tasks = listOf(task("gone"), task("flaky"))
+        val effective = mapOf("gone" to TaskProgress(RunStatus.FAILED, permanent = true), "flaky" to p(RunStatus.FAILED))
+        assertEquals(listOf("flaky"), RunSweep.items(tasks, effective, StageToggles(), onlyTaskIds = null).map { it.task.id })
+    }
+
     @Test fun `sweep respects stage toggles and a single-task retry`() {
         val tasks = listOf(task("a"), task("b"), task("c", TaskType.UPDATE_APP))
         val effective = mapOf("a" to p(RunStatus.FAILED), "b" to p(RunStatus.FAILED), "c" to p(RunStatus.FAILED))
