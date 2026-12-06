@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch } from 'firebase/firestore';
 import { addDays } from './utils';
 import firebaseConfig from './firebase-config';
 
@@ -108,6 +108,14 @@ export async function createTask(task: Omit<DailyTask, 'id' | 'createdAt'>): Pro
         createdAt: Date.now()
     });
     return docRef.id;
+}
+
+// Create a task under a fixed id, so a repeated write (e.g. a retried cron) cannot duplicate it
+export async function createTaskWithId(id: string, task: Omit<DailyTask, 'id' | 'createdAt'>): Promise<void> {
+    await setDoc(doc(db, COLLECTION_NAME, id), {
+        ...task,
+        createdAt: Date.now()
+    });
 }
 
 // Update task
