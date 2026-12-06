@@ -122,3 +122,4 @@ ss/*firebase-adminsdk*.json
 
 # screenshot & catatan lokal
 ss/
+.vercel
