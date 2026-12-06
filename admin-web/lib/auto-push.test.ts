@@ -1,0 +1,45 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { wibToday, pickRatingToPush } from './auto-push.ts';
+import type { DailyTask, MasterApp } from './firestore';
+
+const app = (over: Partial<MasterApp>): MasterApp => ({
+    clientName: 'ORD-1', platform: 'android', deviceCount: 12, earning: 0,
+    status: 'PUBLISHED', createdAt: 0, updatedAt: 0, ...over,
+});
+const task = (over: Partial<DailyTask>): DailyTask => ({
+    date: '2026-12-06', appName: 'X', packageName: 'com.x', taskType: 'RATE_APP',
+    playStoreUrl: '', acceptUrl: '', createdAt: 0, ...over,
+});
+
+test('wibToday uses UTC+7', () => {
+    assert.equal(wibToday(Date.parse('2026-12-06T07:00:00Z')), '2026-12-06'); // 14.00 WIB
+    assert.equal(wibToday(Date.parse('2026-12-06T16:59:00Z')), '2026-12-06'); // 23.59 WIB
+    assert.equal(wibToday(Date.parse('2026-12-06T17:00:00Z')), '2026-12-07'); // 00.00 WIB
+});
+
+test('picks only today, skipping deleted and archived', () => {
+    const apps = [
+        app({ id: 'a', packageName: 'com.a', rateDate: '2026-12-06' }),
+        app({ id: 'b', packageName: 'com.b', rateDate: '2026-12-07' }),
+        app({ id: 'c', packageName: 'com.c', rateDate: '2026-12-06', status: 'ARCHIVED' }),
+        app({ id: 'd', packageName: 'com.d', rateDate: '2026-12-06', status: 'DELETED' }),
+        app({ id: 'e', packageName: 'com.e', rateDate: '2026-12-06', status: 'DRAFT' }),
+    ];
+    assert.deepEqual(pickRatingToPush(apps, [], '2026-12-06').map(a => a.id), ['a', 'e']);
+});
+
+test('skips apps already pushed to rating for that date', () => {
+    const apps = [
+        app({ id: 'a', packageName: 'com.a', rateDate: '2026-12-06' }),
+        app({ id: 'b', packageName: 'com.b', rateDate: '2026-12-06' }),
+        app({ id: 'n', appName: 'NoPkg', rateDate: '2026-12-06' }),
+    ];
+    const tasks = [
+        task({ packageName: 'com.a' }),
+        task({ packageName: '', appName: 'NoPkg' }),
+        task({ packageName: 'com.b', taskType: 'TEST_APP' }),
+        task({ packageName: 'com.b', date: '2026-12-05' }),
+    ];
+    assert.deepEqual(pickRatingToPush(apps, tasks, '2026-12-06').map(a => a.id), ['b']);
+});
