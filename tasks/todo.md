@@ -1,8 +1,8 @@
 # TODO — Fase 2 UI/UX kecil (detail di `tasks/plan.md`, spec `tasks/spec-fase2.md`)
 
 - [x] T1 DayRingModel: app sekarang, berikutnya, alasan jeda (+ test)
-- [ ] T2 DayRing tampilkan now/next + strip jeda
-- [ ] ✔ Checkpoint: test hijau + screenshot RUNNING/PAUSED
+- [x] T2 DayRing tampilkan now/next + strip jeda
+- [x] ✔ Checkpoint: test hijau + screenshot RUNNING/PAUSED (emulator, font 1.3: nama panjang 2 baris, alasan jeda penuh)
 - [ ] T3 tombol kartu FlowRow
 - [ ] T4 kartu tanpa tombol saat run aktif
 - [ ] T5 layar Error ikon danger

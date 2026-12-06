@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.appautomation.domain.daily.DayProgress
 import com.appautomation.presentation.ui.theme.AppSpace
@@ -113,7 +115,7 @@ fun DayRing(
                 .scale(pulse.value)
                 .clip(CircleShape)
                 .then(if (onClick != null) Modifier.clickable(onClickLabel = if (idle) "Mulai kerja hari ini" else "Buka", onClick = onClick) else Modifier)
-                .semantics { contentDescription = "${ui.title}. ${ui.subtitle}. ${ui.footnote ?: ""}" },
+                .semantics { contentDescription = listOfNotNull(ui.title, ui.now, ui.subtitle, ui.footnote, ui.next, ui.pauseReason).filter { it.isNotBlank() }.joinToString(". ") },
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -137,7 +139,12 @@ fun DayRing(
                     color = if (idle) t.onCta else t.ink,
                     textAlign = TextAlign.Center
                 )
-                Text(ui.subtitle, style = MaterialTheme.typography.bodyMedium, color = if (idle) t.onCta else t.muted, textAlign = TextAlign.Center, maxLines = 3)
+                ui.now?.let {
+                    Text(it, style = MaterialTheme.typography.titleSmall, color = t.ink, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (ui.subtitle.isNotBlank()) {
+                    Text(ui.subtitle, style = MaterialTheme.typography.bodyMedium, color = if (idle) t.onCta else t.muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 ui.footnote?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, style = MaterialTheme.typography.labelLarge, color = if (idle) t.onCta else t.muted, textAlign = TextAlign.Center)
@@ -145,7 +152,23 @@ fun DayRing(
             }
         }
 
+        ui.next?.let {
+            Spacer(Modifier.height(AppSpace.sm))
+            Text(it, style = MaterialTheme.typography.labelLarge, color = t.muted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
         if (ui.mode == DayRingUi.Mode.PAUSED) {
+            ui.pauseReason?.let { reason ->
+                Spacer(Modifier.height(AppSpace.md))
+                Row(
+                    Modifier.fillMaxWidth().background(t.warnSoft, RoundedCornerShape(10.dp)).padding(horizontal = AppSpace.md, vertical = AppSpace.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Pause, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(AppSpace.sm))
+                    Text(reason, style = MaterialTheme.typography.bodyMedium, color = t.onWarnSoft)
+                }
+            }
             Spacer(Modifier.height(AppSpace.md))
             Button(
                 onClick = onResume,
