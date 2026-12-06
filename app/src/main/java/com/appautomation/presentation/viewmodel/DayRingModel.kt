@@ -18,7 +18,13 @@ data class DayRingUi(
     val subtitle: String = "",
     val footnote: String? = null,
     val stages: List<StageRow> = emptyList(),
-    val problems: Int = 0
+    val problems: Int = 0,
+    /** What is being worked on right now ("Install baru · Platinum"); running and paused only. */
+    val now: String? = null,
+    /** "Berikutnya: OREBITRA"; null on the last item. */
+    val next: String? = null,
+    /** Shown in full below the ring — inside it, long reasons were cut off at font scale 1.3. */
+    val pauseReason: String? = null
 ) {
     enum class Mode { LOADING, IDLE, NOTHING_LEFT, RUNNING, PAUSED, DONE, ENDED }
     data class StageRow(val label: String, val detail: String, val state: DayProgress.StageState?)
@@ -69,16 +75,33 @@ object DayRingModel {
         val autoPaused = auto as? AutomationManager.AutomationState.Paused
         if (daily.phase == DailyRunState.Phase.PAUSED || autoPaused != null) {
             val reason = daily.pauseReason ?: autoPaused?.reason ?: "Dijeda — tekan Lanjutkan"
-            return DayRingUi(DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda", reason, null, stages, problems)
+            return DayRingUi(
+                DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda",
+                if (daily.isActive) count(daily.progress.finished, daily.progress.total) else "", null, stages, problems,
+                now = if (daily.isActive) dailyNow(daily) else null, pauseReason = reason
+            )
         }
         if (day.isActive || daily.isActive || testRunning != null) {
             val (fraction, remaining) = running(day, daily, testRunning, testLeft, testDurationMs)
             val sub = when {
-                testRunning != null -> "Test ${(testRunning.completedCount + 1).coerceAtMost(testRunning.totalCount)}/${testRunning.totalCount}"
-                daily.isActive -> "${daily.stage?.label() ?: "Memulai"} ${(daily.progress.finished + 1).coerceAtMost(daily.progress.total)}/${daily.progress.total}"
+                testRunning != null -> count(testRunning.completedCount, testRunning.totalCount)
+                daily.isActive -> count(daily.progress.finished, daily.progress.total)
                 else -> day.message ?: "Menyiapkan…"
             }
-            return DayRingUi(DayRingUi.Mode.RUNNING, fraction, "${(fraction * 100).toInt()}%", sub, "sisa ± ${DailyTestPlan.formatDuration(remaining)}", stages, problems)
+            val now = when {
+                testRunning != null -> "Test · ${testRunning.currentApp.appName}"
+                daily.isActive -> dailyNow(daily)
+                else -> null
+            }
+            val nextName = when {
+                testRunning != null -> testRunning.queue.firstOrNull()?.appName
+                daily.isActive -> daily.items.getOrNull(daily.index + 1)?.task?.let { it.appName.ifBlank { it.packageName } }
+                else -> null
+            }
+            return DayRingUi(
+                DayRingUi.Mode.RUNNING, fraction, "${(fraction * 100).toInt()}%", sub, "sisa ± ${DailyTestPlan.formatDuration(remaining)}", stages, problems,
+                now = now, next = nextName?.let { "Berikutnya: $it" }
+            )
         }
         when (day.phase) {
             DayRunCoordinator.Phase.DONE -> return DayRingUi(
@@ -99,6 +122,14 @@ object DayRingModel {
         }
         val estimate = DayProgress.estimateMs(dailyLeft, testLeft ?: 0, testDurationMs)
         return DayRingUi(DayRingUi.Mode.IDLE, 0f, "MULAI", "kerja hari ini", "± ${DailyTestPlan.formatDuration(estimate)}", stages, problems)
+    }
+
+    /** "3/12" — the item being worked on, so it never reads 0/12 while busy. */
+    private fun count(finished: Int, total: Int) = "${(finished + 1).coerceAtMost(total)}/$total"
+
+    private fun dailyNow(daily: DailyRunState): String? {
+        val item = daily.current ?: return null
+        return "${item.stage.label()} · ${item.task.appName.ifBlank { item.task.packageName }}"
     }
 
     private fun running(

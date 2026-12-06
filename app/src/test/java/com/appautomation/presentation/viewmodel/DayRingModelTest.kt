@@ -46,7 +46,9 @@ class DayRingModelTest {
         val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3)
         val ui = DayRingModel.build(today(), day, daily, AutomationManager.AutomationState.Idle, testLeft = 10, testDurationMs = minute)
         assertEquals(DayRingUi.Mode.RUNNING, ui.mode)
-        assertEquals("Install baru 2/3", ui.subtitle)
+        assertEquals("Install baru · ins", ui.now)
+        assertEquals("2/3", ui.subtitle)
+        assertEquals("Berikutnya: rate", ui.next)
         assertTrue(ui.title.endsWith("%"))
         assertEquals(DayProgress.StageState.RUNNING, ui.stages.first { it.label == "Install baru" }.state)
         assertEquals(DayProgress.StageState.DONE, ui.stages.first { it.label == "Hapus" }.state)
@@ -57,12 +59,41 @@ class DayRingModelTest {
         val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, dailyTotal = 3, testTotal = 10, testDurationMs = minute)
         val running = AutomationManager.AutomationState.Running(app, 30_000, 0, emptyList(), completedCount = 4, totalCount = 10)
         val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), running, 6, minute)
-        assertEquals("Test 5/10", ui.subtitle)
+        assertEquals("Test · X", ui.now)
+        assertEquals("5/10", ui.subtitle)
         assertEquals("4/10", ui.stages.last().detail)
+        assertEquals(null, ui.next)
 
         val paused = DayRingModel.build(today(), day, DailyRunState(), AutomationManager.AutomationState.Paused("Layar terkunci — buka kunci HP, lalu tekan Lanjutkan"), 6, minute)
         assertEquals(DayRingUi.Mode.PAUSED, paused.mode)
-        assertEquals("Layar terkunci — buka kunci HP, lalu tekan Lanjutkan", paused.subtitle)
+        assertEquals("Dijeda", paused.title)
+        assertEquals("Layar terkunci — buka kunci HP, lalu tekan Lanjutkan", paused.pauseReason)
+        assertTrue(paused.subtitle.isEmpty() || !paused.subtitle.contains("Layar terkunci"))
+    }
+
+    @Test fun `test phase names the next app from the queue`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, testTotal = 3, testDurationMs = minute)
+        val running = AutomationManager.AutomationState.Running(
+            AppTask("p.a", "Alpha", minute), 30_000, 0, listOf(AppTask("p.b", "Beta", minute), AppTask("p.c", "Gamma", minute)), 0, 3
+        )
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), running, 3, minute)
+        assertEquals("Test · Alpha", ui.now)
+        assertEquals("Berikutnya: Beta", ui.next)
+    }
+
+    @Test fun `last daily item has no next and a paused daily run keeps the app it stopped on`() {
+        val items = tasks.map { PlannedItem(it, Stage.INSTALL) }
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3)
+        val last = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 2)
+        val ui = DayRingModel.build(today(), day, last, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals("Install baru · rate", ui.now)
+        assertEquals(null, ui.next)
+
+        val paused = last.copy(phase = DailyRunState.Phase.PAUSED, pauseReason = "Memori HP tinggal 343 MB — tutup app lain, lalu tekan Lanjutkan")
+        val p = DayRingModel.build(today(), day, paused, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals(DayRingUi.Mode.PAUSED, p.mode)
+        assertEquals("Memori HP tinggal 343 MB — tutup app lain, lalu tekan Lanjutkan", p.pauseReason)
+        assertEquals("Install baru · rate", p.now)
     }
 
     @Test fun `done shows how many tasks need a look`() {
