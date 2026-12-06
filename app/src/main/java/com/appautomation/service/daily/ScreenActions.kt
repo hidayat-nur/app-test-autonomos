@@ -49,7 +49,7 @@ class ScreenActions(private val service: AutomationAccessibilityService) {
             service.rootInActiveWindow?.let { if (it.packageName?.toString() != own) roots.add(it) }
             service.windows?.forEach { w ->
                 if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) return@forEach
-                // Our own floating bubble (⏸️/⛔) must never be read or tapped: the agent once stopped the run with it (A71).
+                // Our own floating bubble (Jeda/Hentikan) must never be read or tapped: the agent once stopped the run with it (A71).
                 w.root?.let { r -> if (r.packageName?.toString() != own && roots.none { it == r }) roots.add(r) }
             }
         } catch (e: Exception) {

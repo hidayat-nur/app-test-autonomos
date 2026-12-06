@@ -32,9 +32,9 @@
     <string name="total_apps_automated">Total apps automated: %d</string>
     <string name="error_occurred">Error: %s</string>
     <string name="no_automation_running">No automation running</string>
-    <string name="pause">Pause</string>
-    <string name="stop">Stop</string>
-    <string name="resume">Resume</string>
+    <string name="pause">Jeda</string>
+    <string name="stop">Hentikan</string>
+    <string name="resume">Lanjut</string>
     
     <!-- Settings -->
     <string name="default_duration">Default Duration</string>
@@ -45,12 +45,12 @@
     
     <!-- Notifications -->
     <string name="notification_channel_name">BorderTech Automation</string>
-    <string name="notification_channel_description">Shows automation progress and status</string>
-    <string name="notification_title">Automation Running</string>
-    <string name="notification_current_app">Current: %s</string>
-    <string name="notification_elapsed_time">Running for %s</string>
-    <string name="notification_action_pause">Pause</string>
-    <string name="notification_action_stop">Stop</string>
+    <string name="notification_channel_description">Progres dan status otomasi</string>
+    <string name="notification_title">Otomasi berjalan</string>
+    <string name="notification_current_app">Sekarang: %s</string>
+    <string name="notification_elapsed_time">Berjalan %s</string>
+    <string name="notification_action_pause">Jeda</string>
+    <string name="notification_action_stop">Hentikan</string>
     
     <!-- Errors -->
     <string name="error_launch_failed">Failed to launch %s</string>

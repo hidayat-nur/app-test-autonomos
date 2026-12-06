@@ -55,7 +55,7 @@ class AutomationForegroundService : Service() {
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
-                createNotification("Initializing...", 0),
+                createNotification("Menyiapkan…", 0),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
             )
             android.util.Log.d(TAG, "✅ Foreground service started")
@@ -121,7 +121,7 @@ class AutomationForegroundService : Service() {
                         val text = when (state.phase) {
                             DailyRunState.Phase.COMPLETED -> "Selesai: ${p.done} ok · ${p.failed} gagal · ${p.manual} manual"
                             DailyRunState.Phase.STOPPED -> "Dihentikan: ${p.finished}/${p.total}"
-                            else -> "Error: ${state.errorMessage}"
+                            else -> "Terhenti: ${state.errorMessage}"
                         }
                         nm.notify(NOTIFICATION_ID, createStopNotification(text))
                         bringAppToFront()
@@ -151,7 +151,7 @@ class AutomationForegroundService : Service() {
                         val timeStr = formatTime(state.remainingTimeMillis)
                         val elapsedStr = formatTime(state.elapsedTimeMillis)
                         val notification = createNotification(
-                            "${state.currentApp.appName} - $timeStr remaining",
+                            "${state.currentApp.appName} · sisa $timeStr",
                             progress,
                             elapsedTime = elapsedStr
                         )
@@ -177,7 +177,7 @@ class AutomationForegroundService : Service() {
                         stopSelf()
                     }
                     is AutomationManager.AutomationState.Error -> {
-                        val notification = createNotification("Error: ${state.message}", 0)
+                        val notification = createNotification("Terhenti: ${state.message}", 0)
                         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                         notificationManager.notify(NOTIFICATION_ID, notification)
                         delay(5000)
@@ -345,7 +345,7 @@ class AutomationForegroundService : Service() {
             )
             builder.addAction(
                 R.drawable.ic_play, 
-                "▶️ ${getString(R.string.resume)}", 
+                getString(R.string.resume), 
                 resumePendingIntent
             )
         } else {
@@ -358,7 +358,7 @@ class AutomationForegroundService : Service() {
             )
             builder.addAction(
                 R.drawable.ic_pause, 
-                "⏸️ ${getString(R.string.pause)}", 
+                getString(R.string.pause), 
                 pausePendingIntent
             )
         }
@@ -373,7 +373,7 @@ class AutomationForegroundService : Service() {
         )
         builder.addAction(
             R.drawable.ic_stop, 
-            "⛔ ${getString(R.string.stop)}", 
+            getString(R.string.stop), 
             stopPendingIntent
         )
         
@@ -404,7 +404,7 @@ class AutomationForegroundService : Service() {
         null -> ""
     }
 
-    private fun createStopNotification(text: String = "⛔ Automation Stopped"): Notification {
+    private fun createStopNotification(text: String = "Otomasi dihentikan"): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("BorderTech Automation")
             .setContentText(text)

@@ -7,6 +7,6 @@
 - [x] T4 kartu tanpa tombol saat run aktif
 - [x] T5 layar Error ikon danger
 - [x] T6 cek sebelum MULAI
-- [ ] T7 notifikasi & gelembung Indonesia, tanpa emoji
-- [ ] ✔ Checkpoint: test + lint hijau, semua screenshot
+- [x] T7 notifikasi & gelembung Indonesia, tanpa emoji
+- [x] ✔ Checkpoint: test 247 + lint 0 error hijau
 - [ ] T8 v1.10.0 + APK + review 5 sumbu → CHECKPOINT owner

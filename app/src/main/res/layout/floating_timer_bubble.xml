@@ -61,27 +61,23 @@
             android:layout_marginTop="8dp"
             android:gravity="center">
 
-            <TextView
+            <ImageButton
                 android:id="@+id/pause_button"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:text="⏸️"
-                android:textSize="18sp"
-                android:gravity="center"
-                android:background="?android:attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"/>
+                android:src="@drawable/ic_pause"
+                android:contentDescription="@string/pause"
+                android:scaleType="centerInside"
+                android:background="?android:attr/selectableItemBackground"/>
 
-            <TextView
+            <ImageButton
                 android:id="@+id/stop_button"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:text="⛔"
-                android:textSize="18sp"
-                android:gravity="center"
+                android:src="@drawable/ic_stop"
+                android:contentDescription="@string/stop"
+                android:scaleType="centerInside"
                 android:background="?android:attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
                 android:layout_marginStart="8dp"/>
 
         </LinearLayout>

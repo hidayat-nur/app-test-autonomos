@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import android.view.*
+import android.widget.ImageButton
 import android.widget.TextView
 import com.appautomation.R
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -38,8 +39,8 @@ class FloatingTimerService : Service() {
     
     private var timerText: TextView? = null
     private var appNameText: TextView? = null
-    private var pauseButton: TextView? = null
-    private var stopButton: TextView? = null
+    private var pauseButton: ImageButton? = null
+    private var stopButton: ImageButton? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -116,7 +117,7 @@ class FloatingTimerService : Service() {
                     dailyRunManager.state.value.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED
                 val action = if (paused) AutomationForegroundService.ACTION_RESUME else AutomationForegroundService.ACTION_PAUSE
                 startService(Intent(this, AutomationForegroundService::class.java).setAction(action))
-                pauseButton?.text = if (paused) "⏸️" else "▶️"
+                showPaused(!paused)
             }
 
             stopButton?.setOnClickListener {
@@ -213,7 +214,7 @@ class FloatingTimerService : Service() {
                     timerText?.text = "${state.index + 1}/${state.items.size}"
                     val task = state.current?.task
                     appNameText?.text = if (task != null) task.appName else state.stepLabel
-                    pauseButton?.text = if (state.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED) "▶️" else "⏸️"
+                    showPaused(state.phase == com.appautomation.service.daily.DailyRunState.Phase.PAUSED)
                 } else if (seenActive) {
                     hideFloatingBubble()
                     stopSelf()
@@ -229,14 +230,14 @@ class FloatingTimerService : Service() {
                         val remaining = formatTime(state.remainingTimeMillis)
                         timerText?.text = remaining
                         appNameText?.text = state.currentApp.appName
-                        pauseButton?.text = "⏸️"
+                        showPaused(false)
                     }
                     is AutomationManager.AutomationState.Paused -> {
-                        if (seenRunning) pauseButton?.text = "▶️"
+                        if (seenRunning) showPaused(true)
                     }
                     is AutomationManager.AutomationState.RatingRunning -> {
                         seenRunning = true
-                        timerText?.text = "⭐"
+                        timerText?.text = "Rating"
                         appNameText?.text = state.currentApp.appName
                     }
                     is AutomationManager.AutomationState.Completed,
@@ -253,6 +254,12 @@ class FloatingTimerService : Service() {
                 }
             }
         }
+    }
+
+    /** Paused → the button offers "Lanjut" (play icon); running → "Jeda". */
+    private fun showPaused(paused: Boolean) {
+        pauseButton?.setImageResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause)
+        pauseButton?.contentDescription = getString(if (paused) R.string.resume else R.string.pause)
     }
 
     private fun formatTime(millis: Long): String {
