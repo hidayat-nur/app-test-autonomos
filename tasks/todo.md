@@ -37,7 +37,7 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `DailyReportTest` (termasuk task dengan credentials & reason panjang); `./gradlew test`.
   - Files: `domain/daily/DailyReport.kt` (baru), test.
 
-- [ ] **T7 — Pengirim laporan (P3)** · M
+- [x] **T7 — Pengirim laporan (P3)** · M
   - Acceptance: `DailyReporter` dimulai dari `AutomationApplication`; mengamati status Room hari ini + `tested` + waktu tahap; debounce 5 dtk; `set(merge)` ke `daily_reports/{date}_{deviceId}`; gagal tulis hanya di-log, run tidak terganggu.
   - Verify: `./gradlew test lint`; emulator: `DEBUG_RUN_TASK` task uji → dokumen muncul di Firestore ≤ 1 mnt (cek lewat admin web / skrip baca).
   - Files: `data/repository/DailyReportRepository.kt` (baru), `service/DailyReporter.kt` (baru), `AutomationApplication.kt`, `util/` (label HP bila perlu).

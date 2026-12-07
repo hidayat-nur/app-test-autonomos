@@ -4,10 +4,14 @@ import android.app.Application
 import android.os.Build
 import android.util.Log
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.appautomation.service.DailyReporter
 import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
 @HiltAndroidApp
 class AutomationApplication : Application() {
+
+    @Inject lateinit var dailyReporter: DailyReporter
     
     companion object {
         private const val TAG = "AutomationApp"
@@ -21,6 +25,9 @@ class AutomationApplication : Application() {
         
         // Log device info
         logDeviceInfo()
+
+        // Fase 3 P3: this phone's day, reported to the admin web.
+        dailyReporter.start()
         
         Log.d(TAG, "✅ App initialized with remote crash monitoring")
     }
