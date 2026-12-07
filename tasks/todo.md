@@ -20,7 +20,7 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
 
 - [ ] **Checkpoint A** — test + lint hijau; screenshot ring Dijeda (Test) & Selesai.
 
-- [ ] **T4 — Domain "Yang perlu kamu" (P1)** · S
+- [x] **T4 — Domain "Yang perlu kamu" (P1)** · S
   - Acceptance: `NeedsYou.of(...)` mengelompokkan: Perlu login manual · Butuh akun · Gagal (tidak bisa diulang hari ini) · Gagal (bisa dicoba lagi) · Test belum jalan (jumlah); task DONE/PENDING tidak muncul; setiap task maksimal sekali; urutan stabil.
   - Verify: `NeedsYouTest`; `./gradlew test`.
   - Files: `domain/daily/NeedsYou.kt` (baru), `test/.../NeedsYouTest.kt`.
