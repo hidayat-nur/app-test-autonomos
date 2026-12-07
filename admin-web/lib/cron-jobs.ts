@@ -1,4 +1,4 @@
-import { getMasterApps, getTasksByDate, createTaskWithId, archiveWithDeleteTask, type MasterApp } from './firestore';
+import { getMasterAppsForTab, getTasksByDate, createTaskWithId, archiveWithDeleteTask, type MasterApp } from './firestore';
 import { pickRatingToPush, decideUninstall, type PlayCheck } from './auto-push';
 
 // Server-side jobs behind /api/cron/*. Both are safe to run twice: task ids are fixed per date.
@@ -27,7 +27,8 @@ const taskFields = (app: MasterApp) => ({
 
 // "Dorong ke Rating" for today's Rating tab.
 export async function pushRating(date: string) {
-    const [apps, tasks] = await Promise.all([getMasterApps(), getTasksByDate(date)]);
+    // Only apps rated on [date] (already without DELETED/ARCHIVED), not the whole collection.
+    const [apps, tasks] = await Promise.all([getMasterAppsForTab('RATE_TODAY', date), getTasksByDate(date)]);
     const targets = pickRatingToPush(apps, tasks, date);
     await Promise.all(targets.map(app =>
         createTaskWithId(`rate-${date}-${app.id}`, { date, ...taskFields(app), taskType: 'RATE_APP' })
@@ -56,8 +57,8 @@ async function checkPlayPage(app: MasterApp): Promise<PlayCheck> {
 // Apps due for rating today are left for tomorrow so the rating happens before the uninstall.
 // Only the Firestore steps are retried — the ~220 page checks run once.
 export async function uninstallPublic(date: string, dryRun: boolean) {
-    const apps = (await retryOnce('uninstall-public', getMasterApps))
-        .filter(a => a.status !== 'ARCHIVED' && a.packageName && a.rateDate !== date);
+    const apps = (await retryOnce('uninstall-public', () => getMasterAppsForTab('ALL', date)))
+        .filter(a => a.packageName && a.rateDate !== date);
     const checks: PlayCheck[] = [];
     let next = 0;
     await Promise.all(Array.from({ length: CHECK_WORKERS }, async () => {
