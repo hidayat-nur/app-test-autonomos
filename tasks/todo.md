@@ -53,4 +53,5 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
 
 - [x] Review 5 sumbu (agent) → 1 kritis + 3 penting diperbaiki (e471ecd, 8d196cb).
-- [ ] **Checkpoint C (owner)** — screenshot HP + admin web berisi data emulator → owner OK → bagikan ke tim + deploy admin web.
+- [~] **Checkpoint C (owner)** — owner OK 7 Des 08.50: push + deploy admin web ✅ (6e673e2, Vercel Ready); bagikan APK ke tim SETELAH cek laporan 1× (≥15.00 WIB, kuota Firestore pulih).
+- [ ] ≥15.00 WIB: 1× REST GET `daily_reports` (hapus dok uji emulator bila ada) → cek log cron `/api/cron/daily` 14.00; kalau gagal karena kuota → `?dryRun=1` lalu jalankan sekali. Uji pakai emulator saja (A71 dipakai project lain).
