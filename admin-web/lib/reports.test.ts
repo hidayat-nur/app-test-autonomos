@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeTask, summaryLine, testedPhones, type DailyReport } from './reports.ts';
+import { normalizeReport, summarizeTask, summaryLine, testedPhones, type DailyReport } from './reports.ts';
 
 const report = (over: Partial<DailyReport>): DailyReport => ({
     date: '2026-12-07', device: 'd', phone: 'HP', appVersion: '1.11.0', updatedAt: 0, tasks: {}, tested: [], ...over,
@@ -37,4 +37,20 @@ test('testedPhones counts phones that finished the Test of a package today', () 
     assert.equal(testedPhones(reports, 'com.x'), 2);
     assert.equal(testedPhones(reports, 'com.y'), 1);
     assert.equal(testedPhones(reports, 'com.z'), 0);
+});
+
+// Rules are open until Fase 4 and old app versions may write another shape: a bad doc must not crash Jadwal.
+test('normalizeReport drops unusable docs and repairs odd fields', () => {
+    assert.equal(normalizeReport({ phone: 42, tasks: {} }), null);
+    assert.equal(normalizeReport({ phone: 'HP', tasks: 'x' }), null);
+    assert.equal(normalizeReport(null), null);
+    const r = normalizeReport({ phone: 'HP · 1', device: 'd1', tasks: { t: { status: 'WEIRD' }, u: 7 }, tested: 'com.x' })!;
+    assert.deepEqual(r.tasks, { t: { status: 'PENDING' } });
+    assert.deepEqual(r.tested, []);
+    assert.equal(summaryLine(summarizeTask([r], 't')), 'HP: 1 belum');
+});
+
+test('phones with the same label stay apart by device', () => {
+    const twins = [report({ device: 'a', phone: 'Same · 1', tasks: { t: { status: 'DONE' } } }), report({ device: 'b', phone: 'Same · 1', tasks: { t: { status: 'DONE' } } })];
+    assert.deepEqual(summarizeTask(twins, 't').phones.map(p => p.device), ['a', 'b']);
 });

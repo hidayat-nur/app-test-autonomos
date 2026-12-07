@@ -35,11 +35,11 @@ export default function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getTasksByDate(date);
+      // Phone reports are extra: a failure there must not hide the tasks.
+      const [data, phoneReports] = await Promise.all([getTasksByDate(date), getReportsByDate(date).catch(() => [])]);
       console.log('Tasks loaded:', data);
       setTasks(data);
-      // Phone reports are extra: a failure here must not hide the tasks.
-      setReports(await getReportsByDate(date).catch(() => []));
+      setReports(phoneReports);
     } catch (err) {
       console.error('Error loading tasks:', err);
       setError(err instanceof Error ? err.message : 'Failed to load tasks');
@@ -203,7 +203,7 @@ function PhoneReports({ summary }: { summary: ReturnType<typeof summarizeTask> }
       <summary className={`cursor-pointer text-sm font-medium tabular-nums ${tone}`}>{line}</summary>
       <ul className="mt-1 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
         {summary.phones.map(p => (
-          <li key={p.phone}>
+          <li key={p.device}>
             {p.phone} — {STATUS_LABEL[p.status]}{p.reason ? `: ${p.reason}` : ''}
           </li>
         ))}

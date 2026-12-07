@@ -18,6 +18,7 @@ export interface DailyReport {
 }
 
 export interface PhoneOutcome {
+    device: string;
     phone: string;
     status: ReportStatus;
     reason?: string;
@@ -38,8 +39,8 @@ const ORDER: Record<ReportStatus, number> = { FAILED: 0, NEEDS_MANUAL: 1, RUNNIN
 export function summarizeTask(reports: DailyReport[], taskId: string): TaskSummary {
     const phones: PhoneOutcome[] = reports
         .filter(r => r.tasks?.[taskId])
-        .map(r => ({ phone: r.phone, status: r.tasks[taskId].status, reason: r.tasks[taskId].reason }))
-        .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.phone.localeCompare(b.phone));
+        .map(r => ({ device: r.device, phone: r.phone, status: r.tasks[taskId].status, reason: r.tasks[taskId].reason }))
+        .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.phone.localeCompare(b.phone) || a.device.localeCompare(b.device));
     const count = (s: ReportStatus) => phones.filter(p => p.status === s).length;
     const done = count('DONE'), manual = count('NEEDS_MANUAL'), failed = count('FAILED');
     return { done, manual, failed, other: phones.length - done - manual - failed, phones };
@@ -59,6 +60,30 @@ export function summaryLine(s: TaskSummary): string | null {
 
 export function testedPhones(reports: DailyReport[], packageName: string): number {
     return reports.filter(r => r.tested?.includes(packageName)).length;
+}
+
+const STATUSES = Object.keys(ORDER) as ReportStatus[];
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** A Firestore doc as a usable report, or null. Unknown statuses read as PENDING; a broken task entry is dropped. */
+export function normalizeReport(raw: unknown): DailyReport | null {
+    if (!isObject(raw) || typeof raw.phone !== 'string' || !isObject(raw.tasks)) return null;
+    const tasks: DailyReport['tasks'] = {};
+    for (const [id, t] of Object.entries(raw.tasks)) {
+        if (!isObject(t)) continue;
+        const status = STATUSES.includes(t.status as ReportStatus) ? (t.status as ReportStatus) : 'PENDING';
+        tasks[id] = typeof t.reason === 'string' ? { status, reason: t.reason } : { status };
+    }
+    return {
+        date: String(raw.date ?? ''),
+        device: String(raw.device ?? raw.phone),
+        phone: raw.phone,
+        appVersion: String(raw.appVersion ?? ''),
+        updatedAt: Number(raw.updatedAt ?? 0),
+        tasks,
+        tested: Array.isArray(raw.tested) ? raw.tested.filter((p): p is string => typeof p === 'string') : [],
+        stages: isObject(raw.stages) ? (raw.stages as Record<string, number>) : undefined,
+    };
 }
 
 export const STATUS_LABEL: Record<ReportStatus, string> = {
