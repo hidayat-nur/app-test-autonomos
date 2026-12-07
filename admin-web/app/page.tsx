@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getMasterAppsForTab, countMasterApps, getTasksByDate, getReportsByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp } from '@/lib/firestore';
 import { testedPhones, type DailyReport } from '@/lib/reports';
 import { notYetPushedToRating } from '@/lib/auto-push';
-import type { MasterTab } from '@/lib/master-tabs';
+import { inTab, type MasterTab } from '@/lib/master-tabs';
 import { getTodayDate, addDays, getLocalDateFromTimestamp } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -35,16 +35,21 @@ export default function MasterDashboard() {
         } catch { /* silent */ }
     };
 
+    // Tabs now load at different speeds (ALL ≈ every active app, date tabs a handful): only the latest request
+    // may fill the list, or a slow ALL answer would land on the Uninstall tab and its bulk push.
+    const loadSeq = useRef(0);
     const loadApps = async () => {
+        const seq = ++loadSeq.current;
         setLoading(true);
         setError(null);
         try {
-            setApps(await getMasterAppsForTab(filter, selectedDate));
+            const data = await getMasterAppsForTab(filter, selectedDate);
+            if (seq === loadSeq.current) setApps(data);
         } catch (err) {
             console.error('Error loading Master Apps:', err);
-            setError(err instanceof Error ? err.message : 'Failed to load Master Apps');
+            if (seq === loadSeq.current) setError(err instanceof Error ? err.message : 'Failed to load Master Apps');
         } finally {
-            setLoading(false);
+            if (seq === loadSeq.current) setLoading(false);
         }
     };
 
@@ -250,12 +255,14 @@ const [bulkPushing, setBulkPushing] = useState(false);
         setBulkPushModal(false);
         setBulkPushing(true);
         let done = 0;
+        // Second guard against a list from another tab: push only apps that belong on this one.
+        const tabApps = filteredApps.filter(a => inTab(a, filter, selectedDate));
         try {
             // The daily cron may already have pushed today's ratings — don't create them twice.
             const targets = taskType === 'RATE_APP'
-                ? notYetPushedToRating(filteredApps, await getTasksByDate(bulkPushDate), bulkPushDate)
-                : filteredApps;
-            const skipped = filteredApps.length - targets.length;
+                ? notYetPushedToRating(tabApps, await getTasksByDate(bulkPushDate), bulkPushDate)
+                : tabApps;
+            const skipped = tabApps.length - targets.length;
             await Promise.all(
                 targets.map(app =>
                     createTask({
@@ -269,7 +276,7 @@ const [bulkPushing, setBulkPushing] = useState(false);
                 )
             );
             if (taskType === 'DELETE_APP') {
-                await Promise.all(filteredApps.map(app => updateMasterApp(app.id!, { status: 'ARCHIVED' })));
+                await Promise.all(tabApps.map(app => updateMasterApp(app.id!, { status: 'ARCHIVED' })));
             }
             alert(`Berhasil! ${done} task ${label} dijadwalkan untuk ${formatDate(bulkPushDate)}.`
                 + (skipped ? `\n${skipped} app dilewati karena sudah didorong.` : ''));

@@ -53,18 +53,20 @@ export default function EarningsDashboard() {
     const rangeEnd = range?.end;
 
     useEffect(() => {
+        let stale = false;   // a quicker filter change wins; an older answer must not overwrite it
         const loadApps = async () => {
             setLoading(true);
             try {
                 const data = await getMasterAppsCreatedBetween(rangeStart === undefined ? null : { start: rangeStart, end: rangeEnd });
-                setApps(data);
+                if (!stale) setApps(data);
             } catch (err) {
                 console.error(err);
             } finally {
-                setLoading(false);
+                if (!stale) setLoading(false);
             }
         };
         loadApps();
+        return () => { stale = true; };
     }, [rangeStart, rangeEnd]);
 
     const loadOps = useCallback(async () => {
