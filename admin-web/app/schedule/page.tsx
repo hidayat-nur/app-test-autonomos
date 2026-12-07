@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { getTasksByDate, deleteTask, groupTasksByType, type DailyTask, type TaskType } from '@/lib/firestore';
+import { getTasksByDate, getReportsByDate, deleteTask, groupTasksByType, type DailyTask, type TaskType } from '@/lib/firestore';
+import { summarizeTask, summaryLine, STATUS_LABEL, type DailyReport } from '@/lib/reports';
 import { getTodayDate } from '@/lib/utils';
 
 
@@ -25,6 +26,7 @@ const TASK_TYPE_COLORS: Record<TaskType, string> = {
 export default function Dashboard() {
   const [date, setDate] = useState(getTodayDate());
   const [tasks, setTasks] = useState<DailyTask[]>([]);
+  const [reports, setReports] = useState<DailyReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,6 +38,8 @@ export default function Dashboard() {
       const data = await getTasksByDate(date);
       console.log('Tasks loaded:', data);
       setTasks(data);
+      // Phone reports are extra: a failure here must not hide the tasks.
+      setReports(await getReportsByDate(date).catch(() => []));
     } catch (err) {
       console.error('Error loading tasks:', err);
       setError(err instanceof Error ? err.message : 'Failed to load tasks');
@@ -93,6 +97,11 @@ export default function Dashboard() {
 
       {/* Content */}
       <main className="max-w-7xl mx-auto px-4 py-6">
+        {!loading && !error && (
+          <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
+            Laporan HP: <span className="font-semibold tabular-nums">{reports.length}</span> HP melapor untuk tanggal ini
+          </p>
+        )}
         {loading && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[1, 2, 3, 4].map(i => (
@@ -111,6 +120,7 @@ export default function Dashboard() {
                 label={TASK_TYPE_LABELS[type]}
                 tasks={grouped[type]}
                 colorClass={TASK_TYPE_COLORS[type]}
+                reports={reports}
                 onDelete={handleDelete}
               />
             ))}
@@ -132,12 +142,14 @@ function TaskSection({
   label,
   tasks,
   colorClass,
+  reports,
   onDelete,
 }: {
   type: TaskType;
   label: string;
   tasks: DailyTask[];
   colorClass: string;
+  reports: DailyReport[];
   onDelete: (id: string) => void;
 }) {
   return (
@@ -157,6 +169,7 @@ function TaskSection({
                 {task.taskType !== 'NOTES' && (
                   <p className="text-sm text-gray-500">{task.packageName}</p>
                 )}
+                <PhoneReports summary={summarizeTask(reports, task.id!)} />
               </div>
               <div className="flex gap-2">
                 <Link
@@ -177,5 +190,24 @@ function TaskSection({
         </ul>
       )}
     </div>
+  );
+}
+
+/** "HP: 8 selesai · 2 perlu manual · 1 gagal", opens to one line per phone. */
+function PhoneReports({ summary }: { summary: ReturnType<typeof summarizeTask> }) {
+  const line = summaryLine(summary);
+  if (!line) return null;
+  const tone = summary.failed > 0 ? 'text-red-700 dark:text-red-400' : summary.manual > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-green-700 dark:text-green-400';
+  return (
+    <details className="mt-1">
+      <summary className={`cursor-pointer text-sm font-medium tabular-nums ${tone}`}>{line}</summary>
+      <ul className="mt-1 space-y-0.5 text-sm text-gray-700 dark:text-gray-300">
+        {summary.phones.map(p => (
+          <li key={p.phone}>
+            {p.phone} — {STATUS_LABEL[p.status]}{p.reason ? `: ${p.reason}` : ''}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

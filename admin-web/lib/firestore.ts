@@ -2,6 +2,7 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction, increment } from 'firebase/firestore';
 import { quotaVerdict, type QuotaVerdict } from './ai-proxy';
 import { addDays } from './utils';
+import type { DailyReport } from './reports';
 import firebaseConfig from './firebase-config';
 
 // Initialize Firebase
@@ -460,4 +461,10 @@ export async function refundAiCall(date: string, deviceId: string): Promise<void
         updateDoc(doc(db, AI_USAGE_COLLECTION, `${date}_${deviceId}`), { count: increment(-1), updatedAt: Date.now() }),
         updateDoc(doc(db, AI_USAGE_COLLECTION, date), { total: increment(-1), updatedAt: Date.now() }),
     ]);
+}
+
+// Fase 3 P3: what each tester phone reported for [date] (one document per phone per day, written by the app).
+export async function getReportsByDate(date: string): Promise<DailyReport[]> {
+    const snapshot = await getDocs(query(collection(db, 'daily_reports'), where('date', '==', date)));
+    return snapshot.docs.map(d => d.data() as DailyReport);
 }

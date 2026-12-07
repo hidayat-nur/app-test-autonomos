@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMasterApps, getTasksByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { getMasterApps, getTasksByDate, getReportsByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { testedPhones, type DailyReport } from '@/lib/reports';
 import { notYetPushedToRating } from '@/lib/auto-push';
 import { getTodayDate, addDays, getLocalDateFromTimestamp } from '@/lib/utils';
 import Link from 'next/link';
@@ -21,6 +22,8 @@ export default function MasterDashboard() {
     const [selectedDate, setSelectedDate] = useState(getTodayDate());
     const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
     const [search, setSearch] = useState('');
+    /** Today's phone reports (Fase 3 P3): how many phones finished each app's Test. */
+    const [reports, setReports] = useState<DailyReport[]>([]);
     const [publishModal, setPublishModal] = useState<MasterApp | null>(null);
     const [publishForm, setPublishForm] = useState({ appName: '', packageName: '', credentials: '', publishDate: getTodayDate() });
     const [publishing, setPublishing] = useState(false);
@@ -73,6 +76,7 @@ export default function MasterDashboard() {
 
     useEffect(() => {
         loadCounts();
+        getReportsByDate(getTodayDate()).then(setReports).catch(() => setReports([]));
     }, []);
 
     const handleAction = (app: MasterApp, actionType: 'DELETE_APP' | 'RATE_APP' | 'UPDATE_APP') => {
@@ -698,6 +702,11 @@ const [bulkPushing, setBulkPushing] = useState(false);
                                                     >📋</button>
                                                 </div>
                                                 <div className="text-xs text-gray-500">{app.packageName || 'No package'}</div>
+                                                {app.packageName && reports.length > 0 && (
+                                                    <div className="text-xs font-medium text-teal-700 dark:text-teal-400 tabular-nums mt-0.5">
+                                                        Dites hari ini: {testedPhones(reports, app.packageName)}/{reports.length} HP
+                                                    </div>
+                                                )}
                                                 <div className="text-xs text-gray-400 mt-1 max-w-[200px] truncate">{app.credentials || 'No credentials'}</div>
                                                 {app.warning && (
                                                     <div className="mt-1.5 flex items-start gap-1 max-w-[220px]">

@@ -42,7 +42,7 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `./gradlew test lint`; emulator: `DEBUG_RUN_TASK` task uji → dokumen muncul di Firestore ≤ 1 mnt (cek lewat admin web / skrip baca).
   - Files: `data/repository/DailyReportRepository.kt` (baru), `service/DailyReporter.kt` (baru), `AutomationApplication.kt`, `util/` (label HP bila perlu).
 
-- [ ] **T8 — Admin web menampilkan laporan (P3)** · M
+- [x] **T8 — Admin web menampilkan laporan (P3)** · M
   - Acceptance: `lib/reports.ts` meringkas laporan per task (selesai/perlu manual/gagal/belum + daftar HP) dan per paket (jumlah HP yang sudah Test); Jadwal: baris per task "HP: 8 selesai · 2 perlu manual · 1 gagal", rincian HP saat diketuk; beranda master: "Dites hari ini: n HP" per app aktif.
   - Verify: `npm test` (`lib/reports.test.ts`), `npm run lint`, `npm run build`; lihat di browser lokal (profil bordercell) dengan data emulator.
   - Files: `admin-web/lib/reports.ts` (baru), `lib/reports.test.ts` (baru), `lib/firestore.ts`, `app/schedule/page.tsx`, `app/page.tsx`.
