@@ -240,6 +240,6 @@ private fun StageLine(row: DayRingUi.StageRow) {
             modifier = Modifier.weight(1f)
         )
         // At most half the row: "10/10 · 1 jam 5 mnt" wraps instead of squeezing the stage name (360 dp, font 1.3).
-        Text(row.detail, style = MaterialTheme.typography.labelLarge, color = t.muted, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
+        Text(row.detail, style = MaterialTheme.typography.labelLarge, color = t.muted, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }

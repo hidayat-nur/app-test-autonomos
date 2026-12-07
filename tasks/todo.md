@@ -18,19 +18,19 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `DayRingModelTest` (format); screenshot emulator.
   - Files: `presentation/viewmodel/DayRingModel.kt`, `presentation/ui/components/DayRing.kt`, test.
 
-- [ ] **Checkpoint A** — test + lint hijau; screenshot ring Dijeda (Test) & Selesai.
+- [x] **Checkpoint A** — test + lint hijau; visual digabung ke B (ring Selesai butuh run penuh → galeri debug).
 
 - [x] **T4 — Domain "Yang perlu kamu" (P1)** · S
   - Acceptance: `NeedsYou.of(...)` mengelompokkan: Perlu login manual · Butuh akun · Gagal (tidak bisa diulang hari ini) · Gagal (bisa dicoba lagi) · Test belum jalan (jumlah); task DONE/PENDING tidak muncul; setiap task maksimal sekali; urutan stabil.
   - Verify: `NeedsYouTest`; `./gradlew test`.
   - Files: `domain/daily/NeedsYou.kt` (baru), `test/.../NeedsYouTest.kt`.
 
-- [ ] **T5 — UI daftar "Yang perlu kamu" + tombol Buka (P1)** · M
+- [x] **T5 — UI daftar "Yang perlu kamu" + tombol Buka (P1)** · M
   - Acceptance: saat tidak ada run aktif dan ada masalah, di bawah ring tampil daftar (maks 5 baris + "n lainnya" yang membuka semua); tiap baris: nama app · alasan · tombol "Buka" (app terpasang → buka app; belum → Play Store); target sentuh ≥ 48 dp; TalkBack membaca satu kalimat per baris; "Coba lagi yang gagal" tetap ada.
   - Verify: screenshot 360/411 dp, terang/gelap, font 1.0/1.3; `./gradlew test lint`.
   - Files: `presentation/viewmodel/TodayViewModel.kt`, `presentation/ui/components/NeedsYouList.kt` (baru), `presentation/ui/screens/TodayScreen.kt`.
 
-- [ ] **Checkpoint B** — screenshot dilihat sendiri; test + lint hijau.
+- [x] **Checkpoint B** — galeri debug `DebugGalleryActivity` 411 dp/1.0, 360 dp/1.3 terang & gelap dilihat sendiri (`dist/screens-v1.11.0/`); test + lint hijau.
 
 - [ ] **T6 — Domain laporan harian (P3)** · S
   - Acceptance: `DailyReport.build(...)` → `Map<String, Any>` sesuai spec (date, device, phone, appVersion, updatedAt, stages, tasks{status, reason≤120}, tested); tidak pernah memuat credentials/generated login; label HP "Merek Model · xxxx".

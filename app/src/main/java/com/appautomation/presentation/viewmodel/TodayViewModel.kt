@@ -9,6 +9,8 @@ import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.domain.daily.DailyRunPlanner
 import com.appautomation.domain.daily.LoginState
+import com.appautomation.domain.daily.NeedsYou
+import com.appautomation.domain.daily.NeedsYouItem
 import com.appautomation.domain.daily.RunProgress
 import com.appautomation.domain.daily.RunStatus
 import com.appautomation.domain.daily.Stage
@@ -64,6 +66,8 @@ data class TodayUiState(
     /** Never-run tasks only; failed/manual ones are counted separately in [progress]. */
     val pendingCount: Int get() = DailyRunPlanner.plan(tasks, effective, retryFailed = false).size
     val summaries: List<StageSummary> get() = DailyRunPlanner.summarize(tasks, effective)
+    /** "Yang perlu kamu": tasks the tester has to finish by hand. */
+    val needsYou: List<NeedsYouItem> get() = NeedsYou.of(actionable, effective, reasons)
     fun tasksOf(stage: Stage): List<DailyTask> = tasks.filter { DailyRunPlanner.stageOf(it.taskType) == stage }
     fun status(task: DailyTask): RunStatus = effective[task.id]?.status ?: RunStatus.PENDING
     /** Task credentials, else the account the AI created for this task. Blank = none. */

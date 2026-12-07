@@ -13,5 +13,11 @@
                 <action android:name="com.appautomation.DEBUG_RUN_TASK" />
             </intent-filter>
         </receiver>
+        <!-- Screenshot gallery with sample data (Fase 3): reachable over adb only. -->
+        <activity
+            android:name=".debug.DebugGalleryActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>

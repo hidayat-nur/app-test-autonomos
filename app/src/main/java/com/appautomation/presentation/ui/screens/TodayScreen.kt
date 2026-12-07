@@ -71,6 +71,8 @@ import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.OfflineBanner
 import com.appautomation.presentation.ui.components.RunButton
 import com.appautomation.presentation.ui.components.SkeletonList
+import com.appautomation.presentation.ui.components.NeedsYouList
+import com.appautomation.presentation.viewmodel.DayRingUi
 import com.appautomation.presentation.ui.components.StageHeader
 import com.appautomation.presentation.ui.components.SummaryStrip
 import com.appautomation.presentation.ui.components.TaskCard
@@ -183,6 +185,16 @@ fun TodayScreen(
                     onResume = { viewModel.resumeDay() },
                     onDismiss = { viewModel.dismissDay() },
                     onRetryProblems = { scope.launch { handleStart(viewModel.retryAllFailed()) } }
+                )
+            }
+            // After a run (never during one): what is left for the tester's own hands.
+            val needsYou = state.needsYou
+            val restful = ring.mode == DayRingUi.Mode.IDLE || ring.mode == DayRingUi.Mode.DONE || ring.mode == DayRingUi.Mode.NOTHING_LEFT
+            if (showRing && restful && !state.runActive && (needsYou.isNotEmpty() || ring.testsFailed > 0)) item(key = "needs_you") {
+                NeedsYouList(
+                    items = needsYou, testsFailed = ring.testsFailed,
+                    onOpen = { if (!openApp(context, it.packageName)) UrlOpener.openPlayStore(context, it.packageName) },
+                    modifier = Modifier.padding(top = AppSpace.sm)
                 )
             }
             when {

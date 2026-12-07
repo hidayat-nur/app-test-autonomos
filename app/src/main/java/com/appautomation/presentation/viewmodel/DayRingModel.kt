@@ -25,7 +25,9 @@ data class DayRingUi(
     /** "Berikutnya: OREBITRA"; null on the last item. */
     val next: String? = null,
     /** Shown in full below the ring — inside it, long reasons were cut off at font scale 1.3. */
-    val pauseReason: String? = null
+    val pauseReason: String? = null,
+    /** Done: apps of this run's Test that did not pass ("Yang perlu kamu"). */
+    val testsFailed: Int = 0
 ) {
     enum class Mode { LOADING, IDLE, NOTHING_LEFT, RUNNING, PAUSED, DONE, ENDED }
     data class StageRow(val label: String, val detail: String, val state: DayProgress.StageState?)
@@ -109,7 +111,7 @@ object DayRingModel {
             DayRunCoordinator.Phase.DONE -> return DayRingUi(
                 DayRingUi.Mode.DONE, 1f, "Selesai",
                 if (problems > 0) "$problems perlu dicek" else "Semua beres hari ini",
-                "Ketuk untuk tutup", stages, problems
+                "Ketuk untuk tutup", stages, problems, testsFailed = failedTests
             )
             DayRunCoordinator.Phase.STOPPED, DayRunCoordinator.Phase.ERROR -> return DayRingUi(
                 DayRingUi.Mode.ENDED, 0f, if (day.phase == DayRunCoordinator.Phase.STOPPED) "Dihentikan" else "Terhenti",
