@@ -133,3 +133,15 @@ APK: `dist/AppAutomation-v1.10.0.apk` (versionCode 12, data lama tetap). Screens
 Sudah dicek di emulator (360 dp font 1.3 gelap + 411 dp font 1.0 terang): jeda, nama panjang 2 baris, kartu 3 tombol
 membungkus, kartu tanpa tombol saat jalan, judul tanggal; APK rilis terbuka. Notifikasi belum dilihat langsung (jalur uji debug
 tidak menyalakan service) → cek di HP tim.
+
+## Fase 3 — v1.11.0 (7 Des 2026) — yang perlu kamu, waktu tahap, laporan ke admin web
+APK: `dist/AppAutomation-v1.11.0.apk` (versionCode 13, data lama tetap). Screenshot: `dist/screens-v1.11.0/`.
+- [ ] Setelah MULAI selesai dengan ada yang gagal: di bawah lingkaran ada kartu "Yang perlu kamu" — tiap app bermasalah
+      sekali, alasan terbaca, "Buka" membuka app (atau Play bila belum terpasang). Task Selesai tidak muncul.
+- [ ] Lingkaran Selesai: tiap baris tahap memakai durasi ("Install baru 9/12 · 18 mnt"); jeda tidak ikut dihitung.
+- [ ] Test dijeda (mis. layar dikunci): lingkaran menyebut "Test · <app>".
+- [ ] Admin web → Daily Schedule hari ini: "Laporan HP: n HP"; per task "HP: … selesai · … gagal", dibuka = nama HP + alasan.
+- [ ] Admin web → Master List: "Dites hari ini: n/m HP" naik setelah Test tiap HP selesai.
+- [ ] Nama HP di admin web bisa dikenali tim ("Merek Model · 4 huruf"); catat HP mana = siapa bila perlu.
+Sudah dicek: galeri debug lingkaran Selesai + daftar (411 dp 1.0 terang, 360 dp 1.3 terang & gelap); laporan dari emulator
+sampai di Firestore dalam hitungan detik; admin web lokal desktop & 390 px dengan laporan uji (lalu dihapus).
