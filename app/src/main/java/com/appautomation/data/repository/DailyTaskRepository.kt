@@ -5,6 +5,8 @@ import com.appautomation.data.model.TaskType
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -83,6 +85,16 @@ class DailyTaskRepository @Inject constructor(
         
         awaitClose { listener.remove() }
     }
+
+    /**
+     * The day's tasks from this phone's Firestore cache only: no server read, so no quota. Empty when nothing is
+     * cached yet (the Today screen and a run fill the cache).
+     */
+    suspend fun cachedTasks(date: String): List<DailyTask> = try {
+        tasksCollection.whereEqualTo("date", date).get(Source.CACHE).await()
+            .documents.map { doc -> DailyTask.fromMap(doc.id, doc.data ?: emptyMap()) }
+            .sortedBy { it.createdAt }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
 
     // Write operations (add, update, delete) are disabled in the Android app.
     // Admin CRUD is handled via a separate web interface.

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -89,7 +90,9 @@ class DailyReporter @Inject constructor(
 
     private fun snapshots(date: String, tick: Flow<Long>): Flow<Snapshot> {
         // No placeholder list: an empty "tasks" would wipe the stored one (fields are replaced whole).
-        val dayTasks = tasks.observeTasks(date).map { it.tasks }
+        // Cache only, re-read each tick: a live listener here would stay up all day (the accessibility service keeps
+        // the process alive) and re-read every task from the server after each reconnect — daily read quota.
+        val dayTasks = tick.map { tasks.cachedTasks(date) }.filter { it.isNotEmpty() }
         return combine(dayTasks, statuses.observeByDate(date), tested.tested, dayRun.state, tick) { list, rows, apps, day, _ ->
             val actionable = list.filter { it.taskType != TaskType.NOTES }
             val installed = actionable.map { it.packageName }.filter { it.isNotBlank() && launcher.isAppInstalled(it) }.toSet()
