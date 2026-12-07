@@ -32,7 +32,7 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
 
 - [x] **Checkpoint B** — galeri debug `DebugGalleryActivity` 411 dp/1.0, 360 dp/1.3 terang & gelap dilihat sendiri (`dist/screens-v1.11.0/`); test + lint hijau.
 
-- [ ] **T6 — Domain laporan harian (P3)** · S
+- [x] **T6 — Domain laporan harian (P3)** · S
   - Acceptance: `DailyReport.build(...)` → `Map<String, Any>` sesuai spec (date, device, phone, appVersion, updatedAt, stages, tasks{status, reason≤120}, tested); tidak pernah memuat credentials/generated login; label HP "Merek Model · xxxx".
   - Verify: `DailyReportTest` (termasuk task dengan credentials & reason panjang); `./gradlew test`.
   - Files: `domain/daily/DailyReport.kt` (baru), test.

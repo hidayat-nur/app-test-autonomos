@@ -1,0 +1,48 @@
+package com.appautomation.domain.daily
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class DailyReportTest {
+
+    @Test fun `report holds status, short reason, tested apps and stage times`() {
+        val long = "x".repeat(300)
+        val doc = DailyReport.build(
+            date = "2026-12-07", deviceId = "7f2c9a00-1111", phone = "Samsung SM-A155F · 7f2c", appVersion = "1.11.0", now = 42L,
+            tasks = mapOf(
+                "t1" to DailyReport.Task(RunStatus.DONE, null),
+                "t2" to DailyReport.Task(RunStatus.FAILED, long),
+                "t3" to DailyReport.Task(RunStatus.NEEDS_MANUAL, "  ")
+            ),
+            tested = setOf("b.app", "a.app"),
+            stageMs = mapOf("INSTALL" to 1000L)
+        )
+        assertEquals("2026-12-07", doc["date"])
+        assertEquals("7f2c9a00-1111", doc["device"])
+        assertEquals("Samsung SM-A155F · 7f2c", doc["phone"])
+        assertEquals(42L, doc["updatedAt"])
+        assertEquals(listOf("a.app", "b.app"), doc["tested"])
+        assertEquals(mapOf("INSTALL" to 1000L), doc["stages"])
+        @Suppress("UNCHECKED_CAST") val tasks = doc["tasks"] as Map<String, Map<String, Any>>
+        assertEquals(mapOf("status" to "DONE"), tasks["t1"])
+        assertEquals(120, (tasks["t2"]!!["reason"] as String).length)
+        assertEquals(mapOf("status" to "NEEDS_MANUAL"), tasks["t3"])
+    }
+
+    // After the app restarts the in-memory stage times are gone: leave the stored ones alone.
+    @Test fun `no stage times means the field is left out, not cleared`() {
+        val doc = DailyReport.build("2026-12-07", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap())
+        assertFalse(doc.containsKey("stages"))
+    }
+
+    @Test fun `phone label is brand, model and a short id without repeating the brand`() {
+        assertEquals("Samsung SM-A155F · 7f2c", DailyReport.phoneLabel("samsung", "SM-A155F", "7f2c9a00-1111"))
+        assertEquals("Google Pixel 6a · ab12", DailyReport.phoneLabel("Google", "Google Pixel 6a", "ab12cd"))
+        assertEquals("Xiaomi · ab12", DailyReport.phoneLabel("Xiaomi", "", "ab12cd"))
+    }
+
+    @Test fun `doc id is one per phone per day`() {
+        assertEquals("2026-12-07_dev", DailyReport.docId("2026-12-07", "dev"))
+    }
+}
