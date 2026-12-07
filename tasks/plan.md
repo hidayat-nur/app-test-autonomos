@@ -1,96 +1,54 @@
-# Plan — Fase 2: UI/UX kecil (v1.10.0)
+# Plan Fase 3 — Lebih pintar (v1.11.0)
 
-> Sumber: `tasks/spec-fase2.md` (ACC owner 6 Des 2026). Checklist: `tasks/todo.md`. Satu task = satu commit.
-> Plan sebelumnya: `tasks/archive-2026-12-plan-fase1.md`.
+Spec: `tasks/spec-fase3.md` (disetujui owner 7 Des 2026). Fase 2 diarsipkan: `tasks/archive-2026-12-*-fase2.md`.
+
+## Overview
+Empat potong vertikal, dari yang paling kecil dan aman ke yang menyentuh sistem lain:
+P4 (nama app saat Test dijeda) → P2 (waktu per tahap) → P1 (daftar "Yang perlu kamu") → P3 (laporan HP ke admin web).
+P3 terakhir karena memakai status, alasan, dan waktu tahap yang sudah ada/dibuat sebelumnya.
 
 ## Keputusan arsitektur
-- **Teks lingkaran dihitung di `DayRingModel` (murni, dites)**; `DayRing.kt` hanya menampilkan. Field baru di
-  `DayRingUi`: `now`, `next`, `pauseReason`. Sumber data sudah ada: run harian `DailyRunState.current` /
-  `items[index + 1]`; Test `AutomationState.Running.currentApp` / `queue` (antrean penuh termasuk app sekarang).
-- **Tidak menyentuh mesin run** (DailyRunManager, DayRunCoordinator, AutomationManager) — hanya membaca state-nya.
-- **Notifikasi**: teks di `AutomationForegroundService` + `strings.xml`; gelembung `FloatingTimerService` ganti emoji
-  ke teks. Channel id tetap (mengganti nama channel tidak membuat channel baru).
-- Identitas, token, font tidak diubah.
+- **Logika di domain murni + test** (`domain/daily/`), Compose/Next hanya menampilkan — sama seperti Fase 1–2.
+- **Waktu tahap dicatat di `DayRunCoordinator`**, satu tempat yang melihat kedua mesin (harian + Test), dari
+  perubahan state yang sudah dipancarkan (`DailyRunState.stage`/`phase`, `AutomationState`). Mesin run tidak diubah
+  urutannya. Jeda tidak dihitung (state PAUSED menghentikan jam tahap).
+- **"Yang perlu kamu" dibangun dari `TodayUiState`** (`effective` + `reasons` + jumlah Test tersisa) yang sudah ada,
+  bukan dari state run → tetap benar setelah app ditutup/dibuka lagi.
+- **Laporan = pengamat, bukan hook di mesin run.** `DailyReporter` (singleton, dimulai dari `AutomationApplication`)
+  mengamati Room `observeByDate(today)` + `TestedTodayStore.tested` + waktu tahap, debounce ±5 dtk, lalu
+  `set(merge)` ke `daily_reports/{date}_{deviceId}`. Firestore SDK mengantre saat offline; error hanya di-log.
+  Tidak ada pemanggilan baru di `DailyRunManager`/`AutomationManager` → risiko regresi mesin run kecil.
+- **Isi laporan tanpa rahasia:** hanya `status`, `reason` (dipotong 120 huruf), paket yang sudah dites, ms per tahap,
+  label HP (`Build.MANUFACTURER Build.MODEL · 4 huruf deviceId`), versi app. Tidak ada `credentials`/
+  `generatedCredentials`/akun Google. Diuji di `DailyReportTest`.
+- Admin web membaca `daily_reports where date == hari ini` sekali saat halaman dibuka (+ tombol muat ulang yang sudah ada);
+  ringkasan murni di `lib/reports.ts` diuji dengan `node --test` (runner yang sudah dipakai `ai-proxy.test.ts`).
 
-## Urutan & dependensi
-```
-T1 DayRingModel: now/next/pauseReason + test ── T2 DayRing tampilkan (U2, U4)
-T3 TaskCard FlowRow (U1)            (mandiri)
-T4 TaskRow tanpa tombol saat jalan (U5)   (mandiri)
-T5 RunScreen ikon Error (U3)        (mandiri)
-T6 cek sebelum MULAI (U6a)          (setelah T2 — file sama)
-T7 copy notifikasi & gelembung (U6b)  (mandiri)
-T8 versi 1.10.0 + APK + screenshot → CHECKPOINT owner
-```
-Risiko tertinggi dulu: T1–T2 (lingkaran = layar utama; teks panjang + font 1.3 di 360 dp).
+## Urutan & checkpoint
+1. T1 — P4 Test dijeda sebut app
+2. T2 — P2 catat waktu per tahap (domain + coordinator)
+3. T3 — P2 tampilkan waktu per tahap di layar Selesai
+   → **Checkpoint A:** test + lint hijau; screenshot ring Dijeda & Selesai.
+4. T4 — P1 domain `NeedsYou`
+5. T5 — P1 UI daftar "Yang perlu kamu" + tombol Buka
+   → **Checkpoint B:** screenshot 360/411 dp, terang/gelap, font 1.0/1.3.
+6. T6 — P3 domain `DailyReport` (peta dokumen + label HP)
+7. T7 — P3 `DailyReporter` + repository (tulis Firestore)
+8. T8 — P3 admin web: ringkasan + Jadwal + beranda master
+9. T9 — rilis v1.11.0 (versionCode 13), `uji-hp.md` §Fase 3, uji emulator ujung-ke-ujung
+   → **Checkpoint C (owner):** screenshot HP + admin web berisi data emulator, sebelum dibagikan ke tim.
 
-## Task
-
-### T1 — DayRingModel: app sekarang, berikutnya, alasan jeda (S)
-Tambah `now`, `next`, `pauseReason` ke `DayRingUi`. RUNNING harian: `now = "<Tahap> · <app>"`, subtitle `"3/12"`,
-`next = "Berikutnya: <app>"` (null di item terakhir). RUNNING Test: `now = "Test · <app>"`, next dari `queue[1]`.
-PAUSED: title "Dijeda", alasan → `pauseReason`, subtitle = progres.
-- Terima: test baru untuk harian, Test, item terakhir, jeda (alasan tidak di subtitle).
-- Verifikasi: `./gradlew testDebugUnitTest --tests '*DayRingModelTest*'`, lalu `./gradlew test`.
-- File: `presentation/viewmodel/DayRingModel.kt`, `DayRingModelTest.kt`.
-
-### T2 — DayRing menampilkan now/next + strip jeda (S)
-Dalam lingkaran: persen, `now` (1 baris, elipsis), subtitle progres, sisa waktu. Di bawah lingkaran: baris
-"Berikutnya: …" (muted). PAUSED: strip warnSoft (ikon jeda + alasan penuh, tanpa maxLines) di atas tombol Lanjutkan.
-`semantics` ikut menyebut now/next/alasan.
-- Terima: alasan jeda panjang terbaca penuh di 360 dp + font 1.3; nama app panjang tidak memecah lingkaran.
-- Verifikasi: build + screenshot emulator RUNNING & PAUSED (debug run) 360/411, terang/gelap, font 1.0/1.3.
-- File: `presentation/ui/components/DayRing.kt`.
-
-### T3 — Tombol kartu membungkus (S)
-`TaskCard` actions: `Row` → `FlowRow` (`horizontalArrangement` + `verticalArrangement` spacedBy sm). Signature
-`actions: @Composable FlowRowScope.() -> Unit` (pemanggil hanya memakai Button/OutlinedButton/TextButton).
-- Terima: kartu Install belum terpasang dengan "Gabung tes · Play Store · Lihat login" tidak meluber di 360 dp + font 1.3.
-- Verifikasi: build + screenshot; `./gradlew lint`.
-- File: `presentation/ui/components/TaskCard.kt` (+ pemanggil bila tipe scope berubah).
-
-### T4 — Kartu tanpa tombol saat run aktif (XS)
-`TaskRow`: bila `state.runActive || state.otherRunActive` → `actions = null`. Chip status tetap.
-- Terima: saat debug run berjalan, tidak ada tombol di kartu; setelah selesai tombol kembali.
-- Verifikasi: build + screenshot saat jalan.
-- File: `presentation/ui/screens/TodayScreen.kt`.
-
-### T5 — Layar Error memakai ikon danger (XS)
-`Finished(…, icon, tint)`: Error → `Icons.Default.ErrorOutline` + `t.danger`; Idle → ikon netral muted; selesai tetap centang ok.
-- Terima: tidak ada centang hijau pada Error.
-- Verifikasi: build; baca kode (state Error sulit dipicu di emulator).
-- File: `presentation/ui/screens/RunScreen.kt`.
-
-### T6 — Cek sebelum MULAI (XS)
-Mode IDLE: di bawah strip charger, satu baris cek "Chrome & Play Store login akun tester HP ini" (ikon akun, muted,
-netral — bukan warn). Strip charger tetap seperti sekarang.
-- Terima: tampil hanya di IDLE; tidak ada teks < 12 sp; sentuh tidak terpengaruh.
-- Verifikasi: screenshot IDLE.
-- File: `presentation/ui/components/DayRing.kt`.
-
-### T7 — Notifikasi & gelembung berbahasa Indonesia, tanpa emoji (S)
-`notification_title` "Otomasi berjalan", channel desc Indonesia, "Initializing..." → "Menyiapkan…",
-`"<app> - 03:12 remaining"` → `"<app> · sisa 03:12"`, `notification_elapsed_time` "Berjalan %s", aksi "Jeda"/"Hentikan";
-gelembung `⏸️/▶️` → "Jeda"/"Lanjut".
-- Terima: kriteria selesai #6 (grep = 0).
-- Verifikasi: grep + build + notifikasi dilihat di emulator saat debug run.
-- File: `service/AutomationForegroundService.kt`, `service/FloatingTimerService.kt`, `res/values/strings.xml`.
-
-### T8 — Rilis v1.10.0 + CHECKPOINT owner (S)
-versionCode 12 / 1.10.0; `./gradlew test lint assembleRelease`; salin ke `dist/AppAutomation-v1.10.0.apk`;
-daftar cek HP di `tasks/uji-hp.md` §Fase 2; screenshot emulator (Hari ini IDLE/RUNNING/PAUSED, kartu jalan, notifikasi)
-360/411 terang/gelap/font 1.3 dikirim ke owner. Review 5 sumbu sebelum lapor.
-- File: `app/build.gradle.kts`, `tasks/uji-hp.md`.
-
-## Checkpoint
-- Setelah T2: test hijau, screenshot lingkaran RUNNING & PAUSED dilihat sendiri.
-- Setelah T7: test + lint hijau, semua screenshot.
-- T8: **CHECKPOINT owner** sebelum APK dibagikan ke tim.
+Temuan uji HP tim v1.10.0 yang masuk di tengah jalan disisipkan sebagai task berikutnya (sebelum task Fase 3 yang tersisa).
 
 ## Risiko
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Isi lingkaran 236 dp tidak muat di font 1.3 | Sedang | now 1 baris elipsis; "Berikutnya" di luar lingkaran; screenshot font 1.3 |
-| `FlowRowScope` mengubah tipe parameter TaskCard | Rendah | cek semua pemanggil saat build |
-| State jeda sulit dipicu di emulator | Rendah | jeda manual dari layar progres; alasan otomatis = memori rendah (sudah teruji Fase 1) |
-| Nama channel notifikasi lama tersimpan di HP | Rendah | Android memperbarui nama channel saat `createNotificationChannel` dipanggil ulang |
+| Laporan menulis Firestore terlalu sering (biaya/kuota) | Sedang | debounce 5 dtk + `distinctUntilChanged`; 1 dokumen/HP/hari; ±50–200 tulis/HP/hari |
+| Rules Firestore terbuka → siapa pun bisa menulis `daily_reports` | Rendah (data tak rahasia) | dicatat untuk Fase 4 (Auth/App Check) |
+| Jam tahap salah saat run dihentikan/dilanjutkan/proses mati | Rendah | domain `StageTimes` murni + test untuk jeda/stop/lanjut; disimpan di memori saja (hilang bila proses mati = diterima) |
+| Daftar "Yang perlu kamu" dobel dengan kartu task | Sedang (UX) | daftar ringkas (maks 5 baris + "n lainnya"), hanya saat run tidak aktif |
+| Uji emulator memicu task asli | Tinggi | tanpa key event/tap buta; hanya `DEBUG_RUN_TASK` dengan task uji (memori emulator-real-tasks) |
+| Hari baru saat HP masih jalan (lewat tengah malam) | Rendah | `DailyReporter` memakai tanggal dari `DateKeys.today()` per tulis; laporan baru = dokumen baru |
+
+## Pertanyaan terbuka
+- Tidak ada untuk mulai. Posisi persis daftar P1 (di bawah ring vs di atas kartu) diputuskan lewat screenshot di Checkpoint B.
