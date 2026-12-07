@@ -8,7 +8,7 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `DayRingModelTest` kasus baru (Test dijeda, auto & manual); `./gradlew test`.
   - Files: `service/AutomationManager.kt`, `presentation/viewmodel/DayRingModel.kt`, `test/.../DayRingModelTest.kt`.
 
-- [ ] **T2 — Catat waktu per tahap (P2)** · S
+- [x] **T2 — Catat waktu per tahap (P2)** · S
   - Acceptance: domain `StageTimes` menjumlah ms aktif per tahap (Hapus/Install/Update/Rating/Test), jeda & stop tidak dihitung; `DayRunCoordinator.State.stageMs` terisi selama/sesudah run.
   - Verify: `StageTimesTest` (urut normal, jeda di tengah, stop, tahap tanpa item); `./gradlew test`.
   - Files: `domain/daily/StageTimes.kt` (baru), `service/DayRunCoordinator.kt`, `test/.../StageTimesTest.kt`.

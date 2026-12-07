@@ -2,6 +2,7 @@ package com.appautomation.service
 
 import android.content.Context
 import android.util.Log
+import com.appautomation.domain.daily.StageTimes
 import com.appautomation.service.daily.DailyRunManager
 import com.appautomation.service.daily.DailyRunState
 import com.appautomation.util.Alerts
@@ -40,7 +41,9 @@ class DayRunCoordinator @Inject constructor(
         val dailyTotal: Int = 0,
         val testTotal: Int = 0,
         val testDurationMs: Long = 0,
-        val message: String? = null
+        val message: String? = null,
+        /** Active ms per stage so far (Stage name or StageTimes.TEST); pauses excluded. */
+        val stageMs: Map<String, Long> = emptyMap()
     ) {
         val isActive: Boolean get() = phase == Phase.DAILY || phase == Phase.TEST
     }
@@ -57,11 +60,22 @@ class DayRunCoordinator @Inject constructor(
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var watcher: Job? = null
+    private var times = StageTimes()
+
+    /** [stage] = what is being worked on now, null = paused/stopped/between engines. */
+    @Synchronized
+    private fun mark(stage: String?) {
+        val next = times.observe(stage, System.currentTimeMillis())
+        if (next == times) return
+        times = next
+        _state.update { it.copy(stageMs = next.ms) }
+    }
 
     suspend fun start(date: String): StartResult {
         if (_state.value.isActive || daily.isRunning() || automation.isRunning()) return StartResult.Busy
         daily.chimeOnComplete = false
         automation.chimeOnComplete = false
+        synchronized(this) { times = StageTimes() }
         return when (val r = daily.start(date)) {
             DailyRunManager.StartResult.Started -> {
                 _state.value = State(phase = Phase.DAILY, dailyTotal = daily.state.value.progress.total)
@@ -79,6 +93,7 @@ class DayRunCoordinator @Inject constructor(
         AttentionAlarm.stop()
         if (daily.isRunning()) daily.stop()
         automation.stopAutomation()
+        mark(null)
         if (_state.value.isActive) _state.update { it.copy(phase = Phase.STOPPED) }
         restoreChimes()
     }
@@ -92,6 +107,8 @@ class DayRunCoordinator @Inject constructor(
         watcher?.cancel()
         watcher = scope.launch dailyWatch@{
             daily.state.collect { s ->
+                val working = s.phase == DailyRunState.Phase.RUNNING || s.phase == DailyRunState.Phase.PAUSING
+                mark(if (working) s.stage?.name else null)
                 when (s.phase) {
                     // Hand over in a fresh coroutine and end this collector (not the new Test watcher).
                     DailyRunState.Phase.COMPLETED -> { scope.launch { startTests(fromStart = false) }; this@dailyWatch.cancel() }
@@ -138,6 +155,7 @@ class DayRunCoordinator @Inject constructor(
             automation.automationState.collect { s ->
                 if (s is AutomationManager.AutomationState.Running || s is AutomationManager.AutomationState.Paused) seenActive = true
                 if (!seenActive) return@collect
+                mark(if (s is AutomationManager.AutomationState.Running) StageTimes.TEST else null)
                 when (s) {
                     is AutomationManager.AutomationState.Completed -> finish(Phase.DONE, null)
                     is AutomationManager.AutomationState.Error -> finish(Phase.ERROR, s.message)
@@ -150,6 +168,7 @@ class DayRunCoordinator @Inject constructor(
 
     private fun finish(phase: Phase, message: String?) {
         Log.d("DayRunCoordinator", "day run -> $phase ${message ?: ""}")
+        mark(null)
         _state.update { it.copy(phase = phase, message = message) }
         when (phase) {
             Phase.DONE -> Alerts.done(context)
