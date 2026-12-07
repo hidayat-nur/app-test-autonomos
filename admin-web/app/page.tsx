@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getMasterApps, getTasksByDate, getReportsByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp, type MasterAppStatus } from '@/lib/firestore';
+import { getMasterAppsForTab, countMasterApps, getTasksByDate, getReportsByDate, updateMasterApp, updateMasterAppIdentity, createTask, deleteMasterAppAndTasks, type MasterApp } from '@/lib/firestore';
 import { testedPhones, type DailyReport } from '@/lib/reports';
 import { notYetPushedToRating } from '@/lib/auto-push';
+import type { MasterTab } from '@/lib/master-tabs';
 import { getTodayDate, addDays, getLocalDateFromTimestamp } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -18,7 +19,7 @@ export default function MasterDashboard() {
     const [apps, setApps] = useState<MasterApp[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [filter, setFilter] = useState<MasterAppStatus | 'ALL' | 'RATE_TODAY' | 'DELETE_TODAY' | 'WARNING'>('ALL');
+    const [filter, setFilter] = useState<MasterTab>('ALL');
     const [selectedDate, setSelectedDate] = useState(getTodayDate());
     const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
     const [search, setSearch] = useState('');
@@ -30,17 +31,7 @@ export default function MasterDashboard() {
 
     const loadCounts = async () => {
         try {
-            const today = getTodayDate();
-            const all = await getMasterApps();
-            setTabCounts({
-                ALL: all.filter(a => a.status !== 'ARCHIVED').length,
-                DRAFT: all.filter(a => a.status === 'DRAFT').length,
-                PUBLISHED: all.filter(a => a.status === 'PUBLISHED').length,
-                ARCHIVED: all.filter(a => a.status === 'ARCHIVED').length,
-                RATE_TODAY: all.filter(a => a.rateDate === today && a.status !== 'DELETED' && a.status !== 'ARCHIVED').length,
-                DELETE_TODAY: all.filter(a => a.deleteDate === today && a.status !== 'DELETED' && a.status !== 'ARCHIVED').length,
-                WARNING: all.filter(a => a.warning && a.status !== 'DELETED').length,
-            });
+            setTabCounts(await countMasterApps(getTodayDate()));
         } catch { /* silent */ }
     };
 
@@ -48,19 +39,7 @@ export default function MasterDashboard() {
         setLoading(true);
         setError(null);
         try {
-            if (filter === 'RATE_TODAY') {
-                const data = await getMasterApps();
-                setApps(data.filter(a => a.rateDate === selectedDate && a.status !== 'DELETED' && a.status !== 'ARCHIVED'));
-            } else if (filter === 'DELETE_TODAY') {
-                const data = await getMasterApps();
-                setApps(data.filter(a => a.deleteDate === selectedDate && a.status !== 'DELETED' && a.status !== 'ARCHIVED'));
-            } else if (filter === 'WARNING') {
-                const data = await getMasterApps();
-                setApps(data.filter(a => a.warning && a.status !== 'DELETED'));
-            } else {
-                const data = await getMasterApps(filter === 'ALL' ? undefined : filter as MasterAppStatus);
-                setApps(filter === 'ALL' ? data.filter(a => a.status !== 'ARCHIVED') : data);
-            }
+            setApps(await getMasterAppsForTab(filter, selectedDate));
         } catch (err) {
             console.error('Error loading Master Apps:', err);
             setError(err instanceof Error ? err.message : 'Failed to load Master Apps');
@@ -232,7 +211,7 @@ const [bulkPushing, setBulkPushing] = useState(false);
     const handleCopyAcceptUrls = async () => {
         setCopyingAccept(true);
         try {
-            const allApps = await getMasterApps();
+            const allApps = await getMasterAppsForTab('ALL', getTodayDate());
             const withAccept = allApps.filter(a => a.status !== 'ARCHIVED' && a.acceptUrl);
             const urls = withAccept.map(a => `${a.acceptUrl}?authuser=2`).join('\n');
             if (!urls) { alert('Tidak ada app dengan accept URL (non-archived).'); return; }
@@ -250,7 +229,7 @@ const [bulkPushing, setBulkPushing] = useState(false);
     const handleCopyPlayStoreUrls = async () => {
         setCopyingUrls(true);
         try {
-            const allApps = await getMasterApps();
+            const allApps = await getMasterAppsForTab('ALL', getTodayDate());
             const nonArchived = allApps.filter(a => a.status !== 'ARCHIVED' && a.packageName);
             const urls = nonArchived.map(a => `https://play.google.com/store/apps/details?id=${a.packageName}`).join('\n');
             if (!urls) { alert('Tidak ada app dengan package name (non-archived).'); return; }
