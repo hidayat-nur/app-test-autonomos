@@ -96,6 +96,15 @@ class DayRingModelTest {
         assertEquals("Install baru · rate", p.now)
     }
 
+    @Test fun `paused test names the app it stopped on, auto or operator`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, testTotal = 3, testDurationMs = minute)
+        val auto = DayRingModel.build(today(), day, DailyRunState(), AutomationManager.AutomationState.Paused("Layar terkunci", appName = "Beta"), 3, minute)
+        assertEquals("Test · Beta", auto.now)
+        val operator = DayRingModel.build(today(), day, DailyRunState(), AutomationManager.AutomationState.Paused(appName = "Beta"), 3, minute)
+        assertEquals("Test · Beta", operator.now)
+        assertEquals(null, operator.pauseReason)
+    }
+
     @Test fun `operator pause has no reason strip`() {
         val items = tasks.map { PlannedItem(it, Stage.INSTALL) }
         val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3)

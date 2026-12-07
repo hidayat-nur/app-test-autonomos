@@ -3,7 +3,7 @@
 Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
 Commit per task. Emulator: jangan kirim key event/tap buta.
 
-- [ ] **T1 — Test dijeda menyebut app (P4)** · XS
+- [x] **T1 — Test dijeda menyebut app (P4)** · XS
   - Acceptance: `AutomationState.Paused` membawa `appName`; ring Dijeda saat Test menampilkan "Test · <app>"; jeda harian tetap seperti sekarang.
   - Verify: `DayRingModelTest` kasus baru (Test dijeda, auto & manual); `./gradlew test`.
   - Files: `service/AutomationManager.kt`, `presentation/viewmodel/DayRingModel.kt`, `test/.../DayRingModelTest.kt`.

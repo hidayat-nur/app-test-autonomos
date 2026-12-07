@@ -56,8 +56,8 @@ class AutomationManager @Inject constructor(
             val completedCount: Int,
             val totalCount: Int
         ) : AutomationState()
-        /** [reason] is set when the app paused itself (screen locked, accessibility off); null = operator. */
-        data class Paused(val reason: String? = null) : AutomationState()
+        /** [reason] is set when the app paused itself (screen locked, accessibility off); null = operator. [appName]: the app it stopped on. */
+        data class Paused(val reason: String? = null, val appName: String? = null) : AutomationState()
         data class Completed(val completedCount: Int, val totalCount: Int) : AutomationState()
         data class Error(val message: String) : AutomationState()
 
@@ -299,7 +299,7 @@ class AutomationManager @Inject constructor(
         )
         isPaused = true
         releaseScreen()
-        _automationState.value = AutomationState.Paused(reason)
+        _automationState.value = AutomationState.Paused(reason, current.appName)
         com.appautomation.util.AttentionAlarm.start(context)
     }
 
@@ -373,7 +373,7 @@ class AutomationManager @Inject constructor(
             AutomationAccessibilityService.getInstance()?.stopRandomInteractions()
 
             releaseScreen()
-            _automationState.value = AutomationState.Paused()
+            _automationState.value = AutomationState.Paused(appName = currentState.currentApp.appName)
             Log.d(TAG, "Automation paused")
         }
     }
