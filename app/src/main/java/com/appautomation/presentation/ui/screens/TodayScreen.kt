@@ -71,6 +71,8 @@ import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.OfflineBanner
 import com.appautomation.presentation.ui.components.RunButton
 import com.appautomation.presentation.ui.components.SkeletonList
+import androidx.core.net.toUri
+import com.appautomation.data.model.TaskType
 import com.appautomation.presentation.ui.components.NeedsYouList
 import com.appautomation.presentation.viewmodel.DayRingUi
 import com.appautomation.presentation.ui.components.StageHeader
@@ -193,7 +195,13 @@ fun TodayScreen(
             if (showRing && restful && !state.runActive && (needsYou.isNotEmpty() || ring.testsFailed > 0)) item(key = "needs_you") {
                 NeedsYouList(
                     items = needsYou, testsFailed = ring.testsFailed,
-                    onOpen = { if (!openApp(context, it.packageName)) UrlOpener.openPlayStore(context, it.packageName) },
+                    onOpen = { item ->
+                        when (item.taskType) {
+                            TaskType.DELETE_APP -> openAppInfo(context, item.packageName)
+                            TaskType.RATE_APP, TaskType.UPDATE_APP -> UrlOpener.openPlayStore(context, item.packageName)
+                            else -> if (!openApp(context, item.packageName)) UrlOpener.openPlayStore(context, item.packageName)
+                        }
+                    },
                     modifier = Modifier.padding(top = AppSpace.sm)
                 )
             }
@@ -413,6 +421,16 @@ private fun TaskRow(
             }
         })
     )
+}
+
+/** App info, where the tester can uninstall by hand. */
+private fun openAppInfo(context: android.content.Context, packageName: String) {
+    runCatching {
+        context.startActivity(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
 }
 
 private fun openApp(context: android.content.Context, packageName: String): Boolean {

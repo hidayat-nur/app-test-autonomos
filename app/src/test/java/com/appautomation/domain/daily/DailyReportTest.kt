@@ -30,6 +30,22 @@ class DailyReportTest {
         assertEquals(mapOf("status" to "NEEDS_MANUAL"), tasks["t3"])
     }
 
+    // Review Fase 3: an AI give-up reason can name the tester's Google account; the report is readable by anyone.
+    @Test fun `reasons lose email addresses and the package that was in front`() {
+        assertEquals(
+            "Login AI: akun [akun] tidak ada di pilihan",
+            DailyReport.cleanReason("Login AI: akun budi.tester@gmail.com tidak ada di pilihan")
+        )
+        assertEquals("App tidak di depan", DailyReport.cleanReason("App tidak di depan (sekarang: com.whatsapp)"))
+        assertEquals(null, DailyReport.cleanReason("   "))
+        assertEquals(120, DailyReport.cleanReason("y".repeat(300))!!.length)
+    }
+
+    @Test fun `phone label never starts with a dot when the brand is unknown`() {
+        assertEquals("HP · ab12", DailyReport.phoneLabel("", " ", "ab12cd"))
+        assertEquals("LG LGM-V300K · ab12", DailyReport.phoneLabel("LG", "LGM-V300K", "ab12cd"))
+    }
+
     // After the app restarts the in-memory stage times are gone: leave the stored ones alone.
     @Test fun `no stage times means the field is left out, not cleared`() {
         val doc = DailyReport.build("2026-12-07", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap())

@@ -17,10 +17,21 @@ object DailyReport {
     /** "Samsung SM-A155F · 7f2c": no setup on the phone, still tells phones apart (owner, 7 Des). */
     fun phoneLabel(manufacturer: String, model: String, deviceId: String): String {
         val brand = manufacturer.trim().replaceFirstChar { it.uppercase() }
-        val m = model.trim().let { if (it.startsWith(brand, ignoreCase = true)) it.substring(brand.length).trim() else it }
-        val name = listOf(brand, m).filter { it.isNotEmpty() }.joinToString(" ")
+        // Drop a repeated brand only as a whole word: "Google Pixel 6a" → "Pixel 6a", but "LGM-V300K" stays.
+        val m = model.trim().let { if (brand.isNotEmpty() && it.startsWith("$brand ", ignoreCase = true)) it.substring(brand.length).trim() else it }
+        val name = listOf(brand, m).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "HP" }
         return "$name · ${deviceId.take(4)}"
     }
+
+    private val EMAIL = Regex("""[^\s@()]+@[^\s@()]+""")
+    private val IN_FRONT = Regex("""\s*\(sekarang:[^)]*\)""")
+
+    /**
+     * Report-safe reason (review Fase 3): an AI give-up text can name the tester's Google account and
+     * "(sekarang: <package>)" names an unrelated app; both stay on the phone only.
+     */
+    fun cleanReason(reason: String?): String? =
+        reason?.replace(EMAIL, "[akun]")?.replace(IN_FRONT, "")?.trim()?.takeIf { it.isNotEmpty() }?.take(REASON_MAX)
 
     fun build(
         date: String,
@@ -40,7 +51,7 @@ object DailyReport {
         put("tasks", tasks.mapValues { (_, t) ->
             buildMap<String, Any> {
                 put("status", t.status.name)
-                t.reason?.trim()?.takeIf { it.isNotEmpty() }?.let { put("reason", it.take(REASON_MAX)) }
+                cleanReason(t.reason)?.let { put("reason", it) }
             }
         })
         put("tested", tested.sorted())

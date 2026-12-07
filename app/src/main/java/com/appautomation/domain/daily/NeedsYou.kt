@@ -1,9 +1,14 @@
 package com.appautomation.domain.daily
 
 import com.appautomation.data.model.DailyTask
+import com.appautomation.data.model.TaskType
 
 /** One row of "Yang perlu kamu" (Fase 3 P1): a task the run could not finish on its own. */
-data class NeedsYouItem(val taskId: String, val appName: String, val packageName: String, val group: Group, val reason: String) {
+data class NeedsYouItem(
+    val taskId: String, val appName: String, val packageName: String, val group: Group, val reason: String,
+    /** Picks what "Buka" opens: the app, its Play page (rating/update) or its app info (uninstall). */
+    val taskType: TaskType = TaskType.TEST_APP
+) {
     /** In display order: what the tester can finish now first, information last. */
     enum class Group { MANUAL, RETRY, NOT_TODAY, NEEDS_ACCOUNT }
 }
@@ -26,6 +31,6 @@ object NeedsYou {
                 NeedsYouItem.Group.NOT_TODAY -> "Tidak bisa diulang hari ini"
                 else -> "Selesaikan sendiri di app"
             }
-            NeedsYouItem(task.id, task.appName.ifBlank { task.packageName }, task.packageName, group, reason)
+            NeedsYouItem(task.id, task.appName.ifBlank { task.packageName }, task.packageName, group, reason, task.taskType)
         }.sortedBy { it.group.ordinal }   // stable: task order kept inside a group
 }

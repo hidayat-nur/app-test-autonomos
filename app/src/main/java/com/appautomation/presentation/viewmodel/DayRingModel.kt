@@ -82,7 +82,7 @@ object DayRingModel {
             return DayRingUi(
                 DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda",
                 if (daily.isActive) count(daily.progress.finished, daily.progress.total) else "", null, stages, problems,
-                now = if (daily.isActive) dailyNow(daily) else autoPaused?.appName?.let { "Test · $it" }, pauseReason = reason
+                now = if (daily.isActive) dailyNow(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() }?.let { "Test · $it" }, pauseReason = reason
             )
         }
         if (day.isActive || daily.isActive || testRunning != null) {

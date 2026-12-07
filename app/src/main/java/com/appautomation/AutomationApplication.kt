@@ -11,7 +11,8 @@ import javax.inject.Inject
 @HiltAndroidApp
 class AutomationApplication : Application() {
 
-    @Inject lateinit var dailyReporter: DailyReporter
+    /** Lazy and started off the main thread: building it pulls in the run engines, Room and Firestore. */
+    @Inject lateinit var dailyReporter: dagger.Lazy<DailyReporter>
     
     companion object {
         private const val TAG = "AutomationApp"
@@ -27,7 +28,7 @@ class AutomationApplication : Application() {
         logDeviceInfo()
 
         // Fase 3 P3: this phone's day, reported to the admin web.
-        dailyReporter.start()
+        kotlin.concurrent.thread(name = "daily-reporter") { dailyReporter.get().start() }
         
         Log.d(TAG, "✅ App initialized with remote crash monitoring")
     }

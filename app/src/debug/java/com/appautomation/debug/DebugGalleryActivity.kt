@@ -28,7 +28,7 @@ class DebugGalleryActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val nbsp = { s: String -> s.replace(' ', ' ') }
+        val nbsp = { s: String -> s.replace(' ', '\u00A0') }
         val ring = DayRingUi(
             DayRingUi.Mode.DONE, 1f, "Selesai", "5 perlu dicek", "Ketuk untuk tutup",
             listOf(

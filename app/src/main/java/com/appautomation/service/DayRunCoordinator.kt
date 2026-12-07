@@ -1,6 +1,7 @@
 package com.appautomation.service
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import com.appautomation.domain.daily.StageTimes
 import com.appautomation.service.daily.DailyRunManager
@@ -43,7 +44,9 @@ class DayRunCoordinator @Inject constructor(
         val testDurationMs: Long = 0,
         val message: String? = null,
         /** Active ms per stage so far (Stage name or StageTimes.TEST); pauses excluded. */
-        val stageMs: Map<String, Long> = emptyMap()
+        val stageMs: Map<String, Long> = emptyMap(),
+        /** The day this run works on (it may go past midnight); "" when idle. */
+        val date: String = ""
     ) {
         val isActive: Boolean get() = phase == Phase.DAILY || phase == Phase.TEST
     }
@@ -65,7 +68,8 @@ class DayRunCoordinator @Inject constructor(
     /** [stage] = what is being worked on now, null = paused/stopped/between engines. */
     @Synchronized
     private fun mark(stage: String?) {
-        val next = times.observe(stage, System.currentTimeMillis())
+        // Monotonic: a clock/NTP change during a run must not bend the durations.
+        val next = times.observe(stage, SystemClock.elapsedRealtime())
         if (next == times) return
         times = next
         _state.update { it.copy(stageMs = next.ms) }
@@ -75,10 +79,14 @@ class DayRunCoordinator @Inject constructor(
         if (_state.value.isActive || daily.isRunning() || automation.isRunning()) return StartResult.Busy
         daily.chimeOnComplete = false
         automation.chimeOnComplete = false
-        synchronized(this) { times = StageTimes() }
+        synchronized(this) {
+            times = StageTimes()
+            // The NothingToDo → empty-Test path keeps this state: never show the previous run's durations.
+            _state.update { it.copy(stageMs = emptyMap(), date = date) }
+        }
         return when (val r = daily.start(date)) {
             DailyRunManager.StartResult.Started -> {
-                _state.value = State(phase = Phase.DAILY, dailyTotal = daily.state.value.progress.total)
+                _state.update { State(phase = Phase.DAILY, dailyTotal = daily.state.value.progress.total, stageMs = it.stageMs, date = date) }
                 watchDaily()
                 StartResult.Started
             }
