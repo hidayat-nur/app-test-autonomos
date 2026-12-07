@@ -88,8 +88,16 @@ Komentar pendek menjelaskan *kenapa* (biaya baca), contoh:
 5. v1.11.1: `DailyReporter` tidak lagi memasang listener Firestore. Laporan tetap terisi setelah run di emulator.
 6. Semua test lulus, lint 0 error, build lulus.
 
+## Diterima setelah review (7 Des)
+- Laporan HP bisa telat untuk task yang ditambah atau dihapus di tengah hari, sampai HP membuka layar Hari ini atau MULAI.
+  Saat itu cache diperbarui dari server. Tim run jam 20.00 dari layar itu, jadi laporan malam tetap memuat daftar
+  task yang benar. Di siang hari, task baru tampil sebagai "belum ada HP lapor", bukan "N HP belum".
+
 ## Open Questions
 - Apakah ada dokumen `master_apps` dengan `status` kosong atau di luar 4 nilai itu? Kalau ada, query `in [DRAFT,
-  PUBLISHED]` akan melewatkannya, padahal versi lama menampilkannya di ALL. **Cek ≥15.00**: hitung total lalu bandingkan
+  PUBLISHED]` akan melewatkannya, padahal versi lama menampilkannya di ALL. Ini juga berlaku untuk Copy URL dan
+  daftar cron uninstall. **Cek ≥15.00**: hitung total lalu bandingkan
   dengan jumlah per status (±5 baca).
+- Dokumen tanpa `createdAt`: query lama (`orderBy createdAt`) diam-diam melewatkannya, query baru menyertakannya.
+  Cek ≥15.00: count semua dokumen vs count dengan `orderBy('createdAt')`.
 - `where('status','in',…)` dengan `orderBy('createdAt')` butuh composite index. Hindari dengan mengurutkan di klien.

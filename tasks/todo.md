@@ -7,8 +7,7 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Acceptance:
     - `lib/master-tabs.ts` memuat saringan per tab (ALL/DRAFT/PUBLISHED/ARCHIVED/RATE_TODAY/DELETE_TODAY/WARNING) yang
       sama dengan perilaku lama.
-    - `lib/firestore.ts` menambah `getActiveMasterApps`, `getMasterAppsOn(field, date)`, `getWarningMasterApps`,
-      `countMasterApps` (`getCountFromServer`), dan `getMasterAppsCreatedBetween`.
+    - `lib/firestore.ts` menambah `getMasterAppsForTab(tab, date)` (semua tab), `countMasterApps` (`getCountFromServer`), dan `getMasterAppsCreatedBetween`.
     - Semua query memakai `where` satu field tanpa `orderBy`, urut di klien.
   - Verify: `lib/master-tabs.test.ts` (fixture semua status, DELETED/ARCHIVED, tanggal, warning); `npm test`.
   - Files: `admin-web/lib/master-tabs.ts` (baru), `lib/master-tabs.test.ts` (baru), `lib/firestore.ts`.
@@ -22,7 +21,7 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Files: `admin-web/app/page.tsx`.
 
 - [x] **H3 — Cron tanpa baca seluruh koleksi** · S
-  - Acceptance: `pushRating` memakai `getMasterAppsOn('rateDate', date)`; `uninstall-public` memakai app aktif; hasil sama.
+  - Acceptance: `pushRating` memakai `getMasterAppsForTab('RATE_TODAY', date)`; `uninstall-public` memakai app aktif; hasil sama.
   - Verify: `npm test` (auto-push tetap hijau); dryRun di H7.
   - Files: `admin-web/lib/cron-jobs.ts`.
 
@@ -48,11 +47,13 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Verify: `./gradlew test lint assembleRelease`; APK terbuka di emulator.
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
 
-- [ ] Review 5 sumbu (agent).
+- [x] Review 5 sumbu (agent): 0 kritis. 2 race diperbaiki (Master: jawaban tab lama diabaikan + bulk push hanya app
+      tab ini; Earnings: jawaban lama diabaikan). Laporan telat diterima (spec). Log di cache read.
 
 - [ ] **H7 — Cek runtime ≥15.00 WIB (kuota pulih), hemat** · S
   - Acceptance:
-    - Data: total `master_apps` = DRAFT + PUBLISHED + ARCHIVED + DELETED (count, ±5 baca). Kalau tidak cocok, tanya owner.
+    - Data: total `master_apps` = DRAFT + PUBLISHED + ARCHIVED + DELETED, dan total = count dengan `orderBy('createdAt')`
+      (count, ±7 baca). Kalau tidak cocok, tanya owner (berpengaruh ke ALL, Copy URL, dan cron uninstall).
     - Laporan: 1× REST GET `daily_reports` (dari Fase 3). Bentuknya benar; dok uji emulator dihapus.
     - Cron 14.00: cek log Vercel. Kalau gagal karena kuota → `?dryRun=1` lalu jalankan sekali (izin owner 7 Des).
     - Halaman Master dibuka sekali via `npm run build && npm start` (profil bordercell): angka dan daftar sama.

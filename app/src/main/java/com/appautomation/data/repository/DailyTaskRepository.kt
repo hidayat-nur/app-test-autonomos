@@ -1,5 +1,6 @@
 package com.appautomation.data.repository
 
+import android.util.Log
 import com.appautomation.data.model.DailyTask
 import com.appautomation.data.model.TaskType
 import com.google.firebase.firestore.FirebaseFirestore
@@ -94,7 +95,9 @@ class DailyTaskRepository @Inject constructor(
         tasksCollection.whereEqualTo("date", date).get(Source.CACHE).await()
             .documents.map { doc -> DailyTask.fromMap(doc.id, doc.data ?: emptyMap()) }
             .sortedBy { it.createdAt }
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        Log.w("DailyTaskRepo", "cached tasks unavailable", e); emptyList()
+    }
 
     // Write operations (add, update, delete) are disabled in the Android app.
     // Admin CRUD is handled via a separate web interface.
