@@ -145,3 +145,5 @@ APK: `dist/AppAutomation-v1.11.0.apk` (versionCode 13, data lama tetap). Screens
 - [ ] Nama HP di admin web bisa dikenali tim ("Merek Model · 4 huruf"); catat HP mana = siapa bila perlu.
 Sudah dicek: galeri debug lingkaran Selesai + daftar (411 dp 1.0 terang, 360 dp 1.3 terang & gelap); laporan dari emulator
 sampai di Firestore dalam hitungan detik; admin web lokal desktop & 390 px dengan laporan uji (lalu dihapus).
+Setelah perbaikan review (status efektif, tanggal run, alasan tanpa email) laporan BELUM dicek ulang di Firestore: quota baca
+project habis 7 Des ±08.05 WIB (429) → cek ulang setelah reset ±15.00 WIB. APK rilis terbuka di emulator tanpa crash.

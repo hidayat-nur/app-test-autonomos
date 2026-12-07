@@ -47,9 +47,10 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `npm test` (`lib/reports.test.ts`), `npm run lint`, `npm run build`; lihat di browser lokal (profil bordercell) dengan data emulator.
   - Files: `admin-web/lib/reports.ts` (baru), `lib/reports.test.ts` (baru), `lib/firestore.ts`, `app/schedule/page.tsx`, `app/page.tsx`.
 
-- [ ] **T9 — Rilis v1.11.0** · S
+- [x] **T9 — Rilis v1.11.0** · S
   - Acceptance: versionCode 13 / versionName 1.11.0; `dist/AppAutomation-v1.11.0.apk` terbuka di emulator; `tasks/uji-hp.md` §Fase 3; admin web di-deploy (setelah owner OK).
   - Verify: `./gradlew test lint assembleRelease`; screenshot `dist/screens-v1.11.0/`.
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
 
+- [x] Review 5 sumbu (agent) → 1 kritis + 3 penting diperbaiki (e471ecd, 8d196cb).
 - [ ] **Checkpoint C (owner)** — screenshot HP + admin web berisi data emulator → owner OK → bagikan ke tim + deploy admin web.
