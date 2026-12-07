@@ -1,8 +1,9 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction, increment } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDocs, getDoc, addDoc, setDoc, updateDoc, deleteDoc, query, where, orderBy, writeBatch, runTransaction, increment, getCountFromServer } from 'firebase/firestore';
 import { quotaVerdict, type QuotaVerdict } from './ai-proxy';
 import { addDays } from './utils';
 import { normalizeReport, type DailyReport } from './reports';
+import { tabQuery, inTab, newestFirst, type MasterTab } from './master-tabs';
 import firebaseConfig from './firebase-config';
 
 // Initialize Firebase
@@ -187,6 +188,45 @@ export async function getMasterApps(status?: MasterAppStatus): Promise<MasterApp
         console.error('Firestore getMasterApps error:', error);
         throw error;
     }
+}
+
+function withTimeout<T>(work: Promise<T>): Promise<T> {
+    const timeout = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Firestore request timeout (5s)')), 5000);
+    });
+    return Promise.race([work, timeout]);
+}
+
+/** Only the apps of one Master tab (see lib/master-tabs.ts), newest first. ALL = active (draft + published). */
+export async function getMasterAppsForTab(tab: MasterTab, date: string): Promise<MasterApp[]> {
+    const t = tabQuery(tab, date);
+    const snapshot = await withTimeout(getDocs(query(collection(db, MASTER_APPS_COLLECTION), where(t.field, t.op, t.value))));
+    const apps = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as MasterApp));
+    return newestFirst(apps.filter(a => inTab(a, tab, date)));
+}
+
+/** Tab counts for the Master page. Status tabs use count(): ±1 read per 1,000 docs instead of reading every app. */
+export async function countMasterApps(date: string): Promise<Record<MasterTab, number>> {
+    const countStatus = async (status: MasterAppStatus) =>
+        (await withTimeout(getCountFromServer(query(collection(db, MASTER_APPS_COLLECTION), where('status', '==', status))))).data().count;
+    const [draft, published, archived, rate, del, warning] = await Promise.all([
+        countStatus('DRAFT'), countStatus('PUBLISHED'), countStatus('ARCHIVED'),
+        getMasterAppsForTab('RATE_TODAY', date), getMasterAppsForTab('DELETE_TODAY', date), getMasterAppsForTab('WARNING', date),
+    ]);
+    return {
+        ALL: draft + published, DRAFT: draft, PUBLISHED: published, ARCHIVED: archived,
+        RATE_TODAY: rate.length, DELETE_TODAY: del.length, WARNING: warning.length,
+    };
+}
+
+/** Earnings: apps ordered (createdAt) in [start, end), DELETED left out like getMasterApps(). No range = all time. */
+export async function getMasterAppsCreatedBetween(range: { start: number; end?: number } | null): Promise<MasterApp[]> {
+    const filters = range
+        ? [where('createdAt', '>=', range.start), ...(range.end !== undefined ? [where('createdAt', '<', range.end)] : [])]
+        : [];
+    const snapshot = await withTimeout(getDocs(query(collection(db, MASTER_APPS_COLLECTION), ...filters)));
+    const apps = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as MasterApp));
+    return newestFirst(apps.filter(a => a.status !== 'DELETED'));
 }
 
 export async function createMasterApp(app: Omit<MasterApp, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
