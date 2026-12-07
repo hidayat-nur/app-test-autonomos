@@ -1,10 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getMasterApps, getOperationalCosts, addOperationalCost, deleteOperationalCost, type MasterApp, type OperationalCost } from '@/lib/firestore';
+import { getMasterAppsCreatedBetween, getOperationalCosts, addOperationalCost, deleteOperationalCost, type MasterApp, type OperationalCost } from '@/lib/firestore';
 import { buildInvoicePdf, generateInvoiceNumber, loadInvoiceFonts } from '@/lib/invoice-pdf';
-
-type QuickFilter = 'TODAY' | 'YESTERDAY' | 'THIS_MONTH' | 'THIS_YEAR' | 'ALL_TIME' | 'CUSTOM' | 'DAY';
+import { earningsRange, inRange, type QuickFilter } from '@/lib/earnings-range';
 
 function toYYYYMMDD(d: Date): string {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -48,11 +47,16 @@ export default function EarningsDashboard() {
         return null;
     })();
 
+    // Only the apps inside the selected window are read from Firestore.
+    const range = earningsRange(filter, now, { year: pickerYear, month: pickerMonth, date: pickerDate });
+    const rangeStart = range?.start;
+    const rangeEnd = range?.end;
+
     useEffect(() => {
         const loadApps = async () => {
             setLoading(true);
             try {
-                const data = await getMasterApps();
+                const data = await getMasterAppsCreatedBetween(rangeStart === undefined ? null : { start: rangeStart, end: rangeEnd });
                 setApps(data);
             } catch (err) {
                 console.error(err);
@@ -61,7 +65,7 @@ export default function EarningsDashboard() {
             }
         };
         loadApps();
-    }, []);
+    }, [rangeStart, rangeEnd]);
 
     const loadOps = useCallback(async () => {
         if (!activeMonthYYYYMM) { setOps([]); return; }
@@ -94,38 +98,7 @@ export default function EarningsDashboard() {
         await loadOps();
     };
 
-    const getFilteredApps = (): MasterApp[] => {
-        const n = new Date();
-        if (filter === 'TODAY') {
-            const start = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-            return apps.filter(a => a.createdAt >= start);
-        }
-        if (filter === 'YESTERDAY') {
-            const start = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1).getTime();
-            const end = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
-            return apps.filter(a => a.createdAt >= start && a.createdAt < end);
-        }
-        if (filter === 'DAY') {
-            const [y, m, d] = pickerDate.split('-').map(Number);
-            const start = new Date(y, m - 1, d).getTime();
-            const end = new Date(y, m - 1, d + 1).getTime();
-            return apps.filter(a => a.createdAt >= start && a.createdAt < end);
-        }
-        if (filter === 'THIS_MONTH') {
-            const start = new Date(n.getFullYear(), n.getMonth(), 1).getTime();
-            return apps.filter(a => a.createdAt >= start);
-        }
-        if (filter === 'THIS_YEAR') {
-            const start = new Date(n.getFullYear(), 0, 1).getTime();
-            return apps.filter(a => a.createdAt >= start);
-        }
-        if (filter === 'CUSTOM') {
-            const start = new Date(pickerYear, pickerMonth, 1).getTime();
-            const end = new Date(pickerYear, pickerMonth + 1, 1).getTime();
-            return apps.filter(a => a.createdAt >= start && a.createdAt < end);
-        }
-        return apps;
-    };
+    const getFilteredApps = (): MasterApp[] => apps.filter(a => inRange(a.createdAt, range));
 
     const filtered = getFilteredApps();
     const gross = filtered.reduce((sum, a) => sum + (a.earning || 0), 0);
