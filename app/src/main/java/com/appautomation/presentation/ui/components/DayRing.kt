@@ -239,6 +239,7 @@ private fun StageLine(row: DayRingUi.StageRow) {
             color = if (row.state == DayProgress.StageState.RUNNING) t.ink else t.ink.copy(alpha = if (row.state == DayProgress.StageState.DONE) 0.7f else 1f),
             modifier = Modifier.weight(1f)
         )
-        Text(row.detail, style = MaterialTheme.typography.labelLarge, color = t.muted)
+        // At most half the row: "10/10 · 1 jam 5 mnt" wraps instead of squeezing the stage name (360 dp, font 1.3).
+        Text(row.detail, style = MaterialTheme.typography.labelLarge, color = t.muted, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
     }
 }

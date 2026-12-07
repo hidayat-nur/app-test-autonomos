@@ -133,4 +133,17 @@ class DayRingModelTest {
         assertEquals(4, ui.problems)
         assertEquals("4 perlu dicek", ui.subtitle)
     }
+
+    @Test fun `done adds the time each stage took, only for stages that ran`() {
+        val ms = mapOf("UNINSTALL" to 30_000L, "INSTALL" to 18 * minute, "TEST" to 65 * minute)
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DONE, testTotal = 10, stageMs = ms)
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), AutomationManager.AutomationState.Idle, testLeft = 0, testDurationMs = minute)
+        assertEquals(listOf("1/1 · < 1 mnt", "1/1 · 18 mnt", "1/1", "10/10 · 1 jam 5 mnt"), ui.stages.map { it.detail.replace('\u00A0', ' ') })
+    }
+
+    @Test fun `stage times stay hidden while running`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3, stageMs = mapOf("UNINSTALL" to minute))
+        val ui = DayRingModel.build(today(done = setOf("del")), day, DailyRunState(), AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals("1/1", ui.stages.first().detail)
+    }
 }

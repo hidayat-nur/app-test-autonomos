@@ -5,6 +5,7 @@ import com.appautomation.domain.daily.DailyTestPlan
 import com.appautomation.domain.daily.DayProgress
 import com.appautomation.domain.daily.RunStatus
 import com.appautomation.domain.daily.Stage
+import com.appautomation.domain.daily.StageTimes
 import com.appautomation.presentation.ui.components.label
 import com.appautomation.service.AutomationManager
 import com.appautomation.service.DayRunCoordinator
@@ -47,7 +48,7 @@ object DayRingModel {
             if (tasks.isEmpty()) return@mapNotNull null
             val statuses = tasks.map { dailyStatus(it.id, today.status(it)) }
             val active = daily.isActive && daily.stage == stage
-            DayRingUi.StageRow(stage.label(), "${statuses.count { it == RunStatus.DONE }}/${tasks.size}", DayProgress.stageState(statuses, active))
+            DayRingUi.StageRow(stage.label(), took(day, stage.name, "${statuses.count { it == RunStatus.DONE }}/${tasks.size}"), DayProgress.stageState(statuses, active))
         }
         val testRunning = auto as? AutomationManager.AutomationState.Running
         val testRow = when {
@@ -57,7 +58,7 @@ object DayRingModel {
             day.phase == DayRunCoordinator.Phase.DONE && day.testTotal > 0 && testLeft != null -> {
                 val failed = testLeft.coerceAtMost(day.testTotal)
                 DayRingUi.StageRow(
-                    "Test semua", "${day.testTotal - failed}/${day.testTotal}",
+                    "Test semua", took(day, StageTimes.TEST, "${day.testTotal - failed}/${day.testTotal}"),
                     if (failed > 0) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
                 )
             }
@@ -123,6 +124,14 @@ object DayRingModel {
         }
         val estimate = DayProgress.estimateMs(dailyLeft, testLeft ?: 0, testDurationMs)
         return DayRingUi(DayRingUi.Mode.IDLE, 0f, "MULAI", "kerja hari ini", "± ${DailyTestPlan.formatDuration(estimate)}", stages, problems)
+    }
+
+    /** Done: "3/3 · 18 mnt", the active time the stage took (Fase 3 P2); stages that did not run keep "3/3". */
+    private fun took(day: DayRunCoordinator.State, key: String, detail: String): String {
+        if (day.phase != DayRunCoordinator.Phase.DONE) return detail
+        val ms = day.stageMs[key] ?: return detail
+        // Non-breaking inside the duration: on a narrow row it wraps after "·", never inside "1 jam 5 mnt".
+        return "$detail · ${DailyTestPlan.formatDuration(ms).replace(' ', '\u00A0')}"
     }
 
     /** "3/12" — the item being worked on, so it never reads 0/12 while busy. */

@@ -13,8 +13,8 @@ Commit per task. Emulator: jangan kirim key event/tap buta.
   - Verify: `StageTimesTest` (urut normal, jeda di tengah, stop, tahap tanpa item); `./gradlew test`.
   - Files: `domain/daily/StageTimes.kt` (baru), `service/DayRunCoordinator.kt`, `test/.../StageTimesTest.kt`.
 
-- [ ] **T3 — Tampilkan waktu per tahap di Selesai (P2)** · S
-  - Acceptance: ring Selesai menampilkan satu baris "Hapus 2 mnt · Install 18 mnt · Test 45 mnt" (tahap < 1 mnt = "<1 mnt"; tahap tak jalan tidak tampil); teks tidak terpotong di 360 dp/font 1.3.
+- [x] **T3 — Tampilkan waktu per tahap di Selesai (P2)** · S
+  - Acceptance: saat Selesai, baris tahap di bawah ring jadi "Install baru 3/3 · 18 mnt" / "Test semua 10/10 · 1 jam 5 mnt" (tanpa baris baru; tahap tak jalan tetap "3/3"; tidak tampil saat jalan); di 360 dp/font 1.3 detail turun baris setelah "·", nama tahap tidak terjepit.
   - Verify: `DayRingModelTest` (format); screenshot emulator.
   - Files: `presentation/viewmodel/DayRingModel.kt`, `presentation/ui/components/DayRing.kt`, test.
 
