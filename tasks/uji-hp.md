@@ -135,7 +135,9 @@ membungkus, kartu tanpa tombol saat jalan, judul tanggal; APK rilis terbuka. Not
 tidak menyalakan service) → cek di HP tim.
 
 ## Fase 3 — v1.11.0 (7 Des 2026) — yang perlu kamu, waktu tahap, laporan ke admin web
-APK: `dist/AppAutomation-v1.11.0.apk` (versionCode 13, data lama tetap). Screenshot: `dist/screens-v1.11.0/`.
+APK: `dist/AppAutomation-v1.11.1.apk` (versionCode 14, data lama tetap; menggantikan v1.11.0 yang tidak dibagikan —
+      v1.11.1 = laporan membaca task dari cache HP, hemat kuota Firestore). Screenshot: `dist/screens-v1.11.0/`.
+- [ ] Laporan tetap masuk: buka layar Hari ini (atau MULAI) sekali, lalu ±1 menit kemudian admin web Jadwal menampilkan HP ini.
 - [ ] Setelah MULAI selesai dengan ada yang gagal: di bawah lingkaran ada kartu "Yang perlu kamu" — tiap app bermasalah
       sekali, alasan terbaca, "Buka" membuka app (atau Play bila belum terpasang). Task Selesai tidak muncul.
 - [ ] Lingkaran Selesai: tiap baris tahap memakai durasi ("Install baru 9/12 · 18 mnt"); jeda tidak ikut dihitung.

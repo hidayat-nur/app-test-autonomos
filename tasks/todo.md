@@ -3,7 +3,7 @@
 Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
 Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saja (A71 dipakai project lain).
 
-- [ ] **H1 — Query berfilter + aturan tab murni** · M
+- [x] **H1 — Query berfilter + aturan tab murni** · M
   - Acceptance:
     - `lib/master-tabs.ts` memuat saringan per tab (ALL/DRAFT/PUBLISHED/ARCHIVED/RATE_TODAY/DELETE_TODAY/WARNING) yang
       sama dengan perilaku lama.
@@ -13,7 +13,7 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Verify: `lib/master-tabs.test.ts` (fixture semua status, DELETED/ARCHIVED, tanggal, warning); `npm test`.
   - Files: `admin-web/lib/master-tabs.ts` (baru), `lib/master-tabs.test.ts` (baru), `lib/firestore.ts`.
 
-- [ ] **H2 — Halaman Master pakai count + query per tab** · S
+- [x] **H2 — Halaman Master pakai count + query per tab** · S
   - Acceptance:
     - `loadCounts` tidak membaca seluruh koleksi. `loadApps` hanya membaca tab aktif.
     - Copy Accept/Play URL memakai app aktif.
@@ -21,21 +21,21 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Verify: `npm run lint && npm run build`; runtime di H7.
   - Files: `admin-web/app/page.tsx`.
 
-- [ ] **H3 — Cron tanpa baca seluruh koleksi** · S
+- [x] **H3 — Cron tanpa baca seluruh koleksi** · S
   - Acceptance: `pushRating` memakai `getMasterAppsOn('rateDate', date)`; `uninstall-public` memakai app aktif; hasil sama.
   - Verify: `npm test` (auto-push tetap hijau); dryRun di H7.
   - Files: `admin-web/lib/cron-jobs.ts`.
 
-- [ ] **H4 — Earnings baca sesuai rentang filter** · S
+- [x] **H4 — Earnings baca sesuai rentang filter** · S
   - Acceptance:
     - Filter waktu mengambil `createdAt` dalam rentang filter itu. "Semua waktu" tetap membaca semua.
     - DELETED tetap dikecualikan. Angka sama dengan versi lama.
   - Verify: test rentang filter (murni); `npm run lint && npm run build`.
   - Files: `admin-web/app/earnings/page.tsx`, `lib/firestore.ts`, `lib/earnings-range.ts` (+ test) bila dipisah.
 
-- [ ] Checkpoint admin: `npm test && npm run lint && npm run build` hijau.
+- [x] Checkpoint admin: `npm test && npm run lint && npm run build` hijau.
 
-- [ ] **H5 — Pelapor HP membaca task dari cache** · S
+- [x] **H5 — Pelapor HP membaca task dari cache** · S
   - Acceptance:
     - `DailyTaskRepository.cachedTasks(date)` memakai `get(Source.CACHE)`. `DailyReporter` memanggilnya tiap tick
       dan tidak lagi memakai `observeTasks`.
@@ -43,7 +43,7 @@ Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saj
   - Verify: `./gradlew test lint`.
   - Files: `data/repository/DailyTaskRepository.kt`, `service/DailyReporter.kt`.
 
-- [ ] **H6 — Rilis v1.11.1 (versionCode 14)** · XS
+- [~] **H6 — Rilis v1.11.1 (versionCode 14)** · XS — APK jadi (aapt: 14 / 1.11.1); buka di emulator digabung ke H7
   - Acceptance: versi naik; `dist/AppAutomation-v1.11.1.apk`; catatan di `tasks/uji-hp.md` §Fase 3.
   - Verify: `./gradlew test lint assembleRelease`; APK terbuka di emulator.
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
