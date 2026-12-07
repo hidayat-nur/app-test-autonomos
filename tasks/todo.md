@@ -1,57 +1,62 @@
-# Todo Fase 3 (v1.11.0) — lihat `tasks/plan.md`, `tasks/spec-fase3.md`
+# Todo: Hemat baca Firestore — lihat `tasks/plan.md`, `tasks/spec-hemat-firestore.md`
 
 Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
-Commit per task. Emulator: jangan kirim key event/tap buta.
+Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saja (A71 dipakai project lain).
 
-- [x] **T1 — Test dijeda menyebut app (P4)** · XS
-  - Acceptance: `AutomationState.Paused` membawa `appName`; ring Dijeda saat Test menampilkan "Test · <app>"; jeda harian tetap seperti sekarang.
-  - Verify: `DayRingModelTest` kasus baru (Test dijeda, auto & manual); `./gradlew test`.
-  - Files: `service/AutomationManager.kt`, `presentation/viewmodel/DayRingModel.kt`, `test/.../DayRingModelTest.kt`.
+- [ ] **H1 — Query berfilter + aturan tab murni** · M
+  - Acceptance:
+    - `lib/master-tabs.ts` memuat saringan per tab (ALL/DRAFT/PUBLISHED/ARCHIVED/RATE_TODAY/DELETE_TODAY/WARNING) yang
+      sama dengan perilaku lama.
+    - `lib/firestore.ts` menambah `getActiveMasterApps`, `getMasterAppsOn(field, date)`, `getWarningMasterApps`,
+      `countMasterApps` (`getCountFromServer`), dan `getMasterAppsCreatedBetween`.
+    - Semua query memakai `where` satu field tanpa `orderBy`, urut di klien.
+  - Verify: `lib/master-tabs.test.ts` (fixture semua status, DELETED/ARCHIVED, tanggal, warning); `npm test`.
+  - Files: `admin-web/lib/master-tabs.ts` (baru), `lib/master-tabs.test.ts` (baru), `lib/firestore.ts`.
 
-- [x] **T2 — Catat waktu per tahap (P2)** · S
-  - Acceptance: domain `StageTimes` menjumlah ms aktif per tahap (Hapus/Install/Update/Rating/Test), jeda & stop tidak dihitung; `DayRunCoordinator.State.stageMs` terisi selama/sesudah run.
-  - Verify: `StageTimesTest` (urut normal, jeda di tengah, stop, tahap tanpa item); `./gradlew test`.
-  - Files: `domain/daily/StageTimes.kt` (baru), `service/DayRunCoordinator.kt`, `test/.../StageTimesTest.kt`.
+- [ ] **H2 — Halaman Master pakai count + query per tab** · S
+  - Acceptance:
+    - `loadCounts` tidak membaca seluruh koleksi. `loadApps` hanya membaca tab aktif.
+    - Copy Accept/Play URL memakai app aktif.
+    - Angka dan isi tab sama dengan sebelumnya.
+  - Verify: `npm run lint && npm run build`; runtime di H7.
+  - Files: `admin-web/app/page.tsx`.
 
-- [x] **T3 — Tampilkan waktu per tahap di Selesai (P2)** · S
-  - Acceptance: saat Selesai, baris tahap di bawah ring jadi "Install baru 3/3 · 18 mnt" / "Test semua 10/10 · 1 jam 5 mnt" (tanpa baris baru; tahap tak jalan tetap "3/3"; tidak tampil saat jalan); di 360 dp/font 1.3 detail turun baris setelah "·", nama tahap tidak terjepit.
-  - Verify: `DayRingModelTest` (format); screenshot emulator.
-  - Files: `presentation/viewmodel/DayRingModel.kt`, `presentation/ui/components/DayRing.kt`, test.
+- [ ] **H3 — Cron tanpa baca seluruh koleksi** · S
+  - Acceptance: `pushRating` memakai `getMasterAppsOn('rateDate', date)`; `uninstall-public` memakai app aktif; hasil sama.
+  - Verify: `npm test` (auto-push tetap hijau); dryRun di H7.
+  - Files: `admin-web/lib/cron-jobs.ts`.
 
-- [x] **Checkpoint A** — test + lint hijau; visual digabung ke B (ring Selesai butuh run penuh → galeri debug).
+- [ ] **H4 — Earnings baca sesuai rentang filter** · S
+  - Acceptance:
+    - Filter waktu mengambil `createdAt` dalam rentang filter itu. "Semua waktu" tetap membaca semua.
+    - DELETED tetap dikecualikan. Angka sama dengan versi lama.
+  - Verify: test rentang filter (murni); `npm run lint && npm run build`.
+  - Files: `admin-web/app/earnings/page.tsx`, `lib/firestore.ts`, `lib/earnings-range.ts` (+ test) bila dipisah.
 
-- [x] **T4 — Domain "Yang perlu kamu" (P1)** · S
-  - Acceptance: `NeedsYou.of(...)` mengelompokkan: Perlu login manual · Butuh akun · Gagal (tidak bisa diulang hari ini) · Gagal (bisa dicoba lagi) · Test belum jalan (jumlah); task DONE/PENDING tidak muncul; setiap task maksimal sekali; urutan stabil.
-  - Verify: `NeedsYouTest`; `./gradlew test`.
-  - Files: `domain/daily/NeedsYou.kt` (baru), `test/.../NeedsYouTest.kt`.
+- [ ] Checkpoint admin: `npm test && npm run lint && npm run build` hijau.
 
-- [x] **T5 — UI daftar "Yang perlu kamu" + tombol Buka (P1)** · M
-  - Acceptance: saat tidak ada run aktif dan ada masalah, di bawah ring tampil daftar (maks 5 baris + "n lainnya" yang membuka semua); tiap baris: nama app · alasan · tombol "Buka" (app terpasang → buka app; belum → Play Store); target sentuh ≥ 48 dp; TalkBack membaca satu kalimat per baris; "Coba lagi yang gagal" tetap ada.
-  - Verify: screenshot 360/411 dp, terang/gelap, font 1.0/1.3; `./gradlew test lint`.
-  - Files: `presentation/viewmodel/TodayViewModel.kt`, `presentation/ui/components/NeedsYouList.kt` (baru), `presentation/ui/screens/TodayScreen.kt`.
+- [ ] **H5 — Pelapor HP membaca task dari cache** · S
+  - Acceptance:
+    - `DailyTaskRepository.cachedTasks(date)` memakai `get(Source.CACHE)`. `DailyReporter` memanggilnya tiap tick
+      dan tidak lagi memakai `observeTasks`.
+    - Cache kosong = tidak menulis.
+  - Verify: `./gradlew test lint`.
+  - Files: `data/repository/DailyTaskRepository.kt`, `service/DailyReporter.kt`.
 
-- [x] **Checkpoint B** — galeri debug `DebugGalleryActivity` 411 dp/1.0, 360 dp/1.3 terang & gelap dilihat sendiri (`dist/screens-v1.11.0/`); test + lint hijau.
-
-- [x] **T6 — Domain laporan harian (P3)** · S
-  - Acceptance: `DailyReport.build(...)` → `Map<String, Any>` sesuai spec (date, device, phone, appVersion, updatedAt, stages, tasks{status, reason≤120}, tested); tidak pernah memuat credentials/generated login; label HP "Merek Model · xxxx".
-  - Verify: `DailyReportTest` (termasuk task dengan credentials & reason panjang); `./gradlew test`.
-  - Files: `domain/daily/DailyReport.kt` (baru), test.
-
-- [x] **T7 — Pengirim laporan (P3)** · M
-  - Acceptance: `DailyReporter` dimulai dari `AutomationApplication`; mengamati status Room hari ini + `tested` + waktu tahap; debounce 5 dtk; `set(merge)` ke `daily_reports/{date}_{deviceId}`; gagal tulis hanya di-log, run tidak terganggu.
-  - Verify: `./gradlew test lint`; emulator: `DEBUG_RUN_TASK` task uji → dokumen muncul di Firestore ≤ 1 mnt (cek lewat admin web / skrip baca).
-  - Files: `data/repository/DailyReportRepository.kt` (baru), `service/DailyReporter.kt` (baru), `AutomationApplication.kt`, `util/` (label HP bila perlu).
-
-- [x] **T8 — Admin web menampilkan laporan (P3)** · M
-  - Acceptance: `lib/reports.ts` meringkas laporan per task (selesai/perlu manual/gagal/belum + daftar HP) dan per paket (jumlah HP yang sudah Test); Jadwal: baris per task "HP: 8 selesai · 2 perlu manual · 1 gagal", rincian HP saat diketuk; beranda master: "Dites hari ini: n HP" per app aktif.
-  - Verify: `npm test` (`lib/reports.test.ts`), `npm run lint`, `npm run build`; lihat di browser lokal (profil bordercell) dengan data emulator.
-  - Files: `admin-web/lib/reports.ts` (baru), `lib/reports.test.ts` (baru), `lib/firestore.ts`, `app/schedule/page.tsx`, `app/page.tsx`.
-
-- [x] **T9 — Rilis v1.11.0** · S
-  - Acceptance: versionCode 13 / versionName 1.11.0; `dist/AppAutomation-v1.11.0.apk` terbuka di emulator; `tasks/uji-hp.md` §Fase 3; admin web di-deploy (setelah owner OK).
-  - Verify: `./gradlew test lint assembleRelease`; screenshot `dist/screens-v1.11.0/`.
+- [ ] **H6 — Rilis v1.11.1 (versionCode 14)** · XS
+  - Acceptance: versi naik; `dist/AppAutomation-v1.11.1.apk`; catatan di `tasks/uji-hp.md` §Fase 3.
+  - Verify: `./gradlew test lint assembleRelease`; APK terbuka di emulator.
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
 
-- [x] Review 5 sumbu (agent) → 1 kritis + 3 penting diperbaiki (e471ecd, 8d196cb).
-- [~] **Checkpoint C (owner)** — owner OK 7 Des 08.50: push + deploy admin web ✅ (6e673e2, Vercel Ready); bagikan APK ke tim SETELAH cek laporan 1× (≥15.00 WIB, kuota Firestore pulih).
-- [ ] ≥15.00 WIB: 1× REST GET `daily_reports` (hapus dok uji emulator bila ada) → cek log cron `/api/cron/daily` 14.00; kalau gagal karena kuota → `?dryRun=1` lalu jalankan sekali. Uji pakai emulator saja (A71 dipakai project lain).
+- [ ] Review 5 sumbu (agent).
+
+- [ ] **H7 — Cek runtime ≥15.00 WIB (kuota pulih), hemat** · S
+  - Acceptance:
+    - Data: total `master_apps` = DRAFT + PUBLISHED + ARCHIVED + DELETED (count, ±5 baca). Kalau tidak cocok, tanya owner.
+    - Laporan: 1× REST GET `daily_reports` (dari Fase 3). Bentuknya benar; dok uji emulator dihapus.
+    - Cron 14.00: cek log Vercel. Kalau gagal karena kuota → `?dryRun=1` lalu jalankan sekali (izin owner 7 Des).
+    - Halaman Master dibuka sekali via `npm run build && npm start` (profil bordercell): angka dan daftar sama.
+    - Push = deploy. Kabari owner → bagikan `dist/AppAutomation-v1.11.1.apk` ke tim sebelum 20.00.
+  - Files: —
+
+Fase 3 yang masih terbuka ikut di H7 (lihat `archive-2026-12-todo-fase3.md`).
