@@ -1,43 +1,31 @@
-# Plan: Hemat baca Firestore — lihat `tasks/spec-hemat-firestore.md`
+# Plan: Langkah 0 — identitas tester + rilis v1.12.0
 
-## Overview
-Ada tiga penyedot baca yang dipotong tanpa mengubah tampilan, perilaku, atau nama field:
-- A: halaman Master admin web
-- B: pelapor HP (rilis v1.11.1)
-- C: cron dan Earnings
+Spec: `tasks/spec-langkah0.md`. Arsip sebelumnya: `archive-2026-12-{spec,plan,todo}-hemat-firestore.md` (H7 dibawa ke sini).
 
-Kode dibangun sekarang dengan test unit. Verifikasi runtime dan push menunggu kuota pulih (≥15.00 WIB), karena
-**push ke `main` = deploy Vercel otomatis**. Commit tetap per task, tapi hanya di lokal sampai H7 lolos.
-
-## Keputusan arsitektur
-- **Query berfilter + saring di klien.** Setiap query hanya memakai `where` pada satu field, tanpa `orderBy`
-  (urutkan `createdAt` di klien). Dengan begitu tidak butuh composite index baru dan tidak perlu menyentuh konsol.
-- **Aturan tab dalam modul murni** (`lib/master-tabs.ts`): satu tempat untuk "app mana masuk tab apa", dites terhadap
-  perilaku lama. Halaman dan query memakainya bersama.
-- **`count()` hanya untuk tab status** (DRAFT/PUBLISHED/ARCHIVED). Tab berbasis tanggal dan warning kecil, jadi isinya
-  dibaca lalu dihitung di klien. Tidak ada risiko index.
-- **Pelapor membaca cache, bukan listener.** `get(Source.CACHE)` tidak memakai kuota. Cache sudah terisi oleh layar
-  Hari ini atau saat MULAI. Kalau cache kosong, laporan dilewati, bukan ditulis kosong.
-
-## Urutan
+## Komponen & dependensi
 ```
-H1 lib + aturan tab ──┬── H2 halaman Master
-                      ├── H3 cron
-                      └── H4 Earnings
-H5 pelapor cache ── H6 v1.11.1
-review ── H7 cek runtime ≥15.00 → push/deploy → owner: APK ke tim
+TesterIdentity (domain murni) ──► DailyReport.build/phoneLabel ──► DailyReporter (label ikut berubah)
+        │
+        └──► TesterIdentityStore (nama) + RegisterProfileStore (email, sudah ada) + nama HP (Settings.Global)
+                 │
+                 ├──► Hari ini: dialog wajib + "Hai, <nama>"
+                 └──► Pengaturan HP: bagian "Identitas tester"
+Versi 1.12.0 ──► H7 (cek runtime, push) ──► APK ke owner
 ```
-H1–H4 (admin web) dan H5–H6 (app) tidak saling bergantung.
+
+## Urutan & checkpoint
+1. **T1 domain** (label, rapikan, email) + test → dasar semua yang lain.
+2. **T2 data + pelapor**: store nama, nama HP, laporan memakai label terkini (berubah saat identitas diganti).
+3. **T3 Hari ini**: dialog wajib + judul sapaan.
+4. **T4 Pengaturan HP**: ubah identitas.
+   → **Checkpoint A**: test + lint hijau; screenshot emulator (dialog, Hai, Pengaturan) terang/gelap/font 1.3 di 360 dp.
+5. **T5 versi 1.12.0** + daftar cek `uji-hp.md`.
+6. **Review 5 sumbu** (agent) → perbaiki.
+7. **T6 H7 + rilis**: cek data/laporan/cron hemat, buka Master sekali, laporan emulator memuat `tester`, push (deploy), APK.
+   → **Checkpoint B owner**: APK + screenshot → owner bagikan ke tim.
 
 ## Risiko
-| Risiko | Dampak | Mitigasi |
-|---|---|---|
-| Ada `master_apps` tanpa `status` atau status lain → hilang dari ALL | Sedang | H7: hitung total vs jumlah per status sebelum push. Kalau ada, tambah query cadangan atau tanya owner. |
-| Push sebelum verifikasi = live di Vercel | Tinggi | Tidak push sampai H7 lolos. |
-| Cache HP kosong (layar Hari ini belum dibuka) → laporan telat | Rendah | Laporan muncul begitu layar dibuka atau MULAI, karena run selalu dimulai dari layar itu. |
-| Verifikasi runtime menghabiskan kuota lagi | Sedang | Pakai `npm start` (bukan dev, tanpa StrictMode), sekali buka, cron dryRun sekali. |
-
-## Checkpoint
-- Setelah H1–H4: `npm test && npm run lint && npm run build` hijau.
-- Setelah H5–H6: `./gradlew test lint assembleRelease` hijau, laporan terisi di emulator (setelah kuota pulih).
-- Review 5 sumbu → H7 → owner.
+- Dialog wajib memblokir HP tim yang sedang dipakai → muncul hanya sebelum MULAI; dialog tidak tampil saat run aktif.
+- `Settings.Global.DEVICE_NAME` kosong/aneh di sebagian merek → cadangan "Merek Model"; dipangkas 24.
+- Email lengkap bocor ke Firestore → label hanya bagian sebelum `@`; test memastikan tidak ada `@` di dokumen.
+- Emulator memuat task asli ([[emulator-real-tasks]]) → jangan tekan MULAI; hanya buka layar & isi dialog.

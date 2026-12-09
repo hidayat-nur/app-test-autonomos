@@ -1,63 +1,44 @@
-# Todo: Hemat baca Firestore — lihat `tasks/plan.md`, `tasks/spec-hemat-firestore.md`
+# Todo: Langkah 0 — lihat `tasks/plan.md`, `tasks/spec-langkah0.md`
 
 Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
-Commit per task, **jangan push sebelum H7** (push = deploy Vercel). Emulator saja (A71 dipakai project lain).
+Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jangan).
 
-- [x] **H1 — Query berfilter + aturan tab murni** · M
-  - Acceptance:
-    - `lib/master-tabs.ts` memuat saringan per tab (ALL/DRAFT/PUBLISHED/ARCHIVED/RATE_TODAY/DELETE_TODAY/WARNING) yang
-      sama dengan perilaku lama.
-    - `lib/firestore.ts` menambah `getMasterAppsForTab(tab, date)` (semua tab), `countMasterApps` (`getCountFromServer`), dan `getMasterAppsCreatedBetween`.
-    - Semua query memakai `where` satu field tanpa `orderBy`, urut di klien.
-  - Verify: `lib/master-tabs.test.ts` (fixture semua status, DELETED/ARCHIVED, tanggal, warning); `npm test`.
-  - Files: `admin-web/lib/master-tabs.ts` (baru), `lib/master-tabs.test.ts` (baru), `lib/firestore.ts`.
+- [ ] **T1 — Domain identitas tester** · S
+  - Acceptance: `TesterIdentity.clean` (rapikan spasi, ≤24, kosong=null), `validEmail`, `deviceName(settings, maker, model)`,
+    `label(name, phone, email)` = "Linda · Galaxy A71 · border11" (tanpa `@`). `DailyReport.build` menerima `tester: String?`
+    (field `tester` hanya bila ada).
+  - Verify: `TesterIdentityTest`, `DailyReportTest`; `./gradlew test`.
+  - Files: `domain/daily/TesterIdentity.kt` (baru), `domain/daily/DailyReport.kt`, 2 test.
 
-- [x] **H2 — Halaman Master pakai count + query per tab** · S
-  - Acceptance:
-    - `loadCounts` tidak membaca seluruh koleksi. `loadApps` hanya membaca tab aktif.
-    - Copy Accept/Play URL memakai app aktif.
-    - Angka dan isi tab sama dengan sebelumnya.
-  - Verify: `npm run lint && npm run build`; runtime di H7.
-  - Files: `admin-web/app/page.tsx`.
-
-- [x] **H3 — Cron tanpa baca seluruh koleksi** · S
-  - Acceptance: `pushRating` memakai `getMasterAppsForTab('RATE_TODAY', date)`; `uninstall-public` memakai app aktif; hasil sama.
-  - Verify: `npm test` (auto-push tetap hijau); dryRun di H7.
-  - Files: `admin-web/lib/cron-jobs.ts`.
-
-- [x] **H4 — Earnings baca sesuai rentang filter** · S
-  - Acceptance:
-    - Filter waktu mengambil `createdAt` dalam rentang filter itu. "Semua waktu" tetap membaca semua.
-    - DELETED tetap dikecualikan. Angka sama dengan versi lama.
-  - Verify: test rentang filter (murni); `npm run lint && npm run build`.
-  - Files: `admin-web/app/earnings/page.tsx`, `lib/firestore.ts`, `lib/earnings-range.ts` (+ test) bila dipisah.
-
-- [x] Checkpoint admin: `npm test && npm run lint && npm run build` hijau.
-
-- [x] **H5 — Pelapor HP membaca task dari cache** · S
-  - Acceptance:
-    - `DailyTaskRepository.cachedTasks(date)` memakai `get(Source.CACHE)`. `DailyReporter` memanggilnya tiap tick
-      dan tidak lagi memakai `observeTasks`.
-    - Cache kosong = tidak menulis.
+- [ ] **T2 — Store + pelapor** · S
+  - Acceptance: `TesterIdentityStore` (nama di prefs, `StateFlow`), `identity` = nama + email dari `RegisterProfileStore`
+    (lengkap bila keduanya ada); `DailyReporter` menulis label & `tester` terkini dan menulis ulang saat identitas berubah.
   - Verify: `./gradlew test lint`.
-  - Files: `data/repository/DailyTaskRepository.kt`, `service/DailyReporter.kt`.
+  - Files: `data/repository/TesterIdentityStore.kt` (baru), `data/repository/RegisterProfileStore.kt`, `service/DailyReporter.kt`.
 
-- [~] **H6 — Rilis v1.11.1 (versionCode 14)** · XS — APK jadi (aapt: 14 / 1.11.1); buka di emulator digabung ke H7
-  - Acceptance: versi naik; `dist/AppAutomation-v1.11.1.apk`; catatan di `tasks/uji-hp.md` §Fase 3.
-  - Verify: `./gradlew test lint assembleRelease`; APK terbuka di emulator.
-  - Files: `app/build.gradle.kts`, `tasks/uji-hp.md`.
+- [ ] **T3 — Hari ini: dialog wajib + sapaan** · M
+  - Acceptance: identitas belum lengkap & run tidak aktif → dialog 2 isian (nama, email Google) tanpa Batal, Back tidak
+    menutup, Simpan aktif bila valid; judul hari ini "Hai, <nama>".
+  - Verify: emulator (tanpa menekan MULAI), screenshot.
+  - Files: `presentation/viewmodel/TodayViewModel.kt`, `presentation/ui/screens/TodayScreen.kt`, `components/IdentityDialog.kt` (baru).
 
-- [x] Review 5 sumbu (agent): 0 kritis. 2 race diperbaiki (Master: jawaban tab lama diabaikan + bulk push hanya app
-      tab ini; Earnings: jawaban lama diabaikan). Laporan telat diterima (spec). Log di cache read.
+- [ ] **T4 — Pengaturan HP: Identitas tester** · S
+  - Acceptance: bagian "Identitas tester" (nama + email + Simpan) menggantikan "Email akun Google tester (opsional)";
+    menampilkan label yang dikirim ("Dikirim ke admin: Linda · Galaxy A71 · border11").
+  - Verify: emulator, screenshot.
+  - Files: `presentation/viewmodel/SettingsViewModel.kt`, `presentation/ui/screens/PermissionsScreen.kt`.
 
-- [ ] **H7 — Cek runtime ≥15.00 WIB (kuota pulih), hemat** · S
+- [ ] Checkpoint A: test + lint hijau; screenshot 360 dp terang/gelap/font 1.3.
+
+- [ ] **T5 — v1.12.0 (versionCode 15)** · XS
+  - Files: `app/build.gradle.kts`, `tasks/uji-hp.md` (§Langkah 0).
+
+- [ ] Review 5 sumbu (agent) + perbaikan.
+
+- [ ] **T6 — H7 + rilis** · S
   - Acceptance:
-    - Data: total `master_apps` = DRAFT + PUBLISHED + ARCHIVED + DELETED, dan total = count dengan `orderBy('createdAt')`
-      (count, ±7 baca). Kalau tidak cocok, tanya owner (berpengaruh ke ALL, Copy URL, dan cron uninstall).
-    - Laporan: 1× REST GET `daily_reports` (dari Fase 3). Bentuknya benar; dok uji emulator dihapus.
-    - Cron 14.00: cek log Vercel. Kalau gagal karena kuota → `?dryRun=1` lalu jalankan sekali (izin owner 7 Des).
-    - Halaman Master dibuka sekali via `npm run build && npm start` (profil bordercell): angka dan daftar sama.
-    - Push = deploy. Kabari owner → bagikan `dist/AppAutomation-v1.11.1.apk` ke tim sebelum 20.00.
-  - Files: —
-
-Fase 3 yang masih terbuka ikut di H7 (lihat `archive-2026-12-todo-fase3.md`).
+    - count `master_apps` total vs per status cocok (kalau tidak, tanya owner).
+    - 1× GET `daily_reports`: bentuk benar, dok uji emulator lama dihapus; laporan emulator v1.12.0 memuat `tester`, tanpa `@`.
+    - log cron 14.00 hari ini sehat (kalau gagal kuota → `?dryRun=1` lalu sekali).
+    - Master dibuka sekali via `npm start` (profil bordercell): angka & daftar sama.
+    - push → Vercel Ready → `dist/AppAutomation-v1.12.0.apk` diserahkan ke owner.
