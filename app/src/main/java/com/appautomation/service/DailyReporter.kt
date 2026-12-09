@@ -9,6 +9,7 @@ import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.DeviceIdStore
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.data.repository.TestedTodayStore
+import com.appautomation.data.repository.TesterIdentityStore
 import com.appautomation.domain.daily.CardReason
 import com.appautomation.domain.daily.DailyReport
 import com.appautomation.domain.daily.TaskStatusDerivation
@@ -48,6 +49,7 @@ class DailyReporter @Inject constructor(
     private val dayRun: DayRunCoordinator,
     private val launcher: AppLauncher,
     private val deviceIds: DeviceIdStore,
+    private val identities: TesterIdentityStore,
     private val reports: DailyReportRepository
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -58,7 +60,9 @@ class DailyReporter @Inject constructor(
         val tasks: Map<String, DailyReport.Task>,
         val tested: Set<String>,
         val stages: Map<String, Long>,
-        val pipelineTouched: Boolean
+        val pipelineTouched: Boolean,
+        val phone: String = "",
+        val tester: String? = null
     )
 
     fun start() {
@@ -66,7 +70,8 @@ class DailyReporter @Inject constructor(
         started = true
         scope.launch {
             val deviceId = deviceIds.get()
-            val phone = DailyReport.phoneLabel(Build.MANUFACTURER, Build.MODEL, deviceId)
+            // Until the tester fills in who they are, the phone is still told apart by brand, model and id.
+            val unnamed = DailyReport.phoneLabel(Build.MANUFACTURER, Build.MODEL, deviceId)
             // Once a minute: new day, and install state (installs never trigger a Room/Firestore event).
             val tick = flow { while (true) { tested.refresh(); emit(System.currentTimeMillis()); delay(TICK_MS) } }
                 .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
@@ -74,14 +79,19 @@ class DailyReporter @Inject constructor(
                 .distinctUntilChanged()
 
             reportDate
-                .flatMapLatest { date -> snapshots(date, tick) }
+                .flatMapLatest { date ->
+                    // A changed name or account rewrites the report within a minute (spec Langkah 0).
+                    snapshots(date, tick).combine(identities.identity) { snap, id ->
+                        snap.copy(phone = id.label ?: unnamed, tester = id.name.takeIf { id.complete })
+                    }
+                }
                 .distinctUntilChanged()
                 .debounce(SETTLE_MS)
                 .retryWhen { e, _ -> Log.w(TAG, "reporter restarts in 1 min", e); delay(TICK_MS); true }
                 .collect { snap ->
                     if (!snap.pipelineTouched && snap.tested.isEmpty() && snap.stages.isEmpty()) return@collect
                     runCatching {
-                        val doc = DailyReport.build(snap.date, deviceId, phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages)
+                        val doc = DailyReport.build(snap.date, deviceId, snap.phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages, snap.tester)
                         reports.write(snap.date, deviceId, doc)
                     }.onFailure { Log.w(TAG, "report not built", it) }
                 }

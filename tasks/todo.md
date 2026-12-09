@@ -10,7 +10,7 @@ Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jan
   - Verify: `TesterIdentityTest`, `DailyReportTest`; `./gradlew test`.
   - Files: `domain/daily/TesterIdentity.kt` (baru), `domain/daily/DailyReport.kt`, 2 test.
 
-- [ ] **T2 — Store + pelapor** · S
+- [x] **T2 — Store + pelapor** · S
   - Acceptance: `TesterIdentityStore` (nama di prefs, `StateFlow`), `identity` = nama + email dari `RegisterProfileStore`
     (lengkap bila keduanya ada); `DailyReporter` menulis label & `tester` terkini dan menulis ulang saat identitas berubah.
   - Verify: `./gradlew test lint`.
