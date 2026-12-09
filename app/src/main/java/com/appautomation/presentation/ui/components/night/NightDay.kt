@@ -83,6 +83,10 @@ fun NightDay(
         }
     }
 
+    // The leaving hero must keep its own data: the orb fading out read "30%" (the running ui) without this.
+    val lastByHero = remember { mutableMapOf<Hero, DayRingUi>() }
+    lastByHero[heroOf(ui.mode)] = ui
+
     Column(modifier.fillMaxWidth().padding(top = AppSpace.sm)) {
         AnimatedContent(
             targetState = heroOf(ui.mode),
@@ -93,12 +97,13 @@ fun NightDay(
             },
             label = "hero"
         ) { hero ->
+            val shown = lastByHero[hero] ?: ui
             when (hero) {
                 Hero.ORB -> Box(Modifier.fillMaxWidth().padding(vertical = AppSpace.lg), contentAlignment = Alignment.Center) {
-                    StartOrb(label = ui.title, caption = ui.footnote, onClick = onStart)
+                    StartOrb(label = shown.title, caption = shown.footnote, onClick = onStart)
                 }
-                Hero.COUNT -> CountHero(ui)
-                Hero.WORD -> WordHero(ui, Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value })
+                Hero.COUNT -> CountHero(shown)
+                Hero.WORD -> WordHero(shown, Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value })
                 Hero.LOADING -> Column(Modifier.fillMaxWidth().padding(vertical = AppSpace.lg), verticalArrangement = Arrangement.spacedBy(AppSpace.md)) {
                     Box(Modifier.width(96.dp).height(14.dp).background(t.line, RoundedCornerShape(4.dp)))
                     Box(Modifier.width(200.dp).height(72.dp).background(t.line, RoundedCornerShape(8.dp)))

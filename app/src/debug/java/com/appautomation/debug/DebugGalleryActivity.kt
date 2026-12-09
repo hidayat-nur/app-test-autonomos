@@ -8,7 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 import com.appautomation.domain.daily.CardReason
 import com.appautomation.domain.daily.DayProgress
 import com.appautomation.domain.daily.NeedsYouItem
@@ -22,7 +28,8 @@ import com.appautomation.presentation.viewmodel.DayRingUi
 /**
  * Debug-only screenshot gallery: "Hari ini" (Mode Malam) in every state with sample data, so
  * emulator screenshots never need a real day run (the AVD loads the team's real tasks).
- * `adb shell am start -n com.appautomation/.debug.DebugGalleryActivity --es mode idle|running|paused|done`
+ * `adb shell am start -n com.appautomation/.debug.DebugGalleryActivity --es mode idle|running|paused|done|demo`
+ * (demo cycles idle → running 4..7/12 → paused → done every 2.5 s, to watch the transitions).
  */
 class DebugGalleryActivity : ComponentActivity() {
 
@@ -46,7 +53,8 @@ class DebugGalleryActivity : ComponentActivity() {
             ),
             problems = 5, testsFailed = 2
         )
-        val ring = when (intent.getStringExtra("mode")) {
+        val mode = intent.getStringExtra("mode")
+        val ring = when (mode) {
             "idle" -> DayRingUi(DayRingUi.Mode.IDLE, 0f, "MULAI", "kerja hari ini", "± 1 jam 10 mnt", running.map { it.copy(state = if (it.label == "Hapus") it.state else DayProgress.StageState.PENDING, fraction = if (it.label == "Hapus") 1f else 0f) }, problems = 2)
             "running" -> DayRingUi(
                 DayRingUi.Mode.RUNNING, 0.3f, "30%", "4/26", "sisa ± 38 mnt", running,
@@ -68,14 +76,26 @@ class DebugGalleryActivity : ComponentActivity() {
             NeedsYouItem("6", "Catat Utang", "p.6", NeedsYouItem.Group.NEEDS_ACCOUNT, CardReason.NEEDS_ACCOUNT)
         )
         setContent {
+            var step by remember { mutableIntStateOf(0) }
+            if (mode == "demo") LaunchedEffect(Unit) { while (true) { delay(2500); step = (step + 1) % 7 } }
+            val shown = if (mode != "demo") ring else when (step) {
+                0 -> DayRingUi(DayRingUi.Mode.IDLE, 0f, "MULAI", "kerja hari ini", "± 1 jam 10 mnt", running.map { it.copy(state = if (it.label == "Hapus") it.state else DayProgress.StageState.PENDING, fraction = if (it.label == "Hapus") 1f else 0f) })
+                in 1..4 -> DayRingUi(
+                    DayRingUi.Mode.RUNNING, 0.3f, "30%", "", "sisa ± 38 mnt",
+                    running.map { if (it.label == "Install baru") it.copy(detail = "${step + 2}/12", fraction = (step + 2) / 12f) else it },
+                    next = "Berikutnya: Resep Nusantara", stage = "Install baru", app = listOf("Kas Warung", "Resep Nusantara", "Catat Utang", "Jadwal Sholat")[step - 1], count = (step + 3) to 12
+                )
+                5 -> DayRingUi(DayRingUi.Mode.PAUSED, 0.3f, "Dijeda", "", null, running, pauseReason = "Layar terkunci — buka kunci HP, lalu tekan Lanjutkan", stage = "Install baru", app = "Jadwal Sholat", count = 7 to 12)
+                else -> done
+            }
             AppAutomationTheme {
                 LazyColumn(
                     Modifier.fillMaxSize().background(AppTheme.tokens.background),
                     contentPadding = PaddingValues(horizontal = AppSpace.gutter, vertical = AppSpace.xl),
                     verticalArrangement = Arrangement.spacedBy(AppSpace.sm)
                 ) {
-                    item { NightDay(ring, charging = ring.mode != DayRingUi.Mode.RUNNING, onStart = {}, onOpen = {}, onResume = {}, onDismiss = {}, onRetryProblems = {}) }
-                    if (ring.mode == DayRingUi.Mode.DONE) item { NeedsYouList(items, testsFailed = 2, onOpen = {}) }
+                    item { NightDay(shown, charging = shown.mode != DayRingUi.Mode.RUNNING, onStart = {}, onOpen = {}, onResume = {}, onDismiss = {}, onRetryProblems = {}) }
+                    if (shown.mode == DayRingUi.Mode.DONE) item { NeedsYouList(items, testsFailed = 2, onOpen = {}) }
                 }
             }
         }
