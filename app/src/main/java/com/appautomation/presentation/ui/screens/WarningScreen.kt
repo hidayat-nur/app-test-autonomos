@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -76,7 +77,7 @@ fun WarningScreen(viewModel: WarningViewModel) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
                 title = {
                     Column {
-                        Text("App gagal", style = MaterialTheme.typography.headlineSmall)
+                        Text("App gagal", style = MaterialTheme.typography.titleLarge)
                         Text(
                             if (state.loading) "App yang pernah gagal di test" else "App yang pernah gagal di test · ${state.apps.size} app",
                             style = MaterialTheme.typography.bodyMedium, color = t.muted
@@ -114,21 +115,19 @@ fun WarningScreen(viewModel: WarningViewModel) {
 private fun WarningAppCard(app: WarningFlags.WarningApp, installed: Boolean) {
     val t = AppTheme.tokens
     val context = LocalContext.current
-    val shape = RoundedCornerShape(AppRadius.card)
+    // A shift-board row like TaskCard: no card, warn strip, hairline below.
+    Column(Modifier.fillMaxWidth()) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(t.surface)
-            .border(1.dp, t.border, shape)
             .then(
                 if (app.packageName.isNotBlank()) Modifier.clickable(onClickLabel = "Buka di Play Store") { UrlOpener.openPlayStore(context, app.packageName) }
                 else Modifier
             )
             .height(IntrinsicSize.Min)
     ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(t.warn))
-        Column(Modifier.weight(1f).padding(AppSpace.md)) {
+        Box(Modifier.padding(vertical = AppSpace.md).width(3.dp).fillMaxHeight().background(t.warn, RoundedCornerShape(2.dp)))
+        Column(Modifier.weight(1f).padding(start = AppSpace.md, top = AppSpace.md, bottom = AppSpace.md)) {
             Text(app.appName, style = MaterialTheme.typography.titleMedium, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (app.packageName.isNotBlank()) {
                 Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -155,5 +154,7 @@ private fun WarningAppCard(app: WarningFlags.WarningApp, installed: Boolean) {
                 }
             }
         }
+    }
+    Divider(color = t.line, thickness = 1.dp)
     }
 }

@@ -101,16 +101,16 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
     }
 }
 
-/** Three big tabular numbers: Selesai · Gagal · Tersisa. */
+/**
+ * Selesai · Gagal · Manual · Tersisa as one shift-board line (spec rombak §7): numbers left-aligned in a
+ * row, no card — three identical stat cards were the generic pattern house-ui bans.
+ */
 @Composable
 fun SummaryStrip(done: Int, failed: Int, remaining: Int, modifier: Modifier = Modifier, manual: Int = 0) {
     val t = AppTheme.tokens
     Row(
-        modifier
-            .fillMaxWidth()
-            .background(t.surface, RoundedCornerShape(AppRadius.card))
-            .padding(vertical = AppSpace.lg, horizontal = AppSpace.md),
-        horizontalArrangement = Arrangement.SpaceEvenly
+        modifier.fillMaxWidth().padding(vertical = AppSpace.sm),
+        horizontalArrangement = Arrangement.spacedBy(AppSpace.xl)
     ) {
         Stat("Selesai", done, t.ok)
         Stat("Gagal", failed, if (failed > 0) t.danger else t.muted)
@@ -122,8 +122,8 @@ fun SummaryStrip(done: Int, failed: Int, remaining: Int, modifier: Modifier = Mo
 @Composable
 private fun Stat(label: String, value: Int, color: androidx.compose.ui.graphics.Color) {
     val t = AppTheme.tokens
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("$value", style = MaterialTheme.typography.displaySmall, color = color, textAlign = TextAlign.Center)
+    Column {
+        Text("$value", style = MaterialTheme.typography.displayMedium, color = color)
         Text(label, style = MaterialTheme.typography.labelMedium, color = t.muted)
     }
 }

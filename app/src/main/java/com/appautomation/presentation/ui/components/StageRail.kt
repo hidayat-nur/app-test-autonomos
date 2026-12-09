@@ -53,7 +53,7 @@ fun StageHeader(
     val dot = when {
         active -> t.cta
         complete -> t.ok
-        else -> t.border
+        else -> t.line
     }
     Row(
         modifier = modifier
@@ -72,7 +72,7 @@ fun StageHeader(
                 .background(dot, CircleShape)
         )
         Spacer(Modifier.width(AppSpace.md))
-        Text(title, style = MaterialTheme.typography.titleLarge, color = t.ink, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, color = t.ink, modifier = Modifier.weight(1f))
         if (total > 0) {
             val summary = buildString {
                 append("$done/$total selesai")

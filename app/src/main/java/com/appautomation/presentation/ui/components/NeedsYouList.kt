@@ -49,24 +49,18 @@ fun NeedsYouList(
     modifier: Modifier = Modifier
 ) {
     val t = AppTheme.tokens
-    val shape = RoundedCornerShape(AppRadius.card)
     var showAll by rememberSaveable { mutableStateOf(false) }
     val visible = if (showAll) items else items.take(COLLAPSED_ROWS)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(t.surface, shape)
-            .border(1.dp, t.border, shape)
-            .padding(vertical = AppSpace.sm)
-    ) {
+    // No card on the night surface: a section with hairlines, like the summary rows above it.
+    Column(modifier.fillMaxWidth().padding(vertical = AppSpace.sm)) {
         Text(
             "Yang perlu kamu",
             style = MaterialTheme.typography.titleMedium,
             color = t.ink,
-            modifier = Modifier.padding(horizontal = AppSpace.lg, vertical = AppSpace.sm).semantics { heading() }
+            modifier = Modifier.padding(vertical = AppSpace.sm).semantics { heading() }
         )
         visible.forEachIndexed { i, item ->
-            if (i > 0) Divider(color = t.border, modifier = Modifier.padding(start = AppSpace.lg))
+            if (i > 0) Divider(color = t.line)
             NeedsYouRow(item, stripOf(item.group), onOpen = { onOpen(item) })
         }
         if (items.size > COLLAPSED_ROWS) {
@@ -76,8 +70,8 @@ fun NeedsYouList(
             ) { Text(if (showAll) "Tampilkan lebih sedikit" else "Tampilkan ${items.size - COLLAPSED_ROWS} lainnya") }
         }
         if (testsFailed > 0) {
-            if (visible.isNotEmpty()) Divider(color = t.border, modifier = Modifier.padding(start = AppSpace.lg))
-            Row(Modifier.padding(horizontal = AppSpace.lg, vertical = AppSpace.md), verticalAlignment = Alignment.CenterVertically) {
+            if (visible.isNotEmpty()) Divider(color = t.line)
+            Row(Modifier.padding(vertical = AppSpace.md), verticalAlignment = Alignment.CenterVertically) {
                 Strip(t.warn)
                 Spacer(Modifier.width(AppSpace.md))
                 Text(
@@ -93,7 +87,7 @@ fun NeedsYouList(
 private fun NeedsYouRow(item: NeedsYouItem, strip: Color, onOpen: () -> Unit) {
     val t = AppTheme.tokens
     Row(
-        Modifier.fillMaxWidth().padding(start = AppSpace.lg, end = AppSpace.sm, top = AppSpace.sm, bottom = AppSpace.sm),
+        Modifier.fillMaxWidth().padding(top = AppSpace.sm, bottom = AppSpace.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Strip(strip)
