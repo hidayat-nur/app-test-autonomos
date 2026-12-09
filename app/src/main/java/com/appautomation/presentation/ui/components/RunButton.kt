@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.appautomation.presentation.ui.theme.AppRadius
 import com.appautomation.presentation.ui.theme.AppSpace
 import com.appautomation.presentation.ui.theme.AppTheme
+import com.appautomation.presentation.ui.theme.ButtonShape
 
 /** The one big amber push button (64dp). Title + a small line underneath ("12 task · 3 tahap"). */
 @Composable
@@ -39,7 +40,7 @@ fun RunButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(AppRadius.card),
+        shape = ButtonShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = t.cta,
             contentColor = t.onCta,

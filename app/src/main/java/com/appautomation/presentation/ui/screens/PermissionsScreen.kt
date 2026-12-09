@@ -1,6 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
 import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.theme.ctaButtonColors
 import com.appautomation.presentation.ui.components.night.SecondaryButton
 import com.appautomation.data.repository.TesterIdentityStore
 import com.appautomation.domain.daily.TesterIdentity
@@ -84,7 +85,7 @@ fun PermissionsScreen(
                 },
                 title = {
                     Column {
-                        Text(if (isSettings) "Pengaturan HP" else "Izin", style = MaterialTheme.typography.headlineSmall)
+                        Text(if (isSettings) "Pengaturan HP" else "Izin", style = MaterialTheme.typography.titleLarge)
                         Text(
                             if (isSettings) "Berlaku untuk HP ini saja" else "Sekali di tiap HP tester",
                             style = MaterialTheme.typography.bodyMedium,
@@ -197,7 +198,7 @@ fun PermissionsScreen(
 
             if (allGranted) {
                 if (!isSettings) Button(
-                    shape = ButtonShape,
+                    shape = ButtonShape, colors = ctaButtonColors(),
                     onClick = onPermissionsGranted,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
@@ -315,7 +316,7 @@ fun PermissionCard(
             if (!isGranted) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
-                    shape = ButtonShape,
+                    shape = ButtonShape, colors = ctaButtonColors(),
                     onClick = onClick,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -429,7 +430,7 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
             title = { Text("Pasang $count app?") },
             text = { Text("App dari daftar web dipasang satu per satu lewat Play Store (gabung tes dulu bila perlu). Butuh kuota dan ruang penyimpanan. HP jangan disentuh selama berjalan.") },
             confirmButton = {
-                Button(shape = ButtonShape, onClick = {
+                Button(shape = ButtonShape, colors = ctaButtonColors(), onClick = {
                     confirm = false
                     scope.launch {
                         when (val r = viewModel.installMissing()) {

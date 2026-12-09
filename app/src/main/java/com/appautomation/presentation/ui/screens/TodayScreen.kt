@@ -1,6 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
 import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.theme.ctaButtonColors
 import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.content.Intent
 import android.widget.Toast
@@ -409,7 +410,7 @@ private fun TaskRow(
         // While a run is going the phone must not be touched: cards show status only (owner, 6 Des).
         actions = if (state.runActive || state.otherRunActive) null else ({
             if ((status == RunStatus.FAILED || status == RunStatus.NEEDS_MANUAL) && state.permissionsOk) {
-                Button(shape = ButtonShape, onClick = onRetry) { Text("Coba lagi") }
+                Button(shape = ButtonShape, colors = ctaButtonColors(), onClick = onRetry) { Text("Coba lagi") }
             }
             when (stage) {
                 Stage.UNINSTALL -> if (installed) SecondaryButton(onClick = {

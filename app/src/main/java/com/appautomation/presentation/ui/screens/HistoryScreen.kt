@@ -59,7 +59,7 @@ fun HistoryScreen(viewModel: HistoryViewModel = hiltViewModel()) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
                 title = {
                     Column {
-                        Text("Riwayat", style = MaterialTheme.typography.headlineSmall)
+                        Text("Riwayat", style = MaterialTheme.typography.titleLarge)
                         Text("14 hari terakhir di HP ini", style = MaterialTheme.typography.bodyMedium, color = t.muted)
                     }
                 }

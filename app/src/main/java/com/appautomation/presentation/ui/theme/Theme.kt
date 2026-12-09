@@ -2,6 +2,7 @@ package com.appautomation.presentation.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -48,6 +49,13 @@ fun AppAutomationTheme(content: @Composable () -> Unit) {
 
 /** One button shape everywhere (spec rombak §7): 12 dp corners, never a pill. */
 val ButtonShape = RoundedCornerShape(12.dp)
+
+/** The main "press this" button (amber, spec rombak §4): Lanjut, Buka pengaturan, Simpan, Coba lagi. */
+@Composable
+fun ctaButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = AppTheme.tokens.cta, contentColor = AppTheme.tokens.onCta,
+    disabledContainerColor = AppTheme.tokens.surfaceAlt, disabledContentColor = AppTheme.tokens.muted
+)
 
 /** Shorthand: `AppTheme.tokens.cta` inside composables. */
 object AppTheme {

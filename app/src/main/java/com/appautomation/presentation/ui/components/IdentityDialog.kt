@@ -1,6 +1,7 @@
 package com.appautomation.presentation.ui.components
 
 import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.theme.ctaButtonColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +79,7 @@ fun IdentityDialog(initialName: String?, initialEmail: String?, onSave: (name: S
             }
         },
         confirmButton = {
-            Button(shape = ButtonShape, onClick = { onSave(name, email) }, enabled = ok, modifier = Modifier.height(48.dp)) { Text("Simpan") }
+            Button(shape = ButtonShape, colors = ctaButtonColors(), onClick = { onSave(name, email) }, enabled = ok, modifier = Modifier.height(48.dp)) { Text("Simpan") }
         }
     )
 }

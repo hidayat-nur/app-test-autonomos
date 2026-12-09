@@ -95,7 +95,7 @@ fun ManualScreen(onNavigateToRun: () -> Unit, viewModel: ManualViewModel = hiltV
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
                 title = {
                     Column {
-                        Text("Manual", style = MaterialTheme.typography.headlineSmall)
+                        Text("Manual", style = MaterialTheme.typography.titleLarge)
                         Text("Untuk sesekali: tes 1 app tertentu", style = MaterialTheme.typography.bodyMedium, color = t.muted)
                     }
                 }
