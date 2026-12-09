@@ -97,7 +97,7 @@ object DayRingModel {
                 now = if (daily.isActive) dailyNow(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() }?.let { "Test · $it" }, pauseReason = reason,
                 stage = if (daily.isActive) daily.current?.stage?.label() else "Test semua",
                 app = if (daily.isActive) dailyApp(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() },
-                count = if (daily.isActive) stageCount(today, daily) else null
+                count = if (daily.isActive) stageCount(today, daily, dailyStatus) else null
             )
         }
         if (day.isActive || daily.isActive || testRunning != null) {
@@ -132,7 +132,7 @@ object DayRingModel {
                 },
                 count = when {
                     testRunning != null -> (testRunning.completedCount + 1).coerceAtMost(testRunning.totalCount) to testRunning.totalCount
-                    daily.isActive -> stageCount(today, daily)
+                    daily.isActive -> stageCount(today, daily, dailyStatus)
                     else -> null
                 }
             )
@@ -145,7 +145,7 @@ object DayRingModel {
             )
             DayRunCoordinator.Phase.STOPPED, DayRunCoordinator.Phase.ERROR -> return DayRingUi(
                 DayRingUi.Mode.ENDED, 0f, if (day.phase == DayRunCoordinator.Phase.STOPPED) "Dihentikan" else "Terhenti",
-                day.message ?: "Ketuk untuk mulai lagi", "Ketuk untuk tutup", stages, problems
+                day.message ?: "Tutup, lalu tekan MULAI lagi", "Ketuk untuk tutup", stages, problems
             )
             else -> Unit
         }
@@ -177,15 +177,33 @@ object DayRingModel {
     private fun dailyApp(daily: DailyRunState): String? = daily.current?.task?.let { it.appName.ifBlank { it.packageName } }
 
     /**
-     * "4/12" across the whole stage, not just tonight's plan: tasks of the stage handled on earlier nights
-     * count as already passed, so the number matches the stage row below it.
+     * "4/12" across the whole stage = the stage row's DONE count + 1 (the item being worked on), so the big
+     * number is always exactly one ahead of the row below it — also on a retry of a failed task (review).
      */
-    private fun stageCount(today: TodayUiState, daily: DailyRunState): Pair<Int, Int>? {
+    private fun stageCount(today: TodayUiState, daily: DailyRunState, status: (String, RunStatus) -> RunStatus): Pair<Int, Int>? {
         val stage = daily.current?.stage ?: return null
-        val left = daily.items.drop(daily.index).count { it.stage == stage }
-        val total = today.tasksOf(stage).size.takeIf { it >= left } ?: daily.items.count { it.stage == stage }
-        return (total - left + 1).coerceIn(1, total.coerceAtLeast(1)) to total
+        val tasks = today.tasksOf(stage)
+        if (tasks.isEmpty()) {
+            val planned = daily.items.filter { it.stage == stage }
+            return (planned.indexOf(daily.current) + 1).coerceIn(1, planned.size.coerceAtLeast(1)) to planned.size
+        }
+        val done = tasks.count { status(it.id, today.status(it)) == RunStatus.DONE }
+        return (done + 1).coerceAtMost(tasks.size) to tasks.size
     }
+
+    /** Progres screen: one shift-board row per stage of this run (handled/total, running amber, problems orange). */
+    fun runStageRows(state: DailyRunState, finished: Boolean): List<DayRingUi.StageRow> =
+        state.items.map { it.stage }.distinct().map { stage ->
+            val statuses = state.items.filter { it.stage == stage }.distinctBy { it.task.id }.map { state.results[it.task.id]?.status ?: RunStatus.PENDING }
+            val handled = statuses.count { it != RunStatus.PENDING && it != RunStatus.RUNNING }
+            val problems = statuses.any { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL }
+            val st = when {
+                !finished && stage == state.stage -> DayProgress.StageState.RUNNING
+                handled == statuses.size -> if (problems) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
+                else -> DayProgress.StageState.PENDING
+            }
+            DayRingUi.StageRow(stage.label(), "${statuses.count { it == RunStatus.DONE }}/${statuses.size}", st, handled.toFloat() / statuses.size)
+        }
 
     private fun running(
         day: DayRunCoordinator.State, daily: DailyRunState, testRunning: AutomationManager.AutomationState.Running?,

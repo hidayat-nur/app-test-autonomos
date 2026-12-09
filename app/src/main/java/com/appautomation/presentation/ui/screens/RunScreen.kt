@@ -1,11 +1,10 @@
 package com.appautomation.presentation.ui.screens
 
-import com.appautomation.domain.daily.DayProgress
 import com.appautomation.presentation.ui.components.night.BigCount
 import com.appautomation.presentation.ui.components.night.BigWord
 import com.appautomation.presentation.ui.components.night.StageSegments
 import com.appautomation.presentation.ui.components.night.SummaryRows
-import com.appautomation.presentation.viewmodel.DayRingUi
+import com.appautomation.presentation.viewmodel.DayRingModel
 import androidx.compose.ui.graphics.StrokeCap
 import com.appautomation.presentation.ui.theme.ButtonShape
 import com.appautomation.presentation.ui.components.night.SecondaryButton
@@ -62,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appautomation.domain.daily.RunStatus
@@ -207,11 +207,12 @@ internal fun DailyRunContent(
                         }
                         Text(
                             label,
-                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = MaterialTheme.typography.labelLarge.letterSpacing * 12),
+                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.2.sp),
                             color = if (paused) t.warn else t.cta
                         )
-                        BigCount(p.finished, p.total, Modifier.padding(top = AppSpace.xs))
-                        Text("task selesai · ${p.percent}%", style = MaterialTheme.typography.labelLarge, color = t.muted)
+                        // Same +1 rule as Hari ini: the number is the task being worked on, never "0/N" while busy.
+                        BigCount((p.finished + 1).coerceAtMost(p.total), p.total, Modifier.padding(top = AppSpace.xs))
+                        Text("task · ${p.finished} selesai · ${p.percent}%", style = MaterialTheme.typography.labelLarge, color = t.muted)
                         val current = state.current?.task
                         if (current != null) {
                             Text(current.appName.ifBlank { current.packageName }, style = MaterialTheme.typography.titleLarge, color = t.ink, modifier = Modifier.padding(top = AppSpace.md))
@@ -229,7 +230,7 @@ internal fun DailyRunContent(
                     if (state.phase == DailyRunState.Phase.ERROR && state.errorMessage != null) {
                         Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = t.danger, modifier = Modifier.padding(top = AppSpace.xs))
                     }
-                    val rows = stageRows(state, finished)
+                    val rows = DayRingModel.runStageRows(state, finished)
                     StageSegments(rows, Modifier.padding(top = AppSpace.xl))
                     SummaryRows(rows, Modifier.padding(top = AppSpace.sm))
                 }
@@ -278,20 +279,6 @@ internal fun DailyRunContent(
         }
     }
 }
-
-/** One shift-board row per stage of this run: handled/total, running stage amber, problems orange. */
-private fun stageRows(state: DailyRunState, finished: Boolean): List<DayRingUi.StageRow> =
-    state.items.map { it.stage }.distinct().map { stage ->
-        val statuses = state.items.filter { it.stage == stage }.distinctBy { it.task.id }.map { state.results[it.task.id]?.status ?: RunStatus.PENDING }
-        val handled = statuses.count { it != RunStatus.PENDING && it != RunStatus.RUNNING }
-        val problems = statuses.any { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL }
-        val st = when {
-            !finished && stage == state.stage -> DayProgress.StageState.RUNNING
-            handled == statuses.size -> if (problems) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
-            else -> DayProgress.StageState.PENDING
-        }
-        DayRingUi.StageRow(stage.label(), "${statuses.count { it == RunStatus.DONE }}/${statuses.size}", st, handled.toFloat() / statuses.size)
-    }
 
 // ---------------------------------------------------------------------------------------------
 // Legacy Test / Rating batch states (previously MonitoringScreen), restyled with the tokens.

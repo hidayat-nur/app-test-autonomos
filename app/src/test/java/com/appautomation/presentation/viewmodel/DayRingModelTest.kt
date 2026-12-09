@@ -153,12 +153,13 @@ class DayRingModelTest {
         val t = TodayUiState(loading = false, tasks = more, effective = more.associate { it.id to TaskProgress(if (it.id == "del" || it.id == "ins") RunStatus.DONE else RunStatus.PENDING) })
         // "ins" was installed on an earlier night: tonight's plan holds only ins2, ins3 and rate.
         val items = listOf(PlannedItem(more.first { it.id == "ins2" }, Stage.INSTALL), PlannedItem(more.first { it.id == "ins3" }, Stage.INSTALL), PlannedItem(more.first { it.id == "rate" }, Stage.RATE))
-        val daily = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 1)
+        val daily = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 1, results = mapOf("ins2" to TaskProgress(RunStatus.DONE)))
         val ui = DayRingModel.build(t, DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3), daily, AutomationManager.AutomationState.Idle, 0, minute)
         assertEquals("Install baru", ui.stage)
         assertEquals("ins3", ui.app)
-        assertEquals(3 to 3, ui.count)   // third of the stage's three installs
-        assertEquals(1f / 3f, ui.stages.first { it.label == "Install baru" }.fraction, 0.001f)
+        assertEquals(3 to 3, ui.count)   // two installs done (one on an earlier night) + the one being worked on
+        assertEquals("2/3", ui.stages.first { it.label == "Install baru" }.detail)
+        assertEquals(2f / 3f, ui.stages.first { it.label == "Install baru" }.fraction, 0.001f)
         assertEquals(1f, ui.stages.first { it.label == "Hapus" }.fraction, 0.001f)
     }
 
@@ -181,5 +182,39 @@ class DayRingModelTest {
         assertEquals(null, idle.stage)
         assertEquals(null, idle.count)
         assertEquals(0f, idle.stages.first().fraction, 0.001f)
+    }
+
+    // Review: a retry of one failed install read "12/12" above a row saying "11/12" — big number = DONE + 1.
+    @Test fun `big count stays one ahead of the stage row when a failed task is retried`() {
+        val two = listOf(task("a", TaskType.TEST_APP), task("b", TaskType.TEST_APP))
+        val t = TodayUiState(loading = false, tasks = two, effective = mapOf("a" to TaskProgress(RunStatus.DONE), "b" to TaskProgress(RunStatus.FAILED)))
+        val daily = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = listOf(PlannedItem(two[1], Stage.INSTALL)), index = 0)
+        val ui = DayRingModel.build(t, DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 1), daily, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals(2 to 2, ui.count)
+        assertEquals("1/2", ui.stages.single { it.label == "Install baru" }.detail)
+    }
+
+    @Test fun `test count with an empty queue and on the last app`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, testTotal = 3, testDurationMs = minute)
+        val last = AutomationManager.AutomationState.Running(AppTask("p.x", "X", minute), 0, 0, emptyList(), completedCount = 3, totalCount = 3)
+        assertEquals(3 to 3, DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), last, 0, minute).count)
+        val empty = AutomationManager.AutomationState.Running(AppTask("p.x", "X", minute), 0, 0, emptyList(), completedCount = 0, totalCount = 0)
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), empty, 0, minute)
+        assertEquals(0 to 0, ui.count)
+        assertEquals(0f, ui.stages.last().fraction, 0.001f)
+    }
+
+    @Test fun `progres stage rows mark the running stage, problems and handled share`() {
+        val items = listOf(PlannedItem(tasks[0], Stage.UNINSTALL), PlannedItem(tasks[1], Stage.INSTALL), PlannedItem(tasks[2], Stage.RATE))
+        val running = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 1, results = mapOf("del" to TaskProgress(RunStatus.DONE)))
+        val rows = DayRingModel.runStageRows(running, finished = false)
+        assertEquals(listOf(DayProgress.StageState.DONE, DayProgress.StageState.RUNNING, DayProgress.StageState.PENDING), rows.map { it.state })
+        assertEquals(listOf(1f, 0f, 0f), rows.map { it.fraction })
+
+        val done = running.copy(phase = DailyRunState.Phase.COMPLETED, results = mapOf("del" to TaskProgress(RunStatus.DONE), "ins" to TaskProgress(RunStatus.FAILED), "rate" to TaskProgress(RunStatus.DONE)))
+        val end = DayRingModel.runStageRows(done, finished = true)
+        assertEquals(DayProgress.StageState.DONE_WITH_PROBLEMS, end[1].state)
+        assertEquals("0/1", end[1].detail)
+        assertEquals(1f, end[1].fraction)
     }
 }
