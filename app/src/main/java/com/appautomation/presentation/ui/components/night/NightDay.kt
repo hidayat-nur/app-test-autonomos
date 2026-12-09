@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.appautomation.presentation.ui.theme.AppRadius
 import com.appautomation.presentation.ui.theme.AppSpace
 import com.appautomation.presentation.ui.theme.AppTheme
@@ -92,8 +93,10 @@ fun NightDay(
     }
 
     // One tap starts the day: ignore taps until the mode has left IDLE (the orb fades for ~200 ms first).
+    // If the start is refused (toast "Tidak ada yang tersisa", "Masih ada proses"), the orb unlocks again.
     var starting by remember { mutableStateOf(false) }
     LaunchedEffect(ui.mode) { if (ui.mode != Mode.IDLE) starting = false }
+    LaunchedEffect(starting) { if (starting) { delay(2000); starting = false } }
 
     Column(modifier.fillMaxWidth().padding(top = AppSpace.sm)) {
         // Keyed by hero, carrying its own ui: the leaving orb keeps "MULAI" (it read "30%" before).
