@@ -65,6 +65,7 @@ import com.appautomation.domain.daily.Stage
 import com.appautomation.domain.daily.StageSummary
 import com.appautomation.domain.daily.StageToggles
 import com.appautomation.presentation.ui.components.CredentialSheet
+import com.appautomation.presentation.ui.components.IdentityDialog
 import com.appautomation.presentation.ui.components.DayRing
 import com.appautomation.presentation.ui.components.EmptyState
 import com.appautomation.presentation.ui.components.ErrorState
@@ -119,6 +120,7 @@ fun TodayScreen(
 
     val ring by viewModel.ring.collectAsStateWithLifecycle()
     val charging by viewModel.charging.collectAsStateWithLifecycle()
+    val identity by viewModel.identity.collectAsStateWithLifecycle()
     fun handleDayStart(result: com.appautomation.service.DayRunCoordinator.StartResult) {
         when (result) {
             com.appautomation.service.DayRunCoordinator.StartResult.Started ->
@@ -150,7 +152,7 @@ fun TodayScreen(
                     Column {
                         Text(
                             when {
-                                state.isToday -> "Hari ini"
+                                state.isToday -> identity?.name?.let { "Hai, $it" } ?: "Hari ini"
                                 state.date == DateKeys.shift(DateKeys.today(), -1) -> "Kemarin"
                                 state.date == DateKeys.shift(DateKeys.today(), 1) -> "Besok"
                                 else -> "Task"
@@ -280,6 +282,13 @@ fun TodayScreen(
                 }
             }
         }
+    }
+
+    // Asked before the first MULAI; never over a run that is already going (that phone must not be touched).
+    val id = identity
+    val busy = state.runActive || state.otherRunActive || ring.mode == DayRingUi.Mode.RUNNING || ring.mode == DayRingUi.Mode.PAUSED
+    if (id != null && !id.complete && !busy) {
+        IdentityDialog(initialName = id.name, initialEmail = id.email, onSave = { n, e -> viewModel.saveIdentity(n, e) })
     }
 
     if (showStartSheet) {

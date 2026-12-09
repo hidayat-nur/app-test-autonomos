@@ -84,8 +84,15 @@ class TodayViewModel @Inject constructor(
     private val dailyRunManager: DailyRunManager,
     private val automationManager: AutomationManager,
     private val dayRun: com.appautomation.service.DayRunCoordinator,
-    private val testPlanner: com.appautomation.service.TestAllPlanner
+    private val testPlanner: com.appautomation.service.TestAllPlanner,
+    private val identities: com.appautomation.data.repository.TesterIdentityStore
 ) : ViewModel() {
+
+    /** Who holds this phone; null until read, so the first-start dialog never flashes for a tester already known. */
+    val identity: StateFlow<com.appautomation.data.repository.TesterIdentityStore.Identity?> =
+        identities.identity.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun saveIdentity(name: String, email: String) = viewModelScope.launch(Dispatchers.IO) { identities.save(name, email) }
 
     /** Installed web apps not tested today (null = not known yet). */
     private val testLeft = MutableStateFlow<Int?>(null)
