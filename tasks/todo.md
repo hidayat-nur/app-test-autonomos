@@ -22,11 +22,14 @@ Commit per task. Emulator saja (A71 jangan), tanpa key event. Push hanya di T11.
 - [x] **T5 Verifikasi CP1** — screenshot emulator 360/411dp × font 1.0/1.3 (IDLE, BERJALAN via wifi mati, SELESAI bila
   bisa), dilihat sendiri; APK debug `dist/AppAutomation-v1.13.0-cp1.apk` untuk dicoba owner.
   - **CHECKPOINT 1 — STOP, owner mencoba di HP tim.**
-- [ ] **T6 Nav bawah + chrome** — item aktif garis amber di atas ikon (bukan pil), tombol sekunder lewat theme.
-- [ ] **T7 Progres (RunScreen)** — angka besar + segmen + baris ringkasan + Jeda/Hentikan.
-- [ ] **T8 Manual + App gagal** — baris task tanpa kartu, strip status 3dp.
-- [ ] **T9 Riwayat + Pengaturan HP + dialog identitas + sheet** — dikulit ulang, isi tetap.
-- [ ] **T10 Uji tukar buta** (house-ui §2e D, ≥3 penguji per versi) + perbaikan temuan jelas.
+- [x] **T6 Nav bawah + chrome** — item aktif garis amber di atas ikon (bukan pil), tombol sekunder lewat theme.
+- [x] **T7 Progres (RunScreen)** — angka besar + segmen + baris ringkasan + Jeda/Hentikan.
+- [x] **T8 Manual + App gagal** — baris task tanpa kartu, strip status 3dp.
+- [x] **T9 Riwayat + Pengaturan HP + dialog identitas + sheet** — dikulit ulang, isi tetap.
+- [ ] **T10 Uji tukar buta** — DILEWATI 9 Des: owner minta rampung sekaligus (tester menunggu); CP1/CP2 juga dilewati. Jalankan setelah owner menilai di HP bila mau.
+  Asal: (house-ui §2e D, ≥3 penguji per versi) + perbaikan temuan jelas.
   - **CHECKPOINT 2 — owner.**
-- [ ] **T11 Review 5 sumbu + rilis** — v1.13.0 (versionCode 16), `dist/AppAutomation-v1.13.0.apk`, grep hex/fontSize = 0,
+- [x] **T11 Review 5 sumbu + rilis** — v1.13.0 (versionCode 16), `dist/AppAutomation-v1.13.0.apk`, grep hex/fontSize = 0,
   registri identitas diperbarui, handoff memori.
+
+Review 5 sumbu (agent code-reviewer): APPROVE; temuan 1–8, 10–14 diperbaiki (ea591a9, 494c53a, 16ebbc1, 3d94040). Sisa: #9 label MULAI di font ≥1.5×, getar SELESAI berulang saat buka ulang (lama).
