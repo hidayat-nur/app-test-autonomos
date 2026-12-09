@@ -1,6 +1,8 @@
 package com.appautomation.presentation.ui.components.night
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -35,7 +37,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +52,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.appautomation.presentation.ui.theme.AppRadius
 import com.appautomation.presentation.ui.theme.AppSpace
 import com.appautomation.presentation.ui.theme.AppTheme
@@ -59,6 +65,7 @@ import com.appautomation.presentation.viewmodel.DayRingUi.Mode
  * gives way to the production counter — stage, big "4/12", app, stage segments, shift-board rows.
  * Replaces the old DayRing; same callbacks, so TodayScreen's wiring did not change.
  */
+@OptIn(ExperimentalAnimationApi::class)   // transition.targetState: the leaving orb stops taking taps
 @Composable
 fun NightDay(
     ui: DayRingUi,
@@ -84,24 +91,29 @@ fun NightDay(
         }
     }
 
-    // The leaving hero must keep its own data: the orb fading out read "30%" (the running ui) without this.
-    val lastByHero = remember { mutableMapOf<Hero, DayRingUi>() }
-    lastByHero[heroOf(ui.mode)] = ui
+    // One tap starts the day: ignore taps until the mode has left IDLE (the orb fades for ~200 ms first).
+    var starting by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.mode) { if (ui.mode != Mode.IDLE) starting = false }
 
     Column(modifier.fillMaxWidth().padding(top = AppSpace.sm)) {
+        // Keyed by hero, carrying its own ui: the leaving orb keeps "MULAI" (it read "30%" before).
         AnimatedContent(
-            targetState = heroOf(ui.mode),
+            targetState = ui,
+            contentKey = { heroOf(it.mode) },
             transitionSpec = {
                 if (reduceMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 else (fadeIn(tween(250, delayMillis = 120)) + slideInVertically(spring(dampingRatio = 0.85f, stiffness = 300f)) { it / 4 }) togetherWith
                     (fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 0.85f))
             },
             label = "hero"
-        ) { hero ->
-            val shown = lastByHero[hero] ?: ui
-            when (hero) {
+        ) { shown ->
+            when (heroOf(shown.mode)) {
                 Hero.ORB -> Box(Modifier.fillMaxWidth().padding(vertical = AppSpace.lg), contentAlignment = Alignment.Center) {
-                    StartOrb(label = shown.title, caption = shown.footnote, onClick = onStart)
+                    StartOrb(
+                        label = shown.title, caption = shown.footnote,
+                        enabled = !starting && transition.targetState == EnterExitState.Visible,
+                        onClick = { starting = true; onStart() }
+                    )
                 }
                 Hero.COUNT -> CountHero(shown)
                 Hero.WORD -> WordHero(shown, Modifier.graphicsLayer { scaleX = pulse.value; scaleY = pulse.value })
@@ -175,7 +187,7 @@ private fun CountHero(ui: DayRingUi) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 listOfNotNull(if (paused) "DIJEDA" else null, (ui.stage ?: "Menyiapkan").uppercase()).joinToString(" · "),
-                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = MaterialTheme.typography.labelLarge.letterSpacing * 12),
+                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.2.sp),
                 color = if (paused) t.warn else t.cta,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )

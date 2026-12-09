@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,7 +49,7 @@ import com.appautomation.presentation.viewmodel.DayRingUi
 fun SummaryRows(stages: List<DayRingUi.StageRow>, modifier: Modifier = Modifier) {
     val t = AppTheme.tokens
     Column(modifier.fillMaxWidth()) {
-        stages.forEachIndexed { i, row ->
+        stages.forEachIndexed { i, row -> key(row.label) {
             if (i > 0) Divider(color = t.line, thickness = 1.dp)
             val color = when (row.state) {
                 StageState.RUNNING -> t.cta
@@ -81,7 +82,7 @@ fun SummaryRows(stages: List<DayRingUi.StageRow>, modifier: Modifier = Modifier)
                     color = color, fontWeight = FontWeight.Normal, textAlign = TextAlign.End, modifier = Modifier.weight(1f)
                 )
             }
-        }
+        } }
     }
 }
 

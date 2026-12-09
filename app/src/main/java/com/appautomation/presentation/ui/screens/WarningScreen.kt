@@ -117,44 +117,44 @@ private fun WarningAppCard(app: WarningFlags.WarningApp, installed: Boolean) {
     val context = LocalContext.current
     // A shift-board row like TaskCard: no card, warn strip, hairline below.
     Column(Modifier.fillMaxWidth()) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (app.packageName.isNotBlank()) Modifier.clickable(onClickLabel = "Buka di Play Store") { UrlOpener.openPlayStore(context, app.packageName) }
-                else Modifier
-            )
-            .height(IntrinsicSize.Min)
-    ) {
-        Box(Modifier.padding(vertical = AppSpace.md).width(3.dp).fillMaxHeight().background(t.warn, RoundedCornerShape(2.dp)))
-        Column(Modifier.weight(1f).padding(start = AppSpace.md, top = AppSpace.md, bottom = AppSpace.md)) {
-            Text(app.appName, style = MaterialTheme.typography.titleMedium, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (app.packageName.isNotBlank()) {
-                Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = AppSpace.sm)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(AppRadius.control))
-                        .background(t.warnSoft)
-                        .padding(horizontal = AppSpace.sm, vertical = 4.dp)
-                ) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(AppSpace.xs))
-                    Text(app.note, style = MaterialTheme.typography.labelLarge, color = t.onWarnSoft)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (app.packageName.isNotBlank()) Modifier.clickable(onClickLabel = "Buka di Play Store") { UrlOpener.openPlayStore(context, app.packageName) }
+                    else Modifier
+                )
+                .height(IntrinsicSize.Min)
+        ) {
+            Box(Modifier.padding(vertical = AppSpace.md).width(3.dp).fillMaxHeight().background(t.warn, RoundedCornerShape(2.dp)))
+            Column(Modifier.weight(1f).padding(start = AppSpace.md, top = AppSpace.md, bottom = AppSpace.md)) {
+                Text(app.appName, style = MaterialTheme.typography.titleMedium, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (app.packageName.isNotBlank()) {
+                    Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.weight(1f))
-                if (installed) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = t.ok, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(AppSpace.xs))
-                    Text("Terpasang", style = MaterialTheme.typography.labelLarge, color = t.ok)
-                } else {
-                    Text("Belum terpasang", style = MaterialTheme.typography.labelLarge, color = t.muted)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = AppSpace.sm)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(AppRadius.control))
+                            .background(t.warnSoft)
+                            .padding(horizontal = AppSpace.sm, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = null, tint = t.onWarnSoft, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(AppSpace.xs))
+                        Text(app.note, style = MaterialTheme.typography.labelLarge, color = t.onWarnSoft)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (installed) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = t.ok, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(AppSpace.xs))
+                        Text("Terpasang", style = MaterialTheme.typography.labelLarge, color = t.ok)
+                    } else {
+                        Text("Belum terpasang", style = MaterialTheme.typography.labelLarge, color = t.muted)
+                    }
                 }
             }
         }
-    }
-    Divider(color = t.line, thickness = 1.dp)
+        Divider(color = t.line, thickness = 1.dp)
     }
 }

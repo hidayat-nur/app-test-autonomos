@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -47,8 +48,8 @@ fun BigCount(done: Int, total: Int, modifier: Modifier = Modifier) {
         val style = fitDisplayStyle(numerator + denominator, maxWidth)
         Row {
             numerator.forEachIndexed { i, ch ->
-                // Key by position from the right so "9 → 10" rolls the ones digit and adds the tens.
-                RollingDigit(ch, numerator.length - i, style, t.ink, reduceMotion)
+                // Keyed by position from the right so "9 → 10" rolls the ones digit and adds the tens.
+                key(numerator.length - i) { RollingDigit(ch, numerator.length - i, style, t.ink, reduceMotion) }
             }
             Text(denominator, style = style, color = t.inkDim, maxLines = 1)
         }
@@ -72,9 +73,11 @@ private fun fitDisplayStyle(text: String, maxWidth: Dp): TextStyle {
     val base = MaterialTheme.typography.displayLarge
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val unscaled: TextUnit = (base.fontSize.value / density.fontScale).sp
+    // dp → sp undoes the font scale (also the non-linear one of Android 14+).
+    val unscaled: TextUnit = with(density) { base.fontSize.value.dp.toSp() }
     val width = measurer.measure(text, base.copy(fontSize = unscaled)).size.width
-    val maxPx = with(density) { maxWidth.toPx() }
+    // Measured as one string, drawn digit by digit: keep 2% spare so the last digit never clips.
+    val maxPx = with(density) { maxWidth.toPx() } * 0.98f
     val fit = if (width > maxPx) maxPx / width else 1f
     return base.copy(fontSize = unscaled * fit, lineHeight = unscaled * fit)
 }

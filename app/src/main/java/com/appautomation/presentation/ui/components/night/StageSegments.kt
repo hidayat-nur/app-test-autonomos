@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -34,7 +35,7 @@ fun StageSegments(stages: List<DayRingUi.StageRow>, modifier: Modifier = Modifie
     val t = AppTheme.tokens
     val reduceMotion = rememberReduceMotion()
     Row(modifier.fillMaxWidth().height(6.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        stages.forEach { row ->
+        stages.forEach { row -> key(row.label) {
             val target = when (row.state) {
                 StageState.DONE, StageState.DONE_WITH_PROBLEMS -> 1f
                 StageState.RUNNING -> row.fraction.coerceIn(0.04f, 1f)   // a sliver of amber the moment it starts
@@ -51,7 +52,7 @@ fun StageSegments(stages: List<DayRingUi.StageRow>, modifier: Modifier = Modifie
                 drawRoundRect(t.line, cornerRadius = r)
                 if (fill > 0f) drawRoundRect(color, size = Size(size.width * fill, size.height), cornerRadius = r)
             }
-        }
+        } }
     }
 }
 

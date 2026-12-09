@@ -49,7 +49,9 @@ fun StartOrb(
     caption: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 208.dp
+    size: Dp = 208.dp,
+    /** False while the orb is leaving: a second tap during the fade must not start the day twice (review). */
+    enabled: Boolean = true
 ) {
     val t = AppTheme.tokens
     val haptic = LocalHapticFeedback.current
@@ -57,17 +59,16 @@ fun StartOrb(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "orb-press")
-    val glow = if (reduceMotion) 0.5f else {
-        val breathe = rememberInfiniteTransition(label = "orb-breathe")
-        breathe.animateFloat(0.25f, 0.75f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "orb-glow").value
-    }
+    // Kept as State and read only inside the Canvas: reading it here recomposed the orb every frame (review).
+    val glow = if (reduceMotion) null else rememberInfiniteTransition(label = "orb-breathe")
+        .animateFloat(0.25f, 0.75f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "orb-glow")
 
     Box(
         modifier
             .size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = "Mulai kerja hari ini") {
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = "Mulai kerja hari ini") {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             },
@@ -78,7 +79,7 @@ fun StartOrb(
             val ring = 3.dp.toPx()
             // Dark bezel with a thin breathing signal ring at its rim (a wide translucent band read as muddy olive).
             drawCircle(t.surfaceAlt, radius = r)
-            drawCircle(t.cta.copy(alpha = glow), radius = r - ring / 2, style = Stroke(ring))
+            drawCircle(t.cta.copy(alpha = glow?.value ?: 0.5f), radius = r - ring / 2, style = Stroke(ring))
             drawCircle(t.cta, radius = r - 14.dp.toPx())
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 36.dp)) {
