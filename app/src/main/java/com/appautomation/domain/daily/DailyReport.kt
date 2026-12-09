@@ -14,13 +14,19 @@ object DailyReport {
 
     fun docId(date: String, deviceId: String) = "${date}_$deviceId"
 
-    /** "Samsung SM-A155F · 7f2c": no setup on the phone, still tells phones apart (owner, 7 Des). */
-    fun phoneLabel(manufacturer: String, model: String, deviceId: String): String {
+    /**
+     * "Samsung SM-A155F · 7f2c": the label of a phone whose tester has not filled in [TesterIdentity] yet
+     * (owner, 7 Des), still telling phones apart.
+     */
+    fun phoneLabel(manufacturer: String, model: String, deviceId: String): String =
+        "${brandModel(manufacturer, model)} · ${deviceId.take(4)}"
+
+    /** "Samsung SM-A155F"; "HP" when the phone tells nothing. */
+    fun brandModel(manufacturer: String, model: String): String {
         val brand = manufacturer.trim().replaceFirstChar { it.uppercase() }
         // Drop a repeated brand only as a whole word: "Google Pixel 6a" → "Pixel 6a", but "LGM-V300K" stays.
         val m = model.trim().let { if (brand.isNotEmpty() && it.startsWith("$brand ", ignoreCase = true)) it.substring(brand.length).trim() else it }
-        val name = listOf(brand, m).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "HP" }
-        return "$name · ${deviceId.take(4)}"
+        return listOf(brand, m).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { "HP" }
     }
 
     private val EMAIL = Regex("""[^\s@()]+@[^\s@()]+""")
@@ -41,11 +47,13 @@ object DailyReport {
         now: Long,
         tasks: Map<String, Task>,
         tested: Set<String>,
-        stageMs: Map<String, Long>
+        stageMs: Map<String, Long>,
+        tester: String? = null
     ): Map<String, Any> = buildMap {
         put("date", date)
         put("device", deviceId)
         put("phone", phone)
+        tester?.let { put("tester", it) }
         put("appVersion", appVersion)
         put("updatedAt", now)
         put("tasks", tasks.mapValues { (_, t) ->

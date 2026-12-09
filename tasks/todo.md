@@ -3,7 +3,7 @@
 Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
 Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jangan).
 
-- [ ] **T1 — Domain identitas tester** · S
+- [x] **T1 — Domain identitas tester** · S
   - Acceptance: `TesterIdentity.clean` (rapikan spasi, ≤24, kosong=null), `validEmail`, `deviceName(settings, maker, model)`,
     `label(name, phone, email)` = "Linda · Galaxy A71 · border11" (tanpa `@`). `DailyReport.build` menerima `tester: String?`
     (field `tester` hanya bila ada).
