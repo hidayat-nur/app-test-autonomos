@@ -1,31 +1,31 @@
-# Plan: Langkah 0 — identitas tester + rilis v1.12.0
+# Plan: Rombak UI "Mode Malam" → v1.13.0
 
-Spec: `tasks/spec-langkah0.md`. Arsip sebelumnya: `archive-2026-12-{spec,plan,todo}-hemat-firestore.md` (H7 dibawa ke sini).
+Spec: `tasks/spec-rombak-malam.md` (D1 gelap saja · D2 tanpa upgrade Kotlin/Compose · D3 rilis langsung v1.13.0).
+Arsip sebelumnya: `archive-2026-12-{spec,plan,todo}-langkah0.md`.
 
-## Komponen & dependensi
+## Keputusan arsitektur
+- **Satu set token** (`NightTokens`). Light dihapus dari jalur pakai, `AppAutomationTheme` selalu gelap. Struktur
+  `AppTokens` tetap supaya semua layar lama langsung ikut gelap tanpa diubah satu per satu.
+- **Data tampilan dari `DayRingModel`** (sudah murni dan teruji). Hanya ditambah field yang dibutuhkan angka besar
+  (nama tahap, pembilang/penyebut, nama app, sisa waktu, fraksi per tahap). Service/pipeline tidak disentuh.
+- **Komponen khas di `components/night/`**: `StartOrb`, `BigCount`, `StageSegments`, `SummaryRows`. Animasi hanya
+  memakai API Compose BOM 2023.10 (`animateFloatAsState`, `AnimatedContent`, `spring`). Semua animasi dimatikan
+  bila "kurangi animasi" aktif.
+- `DayRing.kt` lama diganti `NightDay.kt`, lalu dihapus setelah tidak dipakai.
+
+## Urutan & dependensi
 ```
-TesterIdentity (domain murni) ──► DailyReport.build/phoneLabel ──► DailyReporter (label ikut berubah)
-        │
-        └──► TesterIdentityStore (nama) + RegisterProfileStore (email, sudah ada) + nama HP (Settings.Global)
-                 │
-                 ├──► Hari ini: dialog wajib + "Hai, <nama>"
-                 └──► Pengaturan HP: bagian "Identitas tester"
-Versi 1.12.0 ──► H7 (cek runtime, push) ──► APK ke owner
+T1 fondasi (token+tema+font) ──┬─ T3 komponen khas ─┐
+T2 DayRingModel field+test  ───┴────────────────────┴─ T4 Hari ini ─ T5 verifikasi ─▶ CHECKPOINT 1 (owner, HP)
+   ─ T6 nav+chrome ─ T7 Progres ─ T8 Manual+App gagal ─ T9 Riwayat+Pengaturan+dialog/sheet
+   ─ T10 uji tukar buta ─▶ CHECKPOINT 2 (owner) ─ T11 review + v1.13.0 + registri
 ```
-
-## Urutan & checkpoint
-1. **T1 domain** (label, rapikan, email) + test → dasar semua yang lain.
-2. **T2 data + pelapor**: store nama, nama HP, laporan memakai label terkini (berubah saat identitas diganti).
-3. **T3 Hari ini**: dialog wajib + judul sapaan.
-4. **T4 Pengaturan HP**: ubah identitas.
-   → **Checkpoint A**: test + lint hijau; screenshot emulator (dialog, Hai, Pengaturan) terang/gelap/font 1.3 di 360 dp.
-5. **T5 versi 1.12.0** + daftar cek `uji-hp.md`.
-6. **Review 5 sumbu** (agent) → perbaiki.
-7. **T6 H7 + rilis**: cek data/laporan/cron hemat, buka Master sekali, laporan emulator memuat `tester`, push (deploy), APK.
-   → **Checkpoint B owner**: APK + screenshot → owner bagikan ke tim.
 
 ## Risiko
-- Dialog wajib memblokir HP tim yang sedang dipakai → muncul hanya sebelum MULAI; dialog tidak tampil saat run aktif.
-- `Settings.Global.DEVICE_NAME` kosong/aneh di sebagian merek → cadangan "Merek Model"; dipangkas 24.
-- Email lengkap bocor ke Firestore → label hanya bagian sebelum `@`; test memastikan tidak ada `@` di dokumen.
-- Emulator memuat task asli ([[emulator-real-tasks]]) → jangan tekan MULAI; hanya buka layar & isi dialog.
+| Risiko | Dampak | Mitigasi |
+|---|---|---|
+| Menekan MULAI di emulator (task asli tim) | Sedang | Tanpa key event/tap buta; keadaan BERJALAN dibuat lewat wifi mati / `DEBUG_RUN_TASK` |
+| Angka 88sp + font 1.3 meluber di 360dp | Sedang | `BigCount` mengecil otomatis bila lebar tak cukup; screenshot 360dp × 1.3 wajib |
+| Kuning "sekarang" tertukar dengan kuning "perlu manual" | Sedang | warn → oranye `#FF9F43`; peta makna warna di spec §4 |
+| Layar lain jadi aneh setelah dipaksa gelap | Rendah | semua layar sudah punya token gelap; dicek di screenshot T1 |
+| Animasi patah-patah di HP murah | Sedang | animasi hanya `graphicsLayer`/alpha/offset, tanpa blur; owner menilai di HP tim saat CP1 |

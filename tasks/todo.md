@@ -1,48 +1,32 @@
-# Todo: Langkah 0 — lihat `tasks/plan.md`, `tasks/spec-langkah0.md`
+# Todo: Rombak UI Mode Malam — lihat `tasks/plan.md`, `tasks/spec-rombak-malam.md`
 
-Perintah: `./gradlew test` · `./gradlew lint` · `cd admin-web && npm test && npm run lint && npm run build`.
-Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jangan).
+Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradlew lintDebug`.
+Commit per task. Emulator saja (A71 jangan), tanpa key event. Push hanya di T11.
 
-- [x] **T1 — Domain identitas tester** · S
-  - Acceptance: `TesterIdentity.clean` (rapikan spasi, ≤24, kosong=null), `validEmail`, `deviceName(settings, maker, model)`,
-    `label(name, phone, email)` = "Linda · Galaxy A71 · border11" (tanpa `@`). `DailyReport.build` menerima `tester: String?`
-    (field `tester` hanya bila ada).
-  - Verify: `TesterIdentityTest`, `DailyReportTest`; `./gradlew test`.
-  - Files: `domain/daily/TesterIdentity.kt` (baru), `domain/daily/DailyReport.kt`, 2 test.
-
-- [x] **T2 — Store + pelapor** · S
-  - Acceptance: `TesterIdentityStore` (nama di prefs, `StateFlow`), `identity` = nama + email dari `RegisterProfileStore`
-    (lengkap bila keduanya ada); `DailyReporter` menulis label & `tester` terkini dan menulis ulang saat identitas berubah.
-  - Verify: `./gradlew test lint`.
-  - Files: `data/repository/TesterIdentityStore.kt` (baru), `data/repository/RegisterProfileStore.kt`, `service/DailyReporter.kt`.
-
-- [x] **T3 — Hari ini: dialog wajib + sapaan** · M
-  - Acceptance: identitas belum lengkap & run tidak aktif → dialog 2 isian (nama, email Google) tanpa Batal, Back tidak
-    menutup, Simpan aktif bila valid; judul hari ini "Hai, <nama>".
-  - Verify: emulator (tanpa menekan MULAI), screenshot.
-  - Files: `presentation/viewmodel/TodayViewModel.kt`, `presentation/ui/screens/TodayScreen.kt`, `components/IdentityDialog.kt` (baru).
-
-- [x] **T4 — Pengaturan HP: Identitas tester** · S
-  - Acceptance: bagian "Identitas tester" (nama + email + Simpan) menggantikan "Email akun Google tester (opsional)";
-    tanpa menyebut admin/laporan (owner 9 Des: layar tester netral).
-  - Verify: emulator, screenshot.
-  - Files: `presentation/viewmodel/SettingsViewModel.kt`, `presentation/ui/screens/PermissionsScreen.kt`.
-
-- [x] Checkpoint A: test + lint hijau; screenshot 360 dp terang/gelap/font 1.3.
-
-- [x] **T5 — v1.12.0 (versionCode 15)** · XS
-  - Files: `app/build.gradle.kts`, `tasks/uji-hp.md` (§Langkah 0).
-
-- [x] Review 5 sumbu (agent) + perbaikan: 1 kritis (email di kolom nama → dipotong sebelum @), 3 penting (dialog saat state belum terbaca, email lama prefill, `tester` selalu ditulis) + save @Synchronized.
-
-- [~] **T6 — H7 + rilis** · S — 9 Des 22.10: master_apps 1763 = 48+220+1494+1 = count(orderBy createdAt) ✅; daily_reports
-      hanya 1 dok uji emulator 7 Des → dihapus (belum ada HP tim yang melapor); cron 14.36 WIB buat 7 RATE + DELETE ✅;
-      admin 35 test + build hijau; push 97625d7 → Vercel Production Ready ✅; `dist/AppAutomation-v1.12.0.apk` (15/1.12.0)
-      terbuka di emulator. **Sisa:** owner buka Master sekali; laporan bernama dicek dari HP tim pertama yang update
-      (emulator tak bisa memicu laporan tanpa menyentuh task asli).
-  - Acceptance:
-    - count `master_apps` total vs per status cocok (kalau tidak, tanya owner).
-    - 1× GET `daily_reports`: bentuk benar, dok uji emulator lama dihapus; laporan emulator v1.12.0 memuat `tester`, tanpa `@`.
-    - log cron 14.00 hari ini sehat (kalau gagal kuota → `?dryRun=1` lalu sekali).
-    - Master dibuka sekali via `npm start` (profil bordercell): angka & daftar sama.
-    - push → Vercel Ready → `dist/AppAutomation-v1.12.0.apk` diserahkan ke owner.
+- [ ] **T1 Fondasi malam** — `NightTokens` (spec §4, warn oranye) + tema selalu gelap + Plex Sans Condensed Bold +
+  `displayLarge` 88 / `displayMedium` 32 condensed tnum. Kontras dihitung dan ditulis di komentar token.
+  - Terima: build hijau; semua layar lama tampil gelap tanpa teks tak terbaca (screenshot Hari ini + Pengaturan).
+  - File: `theme/Tokens.kt`, `theme/Theme.kt`, `theme/Typography.kt`, `res/font/*`.
+- [ ] **T2 DayRingModel untuk angka besar** — field `stageName`, `countDone/countTotal`, `appName`, `remaining`,
+  `StageRow.fraction`. Test unit diperluas.
+  - Terima: `DayRingModelTest` hijau termasuk kasus berjalan, dijeda, selesai, idle.
+  - File: `viewmodel/DayRingModel.kt`, `test/.../DayRingModelTest.kt`.
+- [ ] **T3 Komponen khas** — `StartOrb` (bulat amber + bezel, tekan = tenggelam + getar), `BigCount` (angka roll per
+  digit, mengecil otomatis), `StageSegments`, `SummaryRows`.
+  - Terima: build hijau; tiap komponen punya `@Preview`; reduced-motion dihormati.
+  - File: `components/night/*.kt`.
+- [ ] **T4 Hari ini** — `NightDay` menggantikan `DayRing` (LOADING/IDLE/RUNNING/PAUSED/DONE/ENDED/NOTHING_LEFT),
+  transisi bola → angka, kepala layar ("Hai, Linda" kecil + tanggal + ikon), tanggal lain tetap daftar.
+  - Terima: semua mode tampil sesuai spec §6; `DayRing.kt` dihapus; build + test hijau.
+  - File: `screens/TodayScreen.kt`, `components/night/NightDay.kt`, `components/DayRing.kt`.
+- [ ] **T5 Verifikasi CP1** — screenshot emulator 360/411dp × font 1.0/1.3 (IDLE, BERJALAN via wifi mati, SELESAI bila
+  bisa), dilihat sendiri; APK debug `dist/AppAutomation-v1.13.0-cp1.apk` untuk dicoba owner.
+  - **CHECKPOINT 1 — STOP, owner mencoba di HP tim.**
+- [ ] **T6 Nav bawah + chrome** — item aktif garis amber di atas ikon (bukan pil), tombol sekunder lewat theme.
+- [ ] **T7 Progres (RunScreen)** — angka besar + segmen + baris ringkasan + Jeda/Hentikan.
+- [ ] **T8 Manual + App gagal** — baris task tanpa kartu, strip status 3dp.
+- [ ] **T9 Riwayat + Pengaturan HP + dialog identitas + sheet** — dikulit ulang, isi tetap.
+- [ ] **T10 Uji tukar buta** (house-ui §2e D, ≥3 penguji per versi) + perbaikan temuan jelas.
+  - **CHECKPOINT 2 — owner.**
+- [ ] **T11 Review 5 sumbu + rilis** — v1.13.0 (versionCode 16), `dist/AppAutomation-v1.13.0.apk`, grep hex/fontSize = 0,
+  registri identitas diperbarui, handoff memori.
