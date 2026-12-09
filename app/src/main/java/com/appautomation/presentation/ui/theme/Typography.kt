@@ -18,6 +18,12 @@ val PlexSans = FontFamily(
     Font(R.font.ibm_plex_sans_semibold, FontWeight.Bold)
 )
 
+/**
+ * IBM Plex Sans Condensed Bold — same family, used ONLY for the big count and the big status word
+ * (spec rombak §5): reads from across the room, fits "12/12" on a 360 dp phone.
+ */
+val PlexCondensed = FontFamily(Font(R.font.ibm_plex_sans_condensed_bold, FontWeight.Bold))
+
 private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private fun style(size: Int, line: Int, weight: FontWeight, tracking: Float = 0f) = TextStyle(
@@ -30,11 +36,25 @@ private fun style(size: Int, line: Int, weight: FontWeight, tracking: Float = 0f
     platformStyle = PlatformTextStyle(includeFontPadding = false)
 )
 
+private fun condensed(size: Int, line: Int, tracking: Float) = TextStyle(
+    fontFamily = PlexCondensed,
+    fontWeight = FontWeight.Bold,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp,
+    fontFeatureSettings = "tnum",
+    lineHeightStyle = tight,
+    platformStyle = PlatformTextStyle(includeFontPadding = false)
+)
+
 /**
- * Scale (spec visual §2): display 36 · headline 28 · title 20/16 · body 16/14 · label 12.
+ * Scale (spec visual §2 + rombak §5): displayLarge 88 / displayMedium 32 condensed for the count and status word;
+ * display 36 · headline 28 · title 20/16 · body 16/14 · label 12.
  * Headings carry negative tracking; nothing below 12sp.
  */
 val AppTypography = Typography(
+    displayLarge = condensed(88, 88, -1.8f),
+    displayMedium = condensed(32, 36, 0.6f),
     displaySmall = style(36, 40, FontWeight.SemiBold, -0.8f),
     headlineMedium = style(28, 32, FontWeight.SemiBold, -0.5f),
     headlineSmall = style(24, 28, FontWeight.SemiBold, -0.4f),

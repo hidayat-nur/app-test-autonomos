@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.AppAutomation" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Always dark ("Mode Malam"); windowBackground = NightTokens.background so the launch has no white flash. -->
+    <style name="Theme.AppAutomation" parent="android:Theme.Material.NoActionBar">
         <!-- Edge-to-edge; Compose paints the bars' background via the theme surface. -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">#FFF4F6FA</item>
+        <item name="android:windowBackground">#FF0A0F17</item>
     </style>
 </resources>
