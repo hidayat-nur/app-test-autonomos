@@ -53,7 +53,8 @@ object DailyReport {
         put("date", date)
         put("device", deviceId)
         put("phone", phone)
-        tester?.let { put("tester", it) }
+        // Always written: fields are replaced whole, so a phone that lost its name must not keep the old one.
+        put("tester", tester.orEmpty())
         put("appVersion", appVersion)
         put("updatedAt", now)
         put("tasks", tasks.mapValues { (_, t) ->

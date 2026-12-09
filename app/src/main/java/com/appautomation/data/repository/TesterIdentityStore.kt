@@ -24,7 +24,8 @@ class TesterIdentityStore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val registerProfiles: RegisterProfileStore
 ) {
-    data class Identity(val name: String?, val email: String?, val phone: String) {
+    /** [storedEmail]: what is saved even if it fails the stricter check, so the dialog can prefill it. */
+    data class Identity(val name: String?, val email: String?, val phone: String, val storedEmail: String? = null) {
         val complete: Boolean get() = name != null && email != null
         /** "Linda · Galaxy A71 · border11", or null until both name and email are set. */
         val label: String? get() = if (name != null && email != null) TesterIdentity.label(name, phone, email) else null
@@ -37,10 +38,11 @@ class TesterIdentityStore @Inject constructor(
 
     /** Emits only after the stored values are read, so a first frame never mistakes "not read yet" for "not set". */
     val identity: Flow<Identity> = combine(name, registerProfiles.profile) { n, p ->
-        Identity(n, TesterIdentity.validEmail(p?.email), phone)
+        Identity(n, TesterIdentity.validEmail(p?.email), phone, p?.email)
     }.onStart { withContext(Dispatchers.IO) { load() } }
 
     /** False (nothing saved) when the name or email is not valid. */
+    @Synchronized
     fun save(rawName: String, rawEmail: String): Boolean {
         val n = TesterIdentity.clean(rawName) ?: return false
         val e = TesterIdentity.validEmail(rawEmail) ?: return false

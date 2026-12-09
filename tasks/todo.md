@@ -33,7 +33,7 @@ Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jan
 - [x] **T5 — v1.12.0 (versionCode 15)** · XS
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md` (§Langkah 0).
 
-- [ ] Review 5 sumbu (agent) + perbaikan.
+- [x] Review 5 sumbu (agent) + perbaikan: 1 kritis (email di kolom nama → dipotong sebelum @), 3 penting (dialog saat state belum terbaca, email lama prefill, `tester` selalu ditulis) + save @Synchronized.
 
 - [ ] **T6 — H7 + rilis** · S
   - Acceptance:

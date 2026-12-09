@@ -286,9 +286,11 @@ fun TodayScreen(
 
     // Asked before the first MULAI; never over a run that is already going (that phone must not be touched).
     val id = identity
-    val busy = state.runActive || state.otherRunActive || ring.mode == DayRingUi.Mode.RUNNING || ring.mode == DayRingUi.Mode.PAUSED
+    // LOADING counts as busy: before the run state is read, a run that is already going looks idle (review Langkah 0).
+    val busy = state.runActive || state.otherRunActive || ring.mode == DayRingUi.Mode.LOADING ||
+        ring.mode == DayRingUi.Mode.RUNNING || ring.mode == DayRingUi.Mode.PAUSED
     if (id != null && !id.complete && !busy) {
-        IdentityDialog(initialName = id.name, initialEmail = id.email, onSave = { n, e -> viewModel.saveIdentity(n, e) })
+        IdentityDialog(initialName = id.name, initialEmail = id.email ?: id.storedEmail, onSave = { n, e -> viewModel.saveIdentity(n, e) })
     }
 
     if (showStartSheet) {

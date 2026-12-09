@@ -16,6 +16,20 @@ class TesterIdentityTest {
         assertEquals("a".repeat(23), TesterIdentity.clean("a".repeat(23) + " bcd"))
     }
 
+    // Review Langkah 0: an address typed in the name field must not reach the open reports.
+    @Test fun `a name never carries an email address or the label separator`() {
+        assertEquals("border11", TesterIdentity.clean("border11@gmail.com"))
+        assertEquals("Linda Sari", TesterIdentity.clean("Linda · Sari"))
+        assertNull(TesterIdentity.clean("@gmail.com"))
+        assertFalse(TesterIdentity.label(TesterIdentity.clean("a@b.com")!!, TesterIdentity.deviceName("x@y.z", "m", "n"), "e@f.g").contains('@'))
+    }
+
+    @Test fun `a long name is never cut through an emoji`() {
+        val name = "a".repeat(TesterIdentity.MAX - 1) + "\uD83D\uDE00"
+        val cleaned = TesterIdentity.clean(name)!!
+        assertFalse(cleaned.last().isHighSurrogate())
+    }
+
     @Test fun `email needs a name, an at sign and a domain with a dot`() {
         assertEquals("border11@gmail.com", TesterIdentity.validEmail(" border11@gmail.com "))
         assertNull(TesterIdentity.validEmail("border11"))

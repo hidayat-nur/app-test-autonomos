@@ -9,8 +9,16 @@ object TesterIdentity {
     private val SPACES = Regex("""\s+""")
     private val EMAIL = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 
-    /** "  linda   sari " → "linda sari"; blank → null; longer than [MAX] → cut. */
-    fun clean(raw: String?): String? = raw?.trim()?.replace(SPACES, " ")?.take(MAX)?.trim()?.ifEmpty { null }
+    /**
+     * "  linda   sari " → "linda sari"; blank → null; longer than [MAX] → cut (never half an emoji).
+     * An address typed here keeps only its part before @ (review Langkah 0: the reports are readable while the
+     * rules stay open), and "·" is dropped because it separates the parts of [label].
+     */
+    fun clean(raw: String?): String? {
+        val s = raw?.substringBefore('@')?.replace("·", " ")?.trim()?.replace(SPACES, " ") ?: return null
+        val cut = if (s.length > MAX) s.take(if (s[MAX - 1].isHighSurrogate()) MAX - 1 else MAX) else s
+        return cut.trim().ifEmpty { null }
+    }
 
     fun validEmail(raw: String?): String? = raw?.trim()?.takeIf { EMAIL.matches(it) }
 

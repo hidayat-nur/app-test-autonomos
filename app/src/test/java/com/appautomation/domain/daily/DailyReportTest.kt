@@ -58,12 +58,12 @@ class DailyReportTest {
         assertEquals("Xiaomi · ab12", DailyReport.phoneLabel("Xiaomi", "", "ab12cd"))
     }
 
-    @Test fun `tester name is sent only when the phone has one`() {
+    @Test fun `tester name is always written so a lost name does not linger`() {
         val named = DailyReport.build("2026-12-09", "d", "Linda · Galaxy A71 · border11", "1.12.0", 0L, emptyMap(), emptySet(), emptyMap(), tester = "Linda")
         assertEquals("Linda", named["tester"])
         assertFalse(named.values.any { it.toString().contains('@') })
         val unnamed = DailyReport.build("2026-12-09", "d", "p", "1.12.0", 0L, emptyMap(), emptySet(), emptyMap())
-        assertFalse(unnamed.containsKey("tester"))
+        assertEquals("", unnamed["tester"])
     }
 
     @Test fun `doc id is one per phone per day`() {
