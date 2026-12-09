@@ -146,4 +146,40 @@ class DayRingModelTest {
         val ui = DayRingModel.build(today(done = setOf("del")), day, DailyRunState(), AutomationManager.AutomationState.Idle, 0, minute)
         assertEquals("1/1", ui.stages.first().detail)
     }
+
+    // Mode Malam (spec rombak §6): the big "INSTALL 4/12" needs the stage, the app and the count apart.
+    @Test fun `running daily splits stage, app and the stage-wide count for the big number`() {
+        val more = tasks + listOf(task("ins2", TaskType.TEST_APP), task("ins3", TaskType.TEST_APP))
+        val t = TodayUiState(loading = false, tasks = more, effective = more.associate { it.id to TaskProgress(if (it.id == "del" || it.id == "ins") RunStatus.DONE else RunStatus.PENDING) })
+        // "ins" was installed on an earlier night: tonight's plan holds only ins2, ins3 and rate.
+        val items = listOf(PlannedItem(more.first { it.id == "ins2" }, Stage.INSTALL), PlannedItem(more.first { it.id == "ins3" }, Stage.INSTALL), PlannedItem(more.first { it.id == "rate" }, Stage.RATE))
+        val daily = DailyRunState(phase = DailyRunState.Phase.RUNNING, items = items, index = 1)
+        val ui = DayRingModel.build(t, DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 3), daily, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals("Install baru", ui.stage)
+        assertEquals("ins3", ui.app)
+        assertEquals(3 to 3, ui.count)   // third of the stage's three installs
+        assertEquals(1f / 3f, ui.stages.first { it.label == "Install baru" }.fraction, 0.001f)
+        assertEquals(1f, ui.stages.first { it.label == "Hapus" }.fraction, 0.001f)
+    }
+
+    @Test fun `running test gives the test stage and the app being tested`() {
+        val day = DayRunCoordinator.State(phase = DayRunCoordinator.Phase.TEST, testTotal = 10, testDurationMs = minute)
+        val running = AutomationManager.AutomationState.Running(AppTask("p.x", "X", minute), 30_000, 0, emptyList(), completedCount = 4, totalCount = 10)
+        val ui = DayRingModel.build(today(done = setOf("del", "ins", "rate")), day, DailyRunState(), running, 6, minute)
+        assertEquals("Test semua", ui.stage)
+        assertEquals("X", ui.app)
+        assertEquals(5 to 10, ui.count)
+        assertEquals(0.4f, ui.stages.last().fraction, 0.001f)
+    }
+
+    @Test fun `paused keeps the stage and count, idle has none`() {
+        val paused = DailyRunState(phase = DailyRunState.Phase.PAUSED, items = listOf(PlannedItem(tasks[1], Stage.INSTALL)), index = 0)
+        val p = DayRingModel.build(today(), DayRunCoordinator.State(phase = DayRunCoordinator.Phase.DAILY, dailyTotal = 1), paused, AutomationManager.AutomationState.Idle, 0, minute)
+        assertEquals("Install baru", p.stage)
+        assertEquals(1 to 1, p.count)
+        val idle = DayRingModel.build(today(), DayRunCoordinator.State(), DailyRunState(), AutomationManager.AutomationState.Idle, 10, minute)
+        assertEquals(null, idle.stage)
+        assertEquals(null, idle.count)
+        assertEquals(0f, idle.stages.first().fraction, 0.001f)
+    }
 }

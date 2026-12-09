@@ -27,10 +27,15 @@ data class DayRingUi(
     /** Shown in full below the ring — inside it, long reasons were cut off at font scale 1.3. */
     val pauseReason: String? = null,
     /** Done: apps of this run's Test that did not pass ("Yang perlu kamu"). */
-    val testsFailed: Int = 0
+    val testsFailed: Int = 0,
+    /** Mode Malam big number, running and paused only: "Install baru", "Kas Warung", 4 to 12 (item being worked, stage-wide). */
+    val stage: String? = null,
+    val app: String? = null,
+    val count: Pair<Int, Int>? = null
 ) {
     enum class Mode { LOADING, IDLE, NOTHING_LEFT, RUNNING, PAUSED, DONE, ENDED }
-    data class StageRow(val label: String, val detail: String, val state: DayProgress.StageState?)
+    /** [fraction] = share of the stage already handled (done, failed or manual) — fills its segment. */
+    data class StageRow(val label: String, val detail: String, val state: DayProgress.StageState?, val fraction: Float = 0f)
 }
 
 /** Pure mapping from the run engines' states to the ring; kept out of Compose so it stays readable. */
@@ -50,22 +55,29 @@ object DayRingModel {
             if (tasks.isEmpty()) return@mapNotNull null
             val statuses = tasks.map { dailyStatus(it.id, today.status(it)) }
             val active = daily.isActive && daily.stage == stage
-            DayRingUi.StageRow(stage.label(), took(day, stage.name, "${statuses.count { it == RunStatus.DONE }}/${tasks.size}"), DayProgress.stageState(statuses, active))
+            val handled = statuses.count { it != RunStatus.PENDING && it != RunStatus.RUNNING }
+            DayRingUi.StageRow(
+                stage.label(), took(day, stage.name, "${statuses.count { it == RunStatus.DONE }}/${tasks.size}"),
+                DayProgress.stageState(statuses, active), handled.toFloat() / tasks.size
+            )
         }
         val testRunning = auto as? AutomationManager.AutomationState.Running
         val testRow = when {
             day.phase == DayRunCoordinator.Phase.TEST && testRunning != null ->
-                DayRingUi.StageRow("Test semua", "${testRunning.completedCount}/${testRunning.totalCount}", DayProgress.StageState.RUNNING)
+                DayRingUi.StageRow(
+                    "Test semua", "${testRunning.completedCount}/${testRunning.totalCount}", DayProgress.StageState.RUNNING,
+                    if (testRunning.totalCount > 0) testRunning.completedCount.toFloat() / testRunning.totalCount else 0f
+                )
             // Done: count apps that PASSED (testLeft = installed web apps still untested, i.e. the ones that failed).
             day.phase == DayRunCoordinator.Phase.DONE && day.testTotal > 0 && testLeft != null -> {
                 val failed = testLeft.coerceAtMost(day.testTotal)
                 DayRingUi.StageRow(
                     "Test semua", took(day, StageTimes.TEST, "${day.testTotal - failed}/${day.testTotal}"),
-                    if (failed > 0) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
+                    if (failed > 0) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE, 1f
                 )
             }
             testLeft == null -> DayRingUi.StageRow("Test semua", "…", DayProgress.StageState.PENDING)
-            testLeft == 0 -> DayRingUi.StageRow("Test semua", "sudah semua", DayProgress.StageState.DONE)
+            testLeft == 0 -> DayRingUi.StageRow("Test semua", "sudah semua", DayProgress.StageState.DONE, 1f)
             else -> DayRingUi.StageRow("Test semua", "$testLeft app", DayProgress.StageState.PENDING)
         }
         val stages = stageRows + testRow
@@ -82,7 +94,10 @@ object DayRingModel {
             return DayRingUi(
                 DayRingUi.Mode.PAUSED, running(day, daily, testRunning, testLeft, testDurationMs).first, "Dijeda",
                 if (daily.isActive) count(daily.progress.finished, daily.progress.total) else "", null, stages, problems,
-                now = if (daily.isActive) dailyNow(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() }?.let { "Test · $it" }, pauseReason = reason
+                now = if (daily.isActive) dailyNow(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() }?.let { "Test · $it" }, pauseReason = reason,
+                stage = if (daily.isActive) daily.current?.stage?.label() else "Test semua",
+                app = if (daily.isActive) dailyApp(daily) else autoPaused?.appName?.takeIf { it.isNotBlank() },
+                count = if (daily.isActive) stageCount(today, daily) else null
             )
         }
         if (day.isActive || daily.isActive || testRunning != null) {
@@ -104,7 +119,22 @@ object DayRingModel {
             }
             return DayRingUi(
                 DayRingUi.Mode.RUNNING, fraction, "${(fraction * 100).toInt()}%", sub, "sisa ± ${DailyTestPlan.formatDuration(remaining)}", stages, problems,
-                now = now, next = nextName?.let { "Berikutnya: $it" }
+                now = now, next = nextName?.let { "Berikutnya: $it" },
+                stage = when {
+                    testRunning != null -> "Test semua"
+                    daily.isActive -> daily.current?.stage?.label()
+                    else -> null
+                },
+                app = when {
+                    testRunning != null -> testRunning.currentApp.appName
+                    daily.isActive -> dailyApp(daily)
+                    else -> null
+                },
+                count = when {
+                    testRunning != null -> (testRunning.completedCount + 1).coerceAtMost(testRunning.totalCount) to testRunning.totalCount
+                    daily.isActive -> stageCount(today, daily)
+                    else -> null
+                }
             )
         }
         when (day.phase) {
@@ -142,6 +172,19 @@ object DayRingModel {
     private fun dailyNow(daily: DailyRunState): String? {
         val item = daily.current ?: return null
         return "${item.stage.label()} · ${item.task.appName.ifBlank { item.task.packageName }}"
+    }
+
+    private fun dailyApp(daily: DailyRunState): String? = daily.current?.task?.let { it.appName.ifBlank { it.packageName } }
+
+    /**
+     * "4/12" across the whole stage, not just tonight's plan: tasks of the stage handled on earlier nights
+     * count as already passed, so the number matches the stage row below it.
+     */
+    private fun stageCount(today: TodayUiState, daily: DailyRunState): Pair<Int, Int>? {
+        val stage = daily.current?.stage ?: return null
+        val left = daily.items.drop(daily.index).count { it.stage == stage }
+        val total = today.tasksOf(stage).size.takeIf { it >= left } ?: daily.items.count { it.stage == stage }
+        return (total - left + 1).coerceIn(1, total.coerceAtLeast(1)) to total
     }
 
     private fun running(
