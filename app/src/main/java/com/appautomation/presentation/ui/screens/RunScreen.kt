@@ -1,5 +1,12 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.domain.daily.DayProgress
+import com.appautomation.presentation.ui.components.night.BigCount
+import com.appautomation.presentation.ui.components.night.BigWord
+import com.appautomation.presentation.ui.components.night.StageSegments
+import com.appautomation.presentation.ui.components.night.SummaryRows
+import com.appautomation.presentation.viewmodel.DayRingUi
+import androidx.compose.ui.graphics.StrokeCap
 import com.appautomation.presentation.ui.theme.ButtonShape
 import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.content.Intent
@@ -60,9 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appautomation.domain.daily.RunStatus
 import com.appautomation.domain.daily.Stage
 import com.appautomation.presentation.ui.components.RunButton
-import com.appautomation.presentation.ui.components.StageRail
 import com.appautomation.presentation.ui.components.StatusChip
-import com.appautomation.presentation.ui.components.SummaryStrip
 import com.appautomation.presentation.ui.components.TaskCard
 import com.appautomation.presentation.ui.components.label
 import com.appautomation.presentation.ui.theme.AppRadius
@@ -103,7 +108,7 @@ fun RunScreen(
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = t.background, titleContentColor = t.ink),
-                title = { Text("Progres", style = MaterialTheme.typography.headlineSmall) },
+                title = { Text("Progres", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = { IconButton(onClick = { leave() }) { Icon(Icons.Default.ArrowBack, contentDescription = "Kembali", tint = t.ink) } }
             )
         }
@@ -155,7 +160,7 @@ fun RunScreen(
 }
 
 @Composable
-private fun DailyRunContent(
+internal fun DailyRunContent(
     state: DailyRunState,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -178,63 +183,55 @@ private fun DailyRunContent(
             verticalArrangement = Arrangement.spacedBy(AppSpace.sm)
         ) {
             item {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(t.brand, RoundedCornerShape(AppRadius.card))
-                        .padding(AppSpace.xl)
-                ) {
-                    val title = when (state.phase) {
-                        DailyRunState.Phase.COMPLETED -> "Selesai"
-                        DailyRunState.Phase.STOPPED -> "Dihentikan"
-                        DailyRunState.Phase.ERROR -> "Terhenti karena error"
-                        DailyRunState.Phase.PAUSED -> if (state.pauseReason != null) "Dijeda otomatis" else "Dijeda"
-                        DailyRunState.Phase.PAUSING -> "Menjeda…"
-                        else -> state.stage?.label() ?: "Memulai"
-                    }
-                    Text(title, style = MaterialTheme.typography.headlineMedium, color = t.onBrand)
-                    val current = state.current?.task
-                    if (!finished && current != null) {
-                        Text(current.appName, style = MaterialTheme.typography.titleLarge, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.xs))
-                        val stepSec = ((now - state.stepStartedAt) / 1000).coerceAtLeast(0)
+                // Mode Malam (spec rombak §7): the same production counter as Hari ini, no brand block.
+                val paused = state.phase == DailyRunState.Phase.PAUSED || state.phase == DailyRunState.Phase.PAUSING
+                Column(Modifier.fillMaxWidth().padding(top = AppSpace.sm)) {
+                    if (finished) {
+                        val title = when (state.phase) {
+                            DailyRunState.Phase.COMPLETED -> "Selesai"
+                            DailyRunState.Phase.STOPPED -> "Dihentikan"
+                            else -> "Terhenti"
+                        }
+                        val color = when {
+                            state.phase == DailyRunState.Phase.ERROR -> t.danger
+                            state.phase == DailyRunState.Phase.STOPPED || p.failed > 0 || p.manual > 0 -> t.warn
+                            else -> t.ok
+                        }
+                        BigWord(title.uppercase(), color)
+                        Text("${p.done} selesai · ${p.failed} gagal · ${p.manual} perlu manual", style = MaterialTheme.typography.titleMedium, color = t.ink)
+                    } else {
+                        val label = when (state.phase) {
+                            DailyRunState.Phase.PAUSED -> if (state.pauseReason != null) "DIJEDA OTOMATIS" else "DIJEDA"
+                            DailyRunState.Phase.PAUSING -> "MENJEDA…"
+                            else -> (state.stage?.label() ?: "Memulai").uppercase()
+                        }
                         Text(
-                            "${state.stepLabel} · ${formatTime(stepSec * 1000)}",
-                            style = MaterialTheme.typography.bodyMedium, color = t.onBrand.copy(alpha = 0.85f)
+                            label,
+                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = MaterialTheme.typography.labelLarge.letterSpacing * 12),
+                            color = if (paused) t.warn else t.cta
                         )
+                        BigCount(p.finished, p.total, Modifier.padding(top = AppSpace.xs))
+                        Text("task selesai · ${p.percent}%", style = MaterialTheme.typography.labelLarge, color = t.muted)
+                        val current = state.current?.task
+                        if (current != null) {
+                            Text(current.appName.ifBlank { current.packageName }, style = MaterialTheme.typography.titleLarge, color = t.ink, modifier = Modifier.padding(top = AppSpace.md))
+                            val stepSec = ((now - state.stepStartedAt) / 1000).coerceAtLeast(0)
+                            Text("${state.stepLabel} · ${formatTime(stepSec * 1000)}", style = MaterialTheme.typography.bodyMedium, color = t.muted)
+                        }
                     }
                     if (state.phase == DailyRunState.Phase.PAUSED && state.pauseReason != null) {
                         // What the operator must fix before "Lanjutkan" (screen locked, no internet, …).
-                        Text(state.pauseReason, style = MaterialTheme.typography.titleMedium, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.xs))
+                        Text(
+                            state.pauseReason, style = MaterialTheme.typography.titleSmall, color = t.onWarnSoft,
+                            modifier = Modifier.padding(top = AppSpace.md).fillMaxWidth().background(t.warnSoft, RoundedCornerShape(AppRadius.control)).padding(AppSpace.md)
+                        )
                     }
                     if (state.phase == DailyRunState.Phase.ERROR && state.errorMessage != null) {
-                        Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.xs))
+                        Text(state.errorMessage, style = MaterialTheme.typography.bodyMedium, color = t.danger, modifier = Modifier.padding(top = AppSpace.xs))
                     }
-                    Spacer(Modifier.height(AppSpace.lg))
-                    LinearProgressIndicator(
-                        progress = p.fraction,
-                        color = t.cta,
-                        trackColor = t.onBrand.copy(alpha = 0.25f),
-                        modifier = Modifier.fillMaxWidth().height(8.dp)
-                    )
-                    Text(
-                        "${p.finished}/${p.total} task · ${p.percent}%",
-                        style = MaterialTheme.typography.labelLarge, color = t.onBrand, modifier = Modifier.padding(top = AppSpace.sm)
-                    )
-                }
-            }
-            item {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    StageRail(
-                        stages = state.items.map { it.stage }.distinct(),
-                        current = if (finished) null else state.stage,
-                        completed = state.items.map { it.stage }.distinct().filter { st ->
-                            state.items.filter { it.stage == st }.all { (state.results[it.task.id]?.status ?: RunStatus.PENDING) != RunStatus.PENDING && state.results[it.task.id]?.status != RunStatus.RUNNING }
-                        }.toSet(),
-                        failed = state.items.filter { state.results[it.task.id]?.status == RunStatus.FAILED }.map { it.stage }.toSet(),
-                        modifier = Modifier.padding(vertical = AppSpace.sm)
-                    )
-                    Spacer(Modifier.width(AppSpace.lg))
-                    SummaryStrip(done = p.done, failed = p.failed, manual = p.manual, remaining = p.remaining, modifier = Modifier.weight(1f))
+                    val rows = stageRows(state, finished)
+                    StageSegments(rows, Modifier.padding(top = AppSpace.xl))
+                    SummaryRows(rows, Modifier.padding(top = AppSpace.sm))
                 }
             }
             if (finished && (p.failed > 0 || p.manual > 0)) {
@@ -259,18 +256,21 @@ private fun DailyRunContent(
             horizontalArrangement = Arrangement.spacedBy(AppSpace.md)
         ) {
             when {
-                finished -> Button(shape = ButtonShape, onClick = onDone, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Selesai") }
+                finished -> SecondaryButton(onClick = onDone, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Tutup") }
                 state.phase == DailyRunState.Phase.PAUSED -> {
-                    Button(shape = ButtonShape, onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
+                    Button(
+                        shape = ButtonShape, onClick = onResume, colors = ButtonDefaults.buttonColors(containerColor = t.cta, contentColor = t.onCta),
+                        modifier = Modifier.weight(1f).height(AppSpace.touch)
+                    ) {
                         Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan")
                     }
-                    SecondaryButton(onClick = onStop, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Hentikan") }
+                    SecondaryButton(onClick = onStop, contentColor = t.danger, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Hentikan") }
                 }
                 else -> {
                     SecondaryButton(onClick = onPause, enabled = state.phase == DailyRunState.Phase.RUNNING, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
                         Icon(Icons.Default.Pause, null); Spacer(Modifier.width(AppSpace.sm)); Text("Jeda")
                     }
-                    Button(shape = ButtonShape, onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) {
+                    SecondaryButton(onClick = onStop, contentColor = t.danger, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
                         Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan")
                     }
                 }
@@ -278,6 +278,20 @@ private fun DailyRunContent(
         }
     }
 }
+
+/** One shift-board row per stage of this run: handled/total, running stage amber, problems orange. */
+private fun stageRows(state: DailyRunState, finished: Boolean): List<DayRingUi.StageRow> =
+    state.items.map { it.stage }.distinct().map { stage ->
+        val statuses = state.items.filter { it.stage == stage }.distinctBy { it.task.id }.map { state.results[it.task.id]?.status ?: RunStatus.PENDING }
+        val handled = statuses.count { it != RunStatus.PENDING && it != RunStatus.RUNNING }
+        val problems = statuses.any { it == RunStatus.FAILED || it == RunStatus.NEEDS_MANUAL }
+        val st = when {
+            !finished && stage == state.stage -> DayProgress.StageState.RUNNING
+            handled == statuses.size -> if (problems) DayProgress.StageState.DONE_WITH_PROBLEMS else DayProgress.StageState.DONE
+            else -> DayProgress.StageState.PENDING
+        }
+        DayRingUi.StageRow(stage.label(), "${statuses.count { it == RunStatus.DONE }}/${statuses.size}", st, handled.toFloat() / statuses.size)
+    }
 
 // ---------------------------------------------------------------------------------------------
 // Legacy Test / Rating batch states (previously MonitoringScreen), restyled with the tokens.
@@ -329,7 +343,7 @@ private fun LegacyContent(
             is AutomationManager.AutomationState.RatingRunning -> {
                 HeroCard(title = state.currentApp.appName, subtitle = "Rating · ${state.completedCount}/${state.totalCount} selesai", fraction = if (state.totalCount > 0) state.completedCount.toFloat() / state.totalCount else 0f, icon = Icons.Default.Star)
                 Spacer(Modifier.weight(1f))
-                SecondaryButton(onClick = onStop, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Hentikan") }
+                SecondaryButton(onClick = onStop, contentColor = t.danger, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Hentikan") }
             }
             is AutomationManager.AutomationState.Completed -> Finished("Test selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
             is AutomationManager.AutomationState.RatingCompleted -> Finished("Rating selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
@@ -342,18 +356,14 @@ private fun LegacyContent(
 @Composable
 private fun HeroCard(title: String, subtitle: String, fraction: Float?, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     val t = AppTheme.tokens
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(t.brand, RoundedCornerShape(AppRadius.card))
-            .padding(AppSpace.xl)
-    ) {
+    // Night surface, no brand block: amber only for the progress that is moving now.
+    Column(Modifier.fillMaxWidth().padding(top = AppSpace.sm)) {
         if (icon != null) Icon(icon, null, tint = t.cta, modifier = Modifier.size(28.dp).padding(bottom = AppSpace.xs))
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = t.onBrand)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = t.onBrand.copy(alpha = 0.85f), modifier = Modifier.padding(top = AppSpace.xs))
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = t.ink)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = t.muted, modifier = Modifier.padding(top = AppSpace.xs))
         if (fraction != null) {
             Spacer(Modifier.height(AppSpace.lg))
-            LinearProgressIndicator(progress = fraction, color = t.cta, trackColor = t.onBrand.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth().height(8.dp))
+            LinearProgressIndicator(progress = fraction, color = t.cta, trackColor = t.line, strokeCap = StrokeCap.Round, modifier = Modifier.fillMaxWidth().height(6.dp))
         }
     }
 }
@@ -362,9 +372,9 @@ private fun HeroCard(title: String, subtitle: String, fraction: Float?, icon: an
 private fun Controls(paused: Boolean, onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit) {
     val t = AppTheme.tokens
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpace.md)) {
-        if (paused) Button(shape = ButtonShape, onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan") }
+        if (paused) Button(shape = ButtonShape, onClick = onResume, colors = ButtonDefaults.buttonColors(containerColor = t.cta, contentColor = t.onCta), modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan") }
         else SecondaryButton(onClick = onPause, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Pause, null); Spacer(Modifier.width(AppSpace.sm)); Text("Jeda") }
-        Button(shape = ButtonShape, onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan") }
+        SecondaryButton(onClick = onStop, contentColor = t.danger, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan") }
     }
 }
 
@@ -384,7 +394,7 @@ private fun Finished(title: String, body: String, onDone: () -> Unit, look: Look
         Text(title, style = MaterialTheme.typography.headlineMedium, color = t.ink)
         Text(body, style = MaterialTheme.typography.bodyLarge, color = t.muted, modifier = Modifier.padding(top = AppSpace.xs))
         Spacer(Modifier.height(AppSpace.xl))
-        Button(shape = ButtonShape, onClick = onDone, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Selesai") }
+        SecondaryButton(onClick = onDone, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Tutup") }
     }
 }
 

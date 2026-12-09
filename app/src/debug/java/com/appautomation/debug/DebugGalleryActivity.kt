@@ -28,7 +28,7 @@ import com.appautomation.presentation.viewmodel.DayRingUi
 /**
  * Debug-only screenshot gallery: "Hari ini" (Mode Malam) in every state with sample data, so
  * emulator screenshots never need a real day run (the AVD loads the team's real tasks).
- * `adb shell am start -n com.appautomation/.debug.DebugGalleryActivity --es mode idle|running|paused|done|demo`
+ * `adb shell am start -n com.appautomation/.debug.DebugGalleryActivity --es mode idle|running|paused|done|demo|progres|progres-done`
  * (demo cycles idle → running 4..7/12 → paused → done every 2.5 s, to watch the transitions).
  */
 class DebugGalleryActivity : ComponentActivity() {
@@ -88,6 +88,14 @@ class DebugGalleryActivity : ComponentActivity() {
                 5 -> DayRingUi(DayRingUi.Mode.PAUSED, 0.3f, "Dijeda", "", null, running, pauseReason = "Layar terkunci — buka kunci HP, lalu tekan Lanjutkan", stage = "Install baru", app = "Jadwal Sholat", count = 7 to 12)
                 else -> done
             }
+            if (mode == "progres" || mode == "progres-done") {
+                AppAutomationTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(AppTheme.tokens.background)) {
+                        com.appautomation.presentation.ui.screens.DailyRunContent(sampleRun(mode == "progres-done"), {}, {}, {}, {}, {})
+                    }
+                }
+                return@setContent
+            }
             AppAutomationTheme {
                 LazyColumn(
                     Modifier.fillMaxSize().background(AppTheme.tokens.background),
@@ -99,5 +107,26 @@ class DebugGalleryActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun sampleRun(done: Boolean): com.appautomation.service.daily.DailyRunState {
+        fun task(id: String, name: String, type: com.appautomation.data.model.TaskType) =
+            com.appautomation.data.model.DailyTask(id = id, date = "2026-12-09", appName = name, packageName = "com.contoh.$id", taskType = type)
+        val del = listOf("Kalkulator Zakat", "Doa Harian", "Catatan Kas").mapIndexed { i, n -> task("d$i", n, com.appautomation.data.model.TaskType.DELETE_APP) }
+        val ins = listOf("Kas Warung", "Resep Nusantara", "Catat Utang", "Jadwal Sholat", "Platinum Kasir", "OREBITRA").mapIndexed { i, n -> task("i$i", n, com.appautomation.data.model.TaskType.TEST_APP) }
+        val rate = listOf("Axolotlku", "Liqaa Taaruf").mapIndexed { i, n -> task("r$i", n, com.appautomation.data.model.TaskType.RATE_APP) }
+        val items = del.map { com.appautomation.domain.daily.PlannedItem(it, com.appautomation.domain.daily.Stage.UNINSTALL) } +
+            ins.map { com.appautomation.domain.daily.PlannedItem(it, com.appautomation.domain.daily.Stage.INSTALL) } +
+            rate.map { com.appautomation.domain.daily.PlannedItem(it, com.appautomation.domain.daily.Stage.RATE) }
+        val st = com.appautomation.domain.daily.RunStatus.DONE
+        val results = if (done) items.associate { it.task.id to com.appautomation.domain.daily.TaskProgress(st) } +
+            mapOf("i4" to com.appautomation.domain.daily.TaskProgress(com.appautomation.domain.daily.RunStatus.NEEDS_MANUAL), "i5" to com.appautomation.domain.daily.TaskProgress(com.appautomation.domain.daily.RunStatus.FAILED))
+        else (del + ins.take(3)).associate { it.id to com.appautomation.domain.daily.TaskProgress(st) } + mapOf("i3" to com.appautomation.domain.daily.TaskProgress(com.appautomation.domain.daily.RunStatus.RUNNING))
+        return com.appautomation.service.daily.DailyRunState(
+            phase = if (done) com.appautomation.service.daily.DailyRunState.Phase.COMPLETED else com.appautomation.service.daily.DailyRunState.Phase.RUNNING,
+            items = items, index = 6, stepLabel = "Menunggu Play Store memasang", results = results,
+            reasons = if (done) mapOf("i4" to "Login belum diverifikasi", "i5" to "Install tidak selesai dalam 4 menit") else emptyMap(),
+            stepStartedAt = System.currentTimeMillis() - 42_000
+        )
     }
 }
