@@ -45,9 +45,9 @@ fun statusLook(status: RunStatus, t: AppTokens = AppTheme.tokens): StatusLook = 
     RunStatus.PENDING -> StatusLook("Belum", Icons.Default.RadioButtonUnchecked, t.border, t.surfaceAlt, t.ink, t.surface, t.ink)
     RunStatus.RUNNING -> StatusLook("Berjalan", Icons.Default.MoreHoriz, t.cta, t.cta, t.onCta, t.surface, t.ink)
     // Dark mode: ok/danger are light tints there, so the chip text goes dark (white was ~1.8:1 on the A71).
-    RunStatus.DONE -> StatusLook("Selesai", Icons.Default.Check, t.ok, t.ok, if (t.isDark) t.background else Color.White, t.surface, t.muted)
-    RunStatus.FAILED -> StatusLook("Gagal", Icons.Default.Close, t.danger, t.danger, if (t.isDark) t.background else Color.White, t.dangerSoft, t.onDangerSoft)
-    RunStatus.NEEDS_MANUAL -> StatusLook("Perlu manual", Icons.Default.Build, t.warn, t.warn, if (t.isDark) t.onCta else Color.White, t.warnSoft, t.onWarnSoft)
+    RunStatus.DONE -> StatusLook("Selesai", Icons.Default.Check, t.ok, t.ok, t.background, t.surface, t.muted)
+    RunStatus.FAILED -> StatusLook("Gagal", Icons.Default.Close, t.danger, t.danger, t.background, t.dangerSoft, t.onDangerSoft)
+    RunStatus.NEEDS_MANUAL -> StatusLook("Perlu manual", Icons.Default.Build, t.warn, t.warn, t.onCta, t.warnSoft, t.onWarnSoft)
     RunStatus.SKIPPED -> StatusLook("Dilewati", Icons.Default.Remove, t.border, t.surfaceAlt, t.muted, t.surface, t.muted)
 }
 
