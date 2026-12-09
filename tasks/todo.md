@@ -35,7 +35,11 @@ Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jan
 
 - [x] Review 5 sumbu (agent) + perbaikan: 1 kritis (email di kolom nama → dipotong sebelum @), 3 penting (dialog saat state belum terbaca, email lama prefill, `tester` selalu ditulis) + save @Synchronized.
 
-- [ ] **T6 — H7 + rilis** · S
+- [~] **T6 — H7 + rilis** · S — 9 Des 22.10: master_apps 1763 = 48+220+1494+1 = count(orderBy createdAt) ✅; daily_reports
+      hanya 1 dok uji emulator 7 Des → dihapus (belum ada HP tim yang melapor); cron 14.36 WIB buat 7 RATE + DELETE ✅;
+      admin 35 test + build hijau; push 97625d7 → Vercel Production Ready ✅; `dist/AppAutomation-v1.12.0.apk` (15/1.12.0)
+      terbuka di emulator. **Sisa:** owner buka Master sekali; laporan bernama dicek dari HP tim pertama yang update
+      (emulator tak bisa memicu laporan tanpa menyentuh task asli).
   - Acceptance:
     - count `master_apps` total vs per status cocok (kalau tidak, tanya owner).
     - 1× GET `daily_reports`: bentuk benar, dok uji emulator lama dihapus; laporan emulator v1.12.0 memuat `tester`, tanpa `@`.
