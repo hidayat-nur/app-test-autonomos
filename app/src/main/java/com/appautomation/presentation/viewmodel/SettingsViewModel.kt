@@ -5,8 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.appautomation.data.repository.AppRepository
 import com.appautomation.data.repository.MasterAppRepository
-import com.appautomation.data.repository.RegisterProfileStore
-import com.appautomation.domain.agent.RegisterProfile
+import com.appautomation.data.repository.TesterIdentityStore
 import com.appautomation.service.AppLauncher
 import com.appautomation.service.daily.DailyRunManager
 import com.appautomation.util.Constants
@@ -17,7 +16,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -26,7 +27,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: AppRepository,
-    private val registerProfiles: RegisterProfileStore,
+    private val identities: TesterIdentityStore,
     private val masterApps: MasterAppRepository,
     private val launcher: AppLauncher,
     private val dailyRunManager: DailyRunManager
@@ -68,11 +69,12 @@ class SettingsViewModel @Inject constructor(
         return dailyRunManager.startInstallOnly(apps)
     }
 
-    /** This phone's sign-up identity for the AI (generated on first open of the Izin screen). */
-    val registerProfile: StateFlow<RegisterProfile?> = registerProfiles.profile
+    /** The tester's name + Google account (the AI's Google sign-in uses the same account); null until read. */
+    val identity: StateFlow<TesterIdentityStore.Identity?> =
+        identities.identity.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun saveRegisterEmail(email: String) {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerProfiles.setEmail(email) }
+    fun saveIdentity(name: String, email: String) {
+        viewModelScope.launch(Dispatchers.IO) { identities.save(name, email) }
     }
     
     private val _permissionsState = MutableStateFlow(PermissionsState())
@@ -87,7 +89,6 @@ class SettingsViewModel @Inject constructor(
     )
     
     init {
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerProfiles.get() }
         _durationMinutes.value = prefs.getInt(Constants.PREF_GLOBAL_DURATION, Constants.DEFAULT_DURATION_MINUTES)
         checkPermissions()
     }

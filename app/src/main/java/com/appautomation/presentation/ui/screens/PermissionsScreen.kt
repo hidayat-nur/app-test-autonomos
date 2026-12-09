@@ -1,5 +1,9 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.data.repository.TesterIdentityStore
+import com.appautomation.domain.daily.TesterIdentity
+import com.appautomation.presentation.ui.components.IdentityFields
+import com.appautomation.presentation.ui.components.identityValid
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,7 +39,7 @@ fun PermissionsScreen(
     onNavigateToRun: () -> Unit = {}
 ) {
     val permissionsState by viewModel.permissionsState.collectAsState()
-    val registerProfile by viewModel.registerProfile.collectAsState()
+    val identity by viewModel.identity.collectAsState()
     val isSettings = onBack != null
     val allGranted = permissionsState.accessibilityEnabled && permissionsState.usageStatsGranted && permissionsState.overlayPermissionGranted
     
@@ -167,8 +171,8 @@ fun PermissionsScreen(
             
             Spacer(modifier = Modifier.height(16.dp))
             
-            registerProfile?.let { profile ->
-                RegisterProfileCard(profile = profile, onSaveEmail = viewModel::saveRegisterEmail)
+            identity?.let { id ->
+                IdentityCard(identity = id, onSave = viewModel::saveIdentity)
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
@@ -446,12 +450,15 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
 }
 
 /**
- * The tester's Google account the agent picks on the account chooser (owner rule: Google only, never email sign-up).
+ * Who holds this phone (owner, 9 Des): changeable here any time. The Google account is also the one the AI picks
+ * on the account chooser (owner rule: Google only, never email sign-up).
  */
 @Composable
-private fun RegisterProfileCard(profile: com.appautomation.domain.agent.RegisterProfile, onSaveEmail: (String) -> Unit) {
+private fun IdentityCard(identity: TesterIdentityStore.Identity, onSave: (String, String) -> Unit) {
     val t = AppTheme.tokens
-    var email by remember(profile.email) { mutableStateOf(profile.email.orEmpty()) }
+    var name by remember(identity.name) { mutableStateOf(identity.name.orEmpty()) }
+    var email by remember(identity.email) { mutableStateOf(identity.email.orEmpty()) }
+    val changed = TesterIdentity.clean(name) != identity.name || TesterIdentity.validEmail(email) != identity.email
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = t.surface, contentColor = t.ink),
@@ -462,26 +469,23 @@ private fun RegisterProfileCard(profile: com.appautomation.domain.agent.Register
                 Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(32.dp), tint = t.ink)
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Akun Google tester", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("Identitas tester", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "App tanpa kredensial hanya dimasukkan lewat tombol Google — tidak pernah daftar email. Isi email akun Google tester agar AI memilih akun itu; kosong = akun pertama di HP.",
+                        "Muncul di laporan ke admin. Email Google juga dipakai AI saat app minta masuk lewat tombol Google.",
                         style = MaterialTheme.typography.bodySmall, color = t.muted
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email akun Google tester (opsional)") },
-                singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth()
-            )
+            IdentityFields(name, email, { name = it }, { email = it }, onDone = { if (changed && identityValid(name, email)) onSave(name, email) })
+            identity.label?.let {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Dikirim ke admin: $it", style = MaterialTheme.typography.bodySmall, color = t.muted)
+            }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
-                onClick = { onSaveEmail(email) },
-                enabled = email.trim() != profile.email.orEmpty() && (email.isBlank() || email.contains('@')),
+                onClick = { onSave(name, email) },
+                enabled = changed && identityValid(name, email),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) { Text("Simpan") }
         }
