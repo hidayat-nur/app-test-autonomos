@@ -1,0 +1,89 @@
+package com.appautomation.presentation.ui.components.night
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.appautomation.presentation.ui.theme.AppAutomationTheme
+import com.appautomation.presentation.ui.theme.AppTheme
+
+/**
+ * The production counter (spec rombak §3): "4/12" in condensed bold, readable across the room.
+ * Each digit rolls up when it changes. The size ignores the phone's font scale (it is already huge)
+ * and shrinks only when "128/128" would not fit the width.
+ */
+@Composable
+fun BigCount(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val t = AppTheme.tokens
+    val reduceMotion = rememberReduceMotion()
+    val base = MaterialTheme.typography.displayLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val numerator = done.toString()
+    val denominator = "/$total"
+
+    BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$done dari $total" }) {
+        // Undo the user's font scale: 88sp would become 114sp at 1.3 and push the count off a 360 dp phone.
+        val unscaled: TextUnit = (base.fontSize.value / density.fontScale).sp
+        val probe = measurer.measure(numerator + denominator, base.copy(fontSize = unscaled))
+        val maxPx = with(density) { maxWidth.toPx() }
+        val fit = if (probe.size.width > maxPx) maxPx / probe.size.width else 1f
+        val style = base.copy(fontSize = unscaled * fit, lineHeight = unscaled * fit)
+
+        Row {
+            numerator.forEachIndexed { i, ch ->
+                // Key by position from the right so "9 → 10" rolls the ones digit and adds the tens.
+                RollingDigit(ch, numerator.length - i, style, t.ink, reduceMotion)
+            }
+            Text(denominator, style = style, color = t.inkDim, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun RollingDigit(ch: Char, slot: Int, style: TextStyle, color: Color, reduceMotion: Boolean) {
+    if (reduceMotion) {
+        Text(ch.toString(), style = style, color = color)
+        return
+    }
+    AnimatedContent(
+        targetState = ch,
+        transitionSpec = {
+            (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 2 } + fadeIn()) togetherWith
+                (slideOutVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { -it / 2 } + fadeOut())
+        },
+        label = "digit-$slot"
+    ) { Text(it.toString(), style = style, color = color) }
+}
+
+@Preview
+@Composable
+private fun BigCountPreview() = AppAutomationTheme {
+    Column(Modifier.background(AppTheme.tokens.background).padding(16.dp)) {
+        BigCount(4, 12)
+        BigCount(128, 128)
+    }
+}
