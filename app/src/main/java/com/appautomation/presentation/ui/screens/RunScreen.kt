@@ -1,5 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -36,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -143,6 +144,7 @@ fun RunScreen(
             text = { Text("Task yang sedang berjalan kembali ke \"Belum\". Yang sudah selesai tetap tersimpan.") },
             confirmButton = {
                 Button(
+                    shape = ButtonShape,
                     onClick = { confirmStop = false; viewModel.stop() },
                     colors = ButtonDefaults.buttonColors(containerColor = t.danger)
                 ) { Text("Hentikan") }
@@ -257,18 +259,18 @@ private fun DailyRunContent(
             horizontalArrangement = Arrangement.spacedBy(AppSpace.md)
         ) {
             when {
-                finished -> Button(onClick = onDone, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Selesai") }
+                finished -> Button(shape = ButtonShape, onClick = onDone, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Selesai") }
                 state.phase == DailyRunState.Phase.PAUSED -> {
-                    Button(onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
+                    Button(shape = ButtonShape, onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
                         Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan")
                     }
-                    OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Hentikan") }
+                    SecondaryButton(onClick = onStop, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Text("Hentikan") }
                 }
                 else -> {
-                    OutlinedButton(onClick = onPause, enabled = state.phase == DailyRunState.Phase.RUNNING, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
+                    SecondaryButton(onClick = onPause, enabled = state.phase == DailyRunState.Phase.RUNNING, modifier = Modifier.weight(1f).height(AppSpace.touch)) {
                         Icon(Icons.Default.Pause, null); Spacer(Modifier.width(AppSpace.sm)); Text("Jeda")
                     }
-                    Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) {
+                    Button(shape = ButtonShape, onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) {
                         Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan")
                     }
                 }
@@ -327,7 +329,7 @@ private fun LegacyContent(
             is AutomationManager.AutomationState.RatingRunning -> {
                 HeroCard(title = state.currentApp.appName, subtitle = "Rating · ${state.completedCount}/${state.totalCount} selesai", fraction = if (state.totalCount > 0) state.completedCount.toFloat() / state.totalCount else 0f, icon = Icons.Default.Star)
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Hentikan") }
+                SecondaryButton(onClick = onStop, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Hentikan") }
             }
             is AutomationManager.AutomationState.Completed -> Finished("Test selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
             is AutomationManager.AutomationState.RatingCompleted -> Finished("Rating selesai", "${state.completedCount} dari ${state.totalCount} app berhasil", onDone)
@@ -360,9 +362,9 @@ private fun HeroCard(title: String, subtitle: String, fraction: Float?, icon: an
 private fun Controls(paused: Boolean, onPause: () -> Unit, onResume: () -> Unit, onStop: () -> Unit) {
     val t = AppTheme.tokens
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpace.md)) {
-        if (paused) Button(onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan") }
-        else OutlinedButton(onClick = onPause, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Pause, null); Spacer(Modifier.width(AppSpace.sm)); Text("Jeda") }
-        Button(onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan") }
+        if (paused) Button(shape = ButtonShape, onClick = onResume, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(AppSpace.sm)); Text("Lanjutkan") }
+        else SecondaryButton(onClick = onPause, modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Pause, null); Spacer(Modifier.width(AppSpace.sm)); Text("Jeda") }
+        Button(shape = ButtonShape, onClick = onStop, colors = ButtonDefaults.buttonColors(containerColor = t.danger), modifier = Modifier.weight(1f).height(AppSpace.touch)) { Icon(Icons.Default.Stop, null); Spacer(Modifier.width(AppSpace.sm)); Text("Hentikan") }
     }
 }
 
@@ -382,7 +384,7 @@ private fun Finished(title: String, body: String, onDone: () -> Unit, look: Look
         Text(title, style = MaterialTheme.typography.headlineMedium, color = t.ink)
         Text(body, style = MaterialTheme.typography.bodyLarge, color = t.muted, modifier = Modifier.padding(top = AppSpace.xs))
         Spacer(Modifier.height(AppSpace.xl))
-        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Selesai") }
+        Button(shape = ButtonShape, onClick = onDone, modifier = Modifier.fillMaxWidth().height(AppSpace.touch)) { Text("Selesai") }
     }
 }
 

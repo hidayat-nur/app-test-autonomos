@@ -1,5 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import com.appautomation.data.repository.TesterIdentityStore
 import com.appautomation.domain.daily.TesterIdentity
 import com.appautomation.presentation.ui.components.IdentityFields
@@ -195,6 +197,7 @@ fun PermissionsScreen(
 
             if (allGranted) {
                 if (!isSettings) Button(
+                    shape = ButtonShape,
                     onClick = onPermissionsGranted,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
@@ -312,6 +315,7 @@ fun PermissionCard(
             if (!isGranted) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
+                    shape = ButtonShape,
                     onClick = onClick,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -402,11 +406,12 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
             when (val m = missing) {
                 SettingsViewModel.Missing.Unavailable -> {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = { viewModel.refreshMissing() }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Coba lagi") }
+                    SecondaryButton(onClick = { viewModel.refreshMissing() }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Coba lagi") }
                 }
                 is SettingsViewModel.Missing.Ready -> if (m.apps.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Button(
+                    shape = ButtonShape,
                         onClick = { confirm = true },
                         colors = ButtonDefaults.buttonColors(containerColor = t.cta, contentColor = t.onCta),
                         modifier = Modifier.fillMaxWidth().height(48.dp)
@@ -424,7 +429,7 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
             title = { Text("Pasang $count app?") },
             text = { Text("App dari daftar web dipasang satu per satu lewat Play Store (gabung tes dulu bila perlu). Butuh kuota dan ruang penyimpanan. HP jangan disentuh selama berjalan.") },
             confirmButton = {
-                Button(onClick = {
+                Button(shape = ButtonShape, onClick = {
                     confirm = false
                     scope.launch {
                         when (val r = viewModel.installMissing()) {
@@ -479,7 +484,7 @@ private fun IdentityCard(identity: TesterIdentityStore.Identity, onSave: (String
             Spacer(modifier = Modifier.height(12.dp))
             IdentityFields(name, email, { name = it }, { email = it }, onDone = { if (changed && identityValid(name, email)) onSave(name, email) })
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { onSave(name, email) },
                 enabled = changed && identityValid(name, email),
                 modifier = Modifier.fillMaxWidth().height(48.dp)

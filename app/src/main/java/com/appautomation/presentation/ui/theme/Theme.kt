@@ -12,6 +12,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
 /**
@@ -44,6 +45,9 @@ fun AppAutomationTheme(content: @Composable () -> Unit) {
         )
     }
 }
+
+/** One button shape everywhere (spec rombak §7): 12 dp corners, never a pill. */
+val ButtonShape = RoundedCornerShape(12.dp)
 
 /** Shorthand: `AppTheme.tokens.cta` inside composables. */
 object AppTheme {

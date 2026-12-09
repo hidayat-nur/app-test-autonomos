@@ -1,5 +1,6 @@
 package com.appautomation.presentation.ui.components
 
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -53,7 +53,7 @@ private fun CredentialRow(label: String, value: String, onCopy: (String) -> Unit
         Text(label, style = MaterialTheme.typography.labelMedium, color = t.muted)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(value, style = MaterialTheme.typography.bodyLarge, color = t.ink, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { onCopy(value) }) { Text("Salin") }
+            SecondaryButton(onClick = { onCopy(value) }) { Text("Salin") }
         }
     }
 }

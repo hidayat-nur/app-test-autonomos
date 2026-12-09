@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.appautomation.presentation.ui.theme.AppRadius
 import com.appautomation.presentation.ui.theme.AppSpace
 import com.appautomation.presentation.ui.theme.AppTheme
+import com.appautomation.presentation.ui.theme.ButtonShape
 import com.appautomation.presentation.viewmodel.DayRingUi
 import com.appautomation.presentation.viewmodel.DayRingUi.Mode
 
@@ -116,7 +117,7 @@ fun NightDay(
             Button(
                 onClick = onResume,
                 colors = ButtonDefaults.buttonColors(containerColor = t.cta, contentColor = t.onCta),
-                shape = RoundedCornerShape(12.dp),
+                shape = ButtonShape,
                 modifier = Modifier.fillMaxWidth().padding(top = AppSpace.md).heightIn(min = 52.dp)
             ) { Text("Lanjutkan", style = MaterialTheme.typography.titleMedium) }
         }
@@ -127,8 +128,8 @@ fun NightDay(
         }
 
         when (ui.mode) {
-            Mode.RUNNING, Mode.PAUSED -> SecondaryButton("Lihat progres", onOpen, Modifier.padding(top = AppSpace.md))
-            Mode.DONE, Mode.ENDED -> SecondaryButton("Tutup", onDismiss, Modifier.padding(top = AppSpace.md))
+            Mode.RUNNING, Mode.PAUSED -> SecondaryButton(onOpen, Modifier.fillMaxWidth().padding(top = AppSpace.md).heightIn(min = AppSpace.touch)) { Text("Lihat progres", style = MaterialTheme.typography.titleSmall) }
+            Mode.DONE, Mode.ENDED -> SecondaryButton(onDismiss, Modifier.fillMaxWidth().padding(top = AppSpace.md).heightIn(min = AppSpace.touch)) { Text("Tutup", style = MaterialTheme.typography.titleSmall) }
             else -> Unit
         }
 
@@ -217,16 +218,4 @@ private fun NoticeLine(icon: ImageVector, text: String, bg: Color, fg: Color, mo
         Spacer(Modifier.width(AppSpace.sm))
         Text(text, style = MaterialTheme.typography.labelLarge, color = fg)
     }
-}
-
-/** Second action on the night surface: a quiet filled field, 12 dp corners, never a second amber button. */
-@Composable
-private fun SecondaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val t = AppTheme.tokens
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = t.surfaceAlt, contentColor = t.ink),
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = AppSpace.touch)
-    ) { Text(label, style = MaterialTheme.typography.titleSmall) }
 }

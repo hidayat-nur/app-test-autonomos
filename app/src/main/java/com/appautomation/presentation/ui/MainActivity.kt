@@ -12,13 +12,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +33,8 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.appautomation.presentation.ui.components.night.NavItem
+import com.appautomation.presentation.ui.components.night.NightNavBar
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.appautomation.presentation.ui.screens.ManualScreen
@@ -117,36 +114,17 @@ fun MainNavigation() {
         containerColor = t.background,
         bottomBar = {
             if (showBar) {
-                NavigationBar(containerColor = t.surface, tonalElevation = 0.dp) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                val count = if (tab.route == Routes.WARNING) warningState.apps.size else 0
-                                if (count > 0) {
-                                    BadgedBox(badge = { Badge { Text(count.toString()) } }) {
-                                        Icon(tab.icon, contentDescription = null)
-                                    }
-                                } else Icon(tab.icon, contentDescription = null)
-                            },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = t.onCta,
-                                selectedTextColor = t.ink,
-                                indicatorColor = t.cta,
-                                unselectedIconColor = t.muted,
-                                unselectedTextColor = t.muted
-                            )
-                        )
+                NightNavBar(
+                    items = tabs.map { NavItem(it.route, it.label, it.icon, if (it.route == Routes.WARNING) warningState.apps.size else 0) },
+                    selected = currentRoute,
+                    onSelect = { item ->
+                        navController.navigate(item.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                }
+                )
             }
         }
     ) { padding ->

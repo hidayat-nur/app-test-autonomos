@@ -1,5 +1,6 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -30,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -153,7 +153,7 @@ fun ManualScreen(onNavigateToRun: () -> Unit, viewModel: ManualViewModel = hiltV
                     }
                 }
                 Spacer(Modifier.height(AppSpace.sm))
-                OutlinedButton(onClick = { viewModel.openPlayStore(app.packageName) }, modifier = Modifier.fillMaxWidth().heightIn(min = AppSpace.touch)) {
+                SecondaryButton(onClick = { viewModel.openPlayStore(app.packageName) }, modifier = Modifier.fillMaxWidth().heightIn(min = AppSpace.touch)) {
                     Text("Buka di Play Store")
                 }
                 Spacer(Modifier.height(AppSpace.md))

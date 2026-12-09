@@ -1,5 +1,6 @@
 package com.appautomation.presentation.ui.components
 
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -64,7 +64,7 @@ fun ErrorState(message: String, modifier: Modifier = Modifier, onRetry: (() -> U
         Text(message, style = MaterialTheme.typography.bodyMedium, color = t.onDangerSoft)
         if (onRetry != null) {
             Spacer(Modifier.height(AppSpace.lg))
-            OutlinedButton(onClick = onRetry) { Text("Coba lagi") }
+            SecondaryButton(onClick = onRetry) { Text("Coba lagi") }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.appautomation.presentation.ui.screens
 
+import com.appautomation.presentation.ui.theme.ButtonShape
+import com.appautomation.presentation.ui.components.night.SecondaryButton
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -33,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -216,7 +217,7 @@ fun TodayScreen(
                         title = "Tidak ada task ${DateKeys.display(state.date)}",
                         body = "Belum ada yang dijadwalkan untuk tanggal ini. Cek hari lain atau admin web."
                     ) {
-                        if (!state.isToday) OutlinedButton(onClick = { viewModel.goToday() }) { Text("Kembali ke hari ini") }
+                        if (!state.isToday) SecondaryButton(onClick = { viewModel.goToday() }) { Text("Kembali ke hari ini") }
                     }
                 }
                 else -> {
@@ -408,24 +409,24 @@ private fun TaskRow(
         // While a run is going the phone must not be touched: cards show status only (owner, 6 Des).
         actions = if (state.runActive || state.otherRunActive) null else ({
             if ((status == RunStatus.FAILED || status == RunStatus.NEEDS_MANUAL) && state.permissionsOk) {
-                Button(onClick = onRetry) { Text("Coba lagi") }
+                Button(shape = ButtonShape, onClick = onRetry) { Text("Coba lagi") }
             }
             when (stage) {
-                Stage.UNINSTALL -> if (installed) OutlinedButton(onClick = {
+                Stage.UNINSTALL -> if (installed) SecondaryButton(onClick = {
                     context.startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:${task.packageName}")))
                 }) { Text("Hapus manual") }
                 Stage.INSTALL -> {
                     if (!installed) {
-                        OutlinedButton(onClick = { UrlOpener.openUrl(context, task.acceptUrl, "Link accept kosong") }) { Text("Gabung tes") }
-                        OutlinedButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
+                        SecondaryButton(onClick = { UrlOpener.openUrl(context, task.acceptUrl, "Link accept kosong") }) { Text("Gabung tes") }
+                        SecondaryButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
                     } else {
-                        OutlinedButton(onClick = { if (!openApp(context, task.packageName)) UrlOpener.openPlayStore(context, task.packageName) }) { Text("Buka app") }
+                        SecondaryButton(onClick = { if (!openApp(context, task.packageName)) UrlOpener.openPlayStore(context, task.packageName) }) { Text("Buka app") }
                     }
                     if (login.isNotBlank()) TextButton(onClick = onShowCredentials) { Text("Lihat login") }
                     if (task.hasCredentials && installed && status != RunStatus.DONE && status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Sudah login") }
                 }
                 Stage.UPDATE, Stage.RATE -> {
-                    OutlinedButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
+                    SecondaryButton(onClick = { UrlOpener.openPlayStore(context, task.packageName) }) { Text("Play Store") }
                     if (status == RunStatus.DONE) TextButton(onClick = onReset) { Text("Batal tandai") }
                     else if (status != RunStatus.RUNNING) TextButton(onClick = onMarkDone) { Text("Tandai selesai") }
                 }
