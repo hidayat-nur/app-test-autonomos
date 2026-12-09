@@ -450,7 +450,7 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
 }
 
 /**
- * Who holds this phone (owner, 9 Des): changeable here any time. The Google account is also the one the AI picks
+ * Who holds this phone (owner, 9 Des): changeable here any time; the screen never mentions the admin reports. The Google account is also the one the AI picks
  * on the account chooser (owner rule: Google only, never email sign-up).
  */
 @Composable
@@ -471,17 +471,13 @@ private fun IdentityCard(identity: TesterIdentityStore.Identity, onSave: (String
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Identitas tester", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Muncul di laporan ke admin. Email Google juga dipakai AI saat app minta masuk lewat tombol Google.",
+                        "Email Google juga dipakai AI saat app minta masuk lewat tombol Google.",
                         style = MaterialTheme.typography.bodySmall, color = t.muted
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             IdentityFields(name, email, { name = it }, { email = it }, onDone = { if (changed && identityValid(name, email)) onSave(name, email) })
-            identity.label?.let {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Dikirim ke admin: $it", style = MaterialTheme.typography.bodySmall, color = t.muted)
-            }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
                 onClick = { onSave(name, email) },

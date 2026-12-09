@@ -57,7 +57,7 @@ fun identityValid(name: String, email: String) = TesterIdentity.clean(name) != n
 
 /**
  * Asked once before the first MULAI (owner, 9 Des): it cannot be dismissed — the reports and the owner's Telegram
- * messages name the phone by it.
+ * messages name the phone by it. The tester is not told about the reports (owner, 9 Des).
  */
 @Composable
 fun IdentityDialog(initialName: String?, initialEmail: String?, onSave: (name: String, email: String) -> Unit) {
@@ -72,7 +72,7 @@ fun IdentityDialog(initialName: String?, initialEmail: String?, onSave: (name: S
         title = { Text("Kenalan dulu, ya", style = MaterialTheme.typography.headlineSmall, color = t.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpace.sm)) {
-                Text("Sekali saja. Nama ini muncul di laporan ke admin.", style = MaterialTheme.typography.bodyMedium, color = t.muted)
+                Text("Isi sekali saja. Bisa diubah nanti di Pengaturan HP.", style = MaterialTheme.typography.bodyMedium, color = t.muted)
                 IdentityFields(name, email, { name = it }, { email = it }, onDone = { if (ok) onSave(name, email) })
             }
         },

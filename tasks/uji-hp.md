@@ -149,3 +149,13 @@ Sudah dicek: galeri debug lingkaran Selesai + daftar (411 dp 1.0 terang, 360 dp 
 sampai di Firestore dalam hitungan detik; admin web lokal desktop & 390 px dengan laporan uji (lalu dihapus).
 Setelah perbaikan review (status efektif, tanggal run, alasan tanpa email) laporan BELUM dicek ulang di Firestore: quota baca
 project habis 7 Des ±08.05 WIB (429) → cek ulang setelah reset ±15.00 WIB. APK rilis terbuka di emulator tanpa crash.
+
+## Langkah 0 — v1.12.0 (9 Des 2026) — daftar cek di HP tim
+APK: `dist/AppAutomation-v1.12.0.apk` (versionCode 15, pasang di atas versi lama, data tetap).
+- [ ] Buka app → dialog "Kenalan dulu, ya" (nama + email Google). Tidak bisa ditutup; Simpan mati sampai keduanya valid.
+- [ ] Setelah Simpan: judul "Hai, <nama>"; buka ulang app → dialog tidak muncul lagi.
+- [ ] Pengaturan HP → Identitas tester → ubah nama → judul ikut berubah.
+- [ ] Admin web → Jadwal hari ini: HP tampil "<nama> · <nama HP> · <email sebelum @>" (mis. "Linda · Galaxy A71 · border11").
+- [ ] Layar tester tidak menyebut admin/laporan.
+Sudah dicek di emulator (update dari v1.11.0, 411 dp terang + 360 dp gelap font 1.3): dialog muncul & menutupi MULAI,
+validasi email, "Hai, Linda", nama tetap setelah update ulang, kartu Pengaturan. Nama HP emulator = "sdk_gphone64_arm64".

@@ -26,6 +26,8 @@ memakai versi terbaru yang mengirim laporan, dan tiap laporan membawa **nama tes
    Field baru `tester` = nama. **Email lengkap tidak pernah dikirim** (rules Firestore masih terbuka). Identitas belum
    lengkap → label lama ("Samsung SM-A155F · 7f2c").
 5. Ganti identitas → laporan berikutnya (≤1 menit) memakai label baru.
+6. **Layar tester netral** (owner 9 Des): tidak menyebut laporan/admin. Dialog: "Isi sekali saja. Bisa diubah nanti di
+   Pengaturan HP."; kartu Pengaturan tanpa baris "Dikirim ke admin".
 
 ### H7 (tertunda dari 7 Des, lihat `tasks/todo.md`)
 Cek data/laporan/cron seperlunya, buka Master sekali, lalu push (= deploy Vercel admin web).

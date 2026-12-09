@@ -16,21 +16,21 @@ Commit per task. Push hanya di T6 (push = deploy Vercel). Emulator saja (A71 jan
   - Verify: `./gradlew test lint`.
   - Files: `data/repository/TesterIdentityStore.kt` (baru), `data/repository/RegisterProfileStore.kt`, `service/DailyReporter.kt`.
 
-- [ ] **T3 — Hari ini: dialog wajib + sapaan** · M
+- [x] **T3 — Hari ini: dialog wajib + sapaan** · M
   - Acceptance: identitas belum lengkap & run tidak aktif → dialog 2 isian (nama, email Google) tanpa Batal, Back tidak
     menutup, Simpan aktif bila valid; judul hari ini "Hai, <nama>".
   - Verify: emulator (tanpa menekan MULAI), screenshot.
   - Files: `presentation/viewmodel/TodayViewModel.kt`, `presentation/ui/screens/TodayScreen.kt`, `components/IdentityDialog.kt` (baru).
 
-- [ ] **T4 — Pengaturan HP: Identitas tester** · S
+- [x] **T4 — Pengaturan HP: Identitas tester** · S
   - Acceptance: bagian "Identitas tester" (nama + email + Simpan) menggantikan "Email akun Google tester (opsional)";
-    menampilkan label yang dikirim ("Dikirim ke admin: Linda · Galaxy A71 · border11").
+    tanpa menyebut admin/laporan (owner 9 Des: layar tester netral).
   - Verify: emulator, screenshot.
   - Files: `presentation/viewmodel/SettingsViewModel.kt`, `presentation/ui/screens/PermissionsScreen.kt`.
 
-- [ ] Checkpoint A: test + lint hijau; screenshot 360 dp terang/gelap/font 1.3.
+- [x] Checkpoint A: test + lint hijau; screenshot 360 dp terang/gelap/font 1.3.
 
-- [ ] **T5 — v1.12.0 (versionCode 15)** · XS
+- [x] **T5 — v1.12.0 (versionCode 15)** · XS
   - Files: `app/build.gradle.kts`, `tasks/uji-hp.md` (§Langkah 0).
 
 - [ ] Review 5 sumbu (agent) + perbaikan.
