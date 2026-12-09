@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,20 +40,11 @@ import com.appautomation.presentation.ui.theme.AppTheme
 fun BigCount(done: Int, total: Int, modifier: Modifier = Modifier) {
     val t = AppTheme.tokens
     val reduceMotion = rememberReduceMotion()
-    val base = MaterialTheme.typography.displayLarge
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
     val numerator = done.toString()
     val denominator = "/$total"
 
     BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$done dari $total" }) {
-        // Undo the user's font scale: 88sp would become 114sp at 1.3 and push the count off a 360 dp phone.
-        val unscaled: TextUnit = (base.fontSize.value / density.fontScale).sp
-        val probe = measurer.measure(numerator + denominator, base.copy(fontSize = unscaled))
-        val maxPx = with(density) { maxWidth.toPx() }
-        val fit = if (probe.size.width > maxPx) maxPx / probe.size.width else 1f
-        val style = base.copy(fontSize = unscaled * fit, lineHeight = unscaled * fit)
-
+        val style = fitDisplayStyle(numerator + denominator, maxWidth)
         Row {
             numerator.forEachIndexed { i, ch ->
                 // Key by position from the right so "9 → 10" rolls the ones digit and adds the tens.
@@ -61,6 +53,30 @@ fun BigCount(done: Int, total: Int, modifier: Modifier = Modifier) {
             Text(denominator, style = style, color = t.inkDim, maxLines = 1)
         }
     }
+}
+
+/** One big word ("SELESAI", "BERES") in the counter's type, sized like [BigCount]. */
+@Composable
+fun BigWord(text: String, color: Color, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        Text(text, style = fitDisplayStyle(text, maxWidth), color = color, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * displayLarge with the user's font scale undone (88sp would become 114sp at 1.3 and push a word off a
+ * 360 dp phone — it is already huge), shrunk further only when [text] is wider than [maxWidth].
+ */
+@Composable
+private fun fitDisplayStyle(text: String, maxWidth: Dp): TextStyle {
+    val base = MaterialTheme.typography.displayLarge
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val unscaled: TextUnit = (base.fontSize.value / density.fontScale).sp
+    val width = measurer.measure(text, base.copy(fontSize = unscaled)).size.width
+    val maxPx = with(density) { maxWidth.toPx() }
+    val fit = if (width > maxPx) maxPx / width else 1f
+    return base.copy(fontSize = unscaled * fit, lineHeight = unscaled * fit)
 }
 
 @Composable

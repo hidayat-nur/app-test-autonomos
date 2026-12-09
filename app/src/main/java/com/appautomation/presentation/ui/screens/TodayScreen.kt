@@ -66,7 +66,7 @@ import com.appautomation.domain.daily.StageSummary
 import com.appautomation.domain.daily.StageToggles
 import com.appautomation.presentation.ui.components.CredentialSheet
 import com.appautomation.presentation.ui.components.IdentityDialog
-import com.appautomation.presentation.ui.components.DayRing
+import com.appautomation.presentation.ui.components.night.NightDay
 import com.appautomation.presentation.ui.components.EmptyState
 import com.appautomation.presentation.ui.components.ErrorState
 import com.appautomation.presentation.ui.components.OfflineBanner
@@ -157,7 +157,7 @@ fun TodayScreen(
                                 state.date == DateKeys.shift(DateKeys.today(), 1) -> "Besok"
                                 else -> "Task"
                             },
-                            style = MaterialTheme.typography.headlineSmall
+                            style = MaterialTheme.typography.titleLarge
                         )
                         Text(DateKeys.display(state.date), style = MaterialTheme.typography.bodyMedium, color = t.muted)
                     }
@@ -182,7 +182,7 @@ fun TodayScreen(
             // Today: the one big ring runs the whole day (also on a day with no web tasks — Test semua still runs).
             val showRing = state.isToday && state.permissionsOk && !state.loading && state.error == null
             if (showRing) item(key = "ring") {
-                DayRing(
+                NightDay(
                     ui = ring, charging = charging,
                     onStart = { scope.launch { handleDayStart(viewModel.startDay()) } },
                     onOpen = onNavigateToRun,

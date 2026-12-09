@@ -57,9 +57,9 @@ fun StartOrb(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "orb-press")
-    val glow = if (reduceMotion) 0.18f else {
+    val glow = if (reduceMotion) 0.5f else {
         val breathe = rememberInfiniteTransition(label = "orb-breathe")
-        breathe.animateFloat(0.10f, 0.26f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "orb-glow").value
+        breathe.animateFloat(0.25f, 0.75f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "orb-glow").value
     }
 
     Box(
@@ -74,11 +74,12 @@ fun StartOrb(
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val bezel = 12.dp.toPx()
             val r = this.size.minDimension / 2
+            val ring = 3.dp.toPx()
+            // Dark bezel with a thin breathing signal ring at its rim (a wide translucent band read as muddy olive).
             drawCircle(t.surfaceAlt, radius = r)
-            drawCircle(t.cta.copy(alpha = glow), radius = r - bezel / 2, style = Stroke(bezel))
-            drawCircle(t.cta, radius = r - bezel - 4.dp.toPx())
+            drawCircle(t.cta.copy(alpha = glow), radius = r - ring / 2, style = Stroke(ring))
+            drawCircle(t.cta, radius = r - 14.dp.toPx())
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 36.dp)) {
             Text(label, style = MaterialTheme.typography.displayMedium, color = t.onCta, textAlign = TextAlign.Center, maxLines = 1)
