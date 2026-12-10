@@ -41,6 +41,13 @@ class DailyReportTest {
         assertEquals(120, DailyReport.cleanReason("y".repeat(300))!!.length)
     }
 
+    // v1.13.1: the Telegram guard reads which web apps each phone has ("Sari 5/10 terpasang").
+    @Test fun `installed web apps are sent sorted, and left out while the server list is unknown`() {
+        val doc = DailyReport.build("2026-12-10", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap(), installed = setOf("b.app", "a.app"))
+        assertEquals(listOf("a.app", "b.app"), doc["installed"])
+        assertFalse(DailyReport.build("2026-12-10", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap()).containsKey("installed"))
+    }
+
     @Test fun `phone label never starts with a dot when the brand is unknown`() {
         assertEquals("HP · ab12", DailyReport.phoneLabel("", " ", "ab12cd"))
         assertEquals("LG LGM-V300K · ab12", DailyReport.phoneLabel("LG", "LGM-V300K", "ab12cd"))

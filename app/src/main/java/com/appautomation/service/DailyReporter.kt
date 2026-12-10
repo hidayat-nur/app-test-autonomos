@@ -7,6 +7,7 @@ import com.appautomation.data.model.TaskType
 import com.appautomation.data.repository.DailyReportRepository
 import com.appautomation.data.repository.DailyTaskRepository
 import com.appautomation.data.repository.DeviceIdStore
+import com.appautomation.data.repository.MasterAppRepository
 import com.appautomation.data.repository.TaskStatusRepository
 import com.appautomation.data.repository.TestedTodayStore
 import com.appautomation.data.repository.TesterIdentityStore
@@ -50,7 +51,8 @@ class DailyReporter @Inject constructor(
     private val launcher: AppLauncher,
     private val deviceIds: DeviceIdStore,
     private val identities: TesterIdentityStore,
-    private val reports: DailyReportRepository
+    private val reports: DailyReportRepository,
+    private val masterApps: MasterAppRepository
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var started = false
@@ -61,6 +63,7 @@ class DailyReporter @Inject constructor(
         val tested: Set<String>,
         val stages: Map<String, Long>,
         val pipelineTouched: Boolean,
+        val installed: Set<String>? = null,
         val phone: String = "",
         val tester: String? = null
     )
@@ -91,7 +94,7 @@ class DailyReporter @Inject constructor(
                 .collect { snap ->
                     if (!snap.pipelineTouched && snap.tested.isEmpty() && snap.stages.isEmpty()) return@collect
                     runCatching {
-                        val doc = DailyReport.build(snap.date, deviceId, snap.phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages, snap.tester)
+                        val doc = DailyReport.build(snap.date, deviceId, snap.phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages, snap.tester, snap.installed)
                         reports.write(snap.date, deviceId, doc)
                     }.onFailure { Log.w(TAG, "report not built", it) }
                 }
@@ -117,7 +120,9 @@ class DailyReporter @Inject constructor(
                 },
                 tested = if (date == DateKeys.today()) apps else emptySet(),
                 stages = if (day.date == date) day.stageMs else emptyMap(),
-                pipelineTouched = rows.isNotEmpty()
+                pipelineTouched = rows.isNotEmpty(),
+                // Server list only (MULAI fetches it); re-checked each tick, so installs show within a minute.
+                installed = masterApps.lastServer.value?.packages?.filter { launcher.isAppInstalled(it) }?.toSet()
             )
         }
     }
