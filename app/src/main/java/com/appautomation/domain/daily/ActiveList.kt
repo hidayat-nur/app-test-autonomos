@@ -41,8 +41,9 @@ class ServerMemo<T : Any>(private val now: () -> Long, private val stampOf: (T) 
     private fun within(since: Long, ms: Long) = now() - since in 0 until ms
 
     /**
-     * A server answer; null = no server answer usable. [stamp] asks the server for the current fingerprint (null = the
-     * server did not answer). [retry] (the tester's "Coba lagi") asks the server even right after a failure.
+     * A server answer; null = no server answer usable. [stamp] asks the server for the current fingerprint; null (no
+     * answer, query refused, no index yet) = read in full as before v1.14. [retry] (the tester's "Coba lagi") asks the
+     * server even right after a failure.
      */
     suspend fun get(
         retry: Boolean = false,
@@ -54,17 +55,12 @@ class ServerMemo<T : Any>(private val now: () -> Long, private val stampOf: (T) 
         val failedRecently = !retry && failedAt?.let { within(it, ActiveList.FAIL_MS) } == true
         if (failedRecently) return fallback()
         val heldStamp = held?.let(stampOf)
-        if (heldStamp != null) {
-            val current = stamp()
-            if (current == null) return failed()
-            if (current == heldStamp) { gotAt = now(); failedAt = null; return held }
-        }
-        val got = fetch() ?: return failed()
+        if (heldStamp != null && stamp() == heldStamp) { gotAt = now(); failedAt = null; return held }
+        val got = fetch()
+        if (got == null) { failedAt = now(); return fallback() }
         last = got; gotAt = now(); failedAt = null
         got
     }
-
-    private fun failed(): T? { failedAt = now(); return fallback() }
 
     private fun fallback(): T? = last?.takeIf { within(gotAt, ActiveList.FALLBACK_MS) }
 }

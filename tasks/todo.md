@@ -3,7 +3,7 @@
 Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradlew lintDebug` · admin-web `npm run build`,
 `npm run lint`. Commit per task. Emulator tanpa key event/tap buta (task asli tim).
 
-- [ ] **T1 Sidik daftar app aktif** — `ServerMemo` + `ActiveList` (sidik `count|sum`), `MasterAppRepository` agregasi
+- [x] **T1 Sidik daftar app aktif** — `ServerMemo` + `ActiveList` (sidik `count|sum`), `MasterAppRepository` agregasi
   `count + sum(updatedAt)` dari server. Terima: `ActiveListTest` (sama → tanpa fetch penuh; beda → fetch; sidik gagal →
   aturan lama), build hijau.
 - [ ] **T2 Tab Manual pakai `fresh()`** — `ManualViewModel.subscribeWeb()` → `fresh(retry)`. Terima: build hijau, tidak

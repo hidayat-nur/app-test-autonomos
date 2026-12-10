@@ -27,7 +27,7 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
     data class ActiveApp(val packageName: String, val appName: String, val acceptUrl: String, val playStoreUrl: String)
 
     sealed class ActivePackages {
-        /** [stamp] = "count|sum(updatedAt)" of the PUBLISHED documents this answer was built from (see [fresh]). */
+        /** [stamp] = server fingerprint "count|sum(updatedAt)" taken just before this list was read; null = none (see [fresh]). */
         data class Ok(
             val packages: Set<String>,
             val fromCache: Boolean,
@@ -52,11 +52,17 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
      * 6 h old, else null. What gets tested must never come from the cache, which can be weeks old.
      */
     suspend fun fresh(retry: Boolean = false): ActivePackages.Ok? = memo.get(retry, stamp = ::serverStamp) {
-        ActiveList.firstFromServer(observeActivePackages()) { it is ActivePackages.Ok && !it.fromCache } as? ActivePackages.Ok
+        // Fingerprint taken BEFORE the list: a change in between makes the next check read again (never the reverse).
+        val stamp = serverStamp()
+        (ActiveList.firstFromServer(observeActivePackages()) { it is ActivePackages.Ok && !it.fromCache } as? ActivePackages.Ok)
+            ?.copy(stamp = stamp)
     }.also { _lastServer.value = memo.last }   // memo.last is @Volatile: safe to read outside its lock
 
-    /** Fingerprint of the PUBLISHED masters straight from the server (one aggregation = 1 read); null = no answer. */
-    private suspend fun serverStamp(): String? = withTimeoutOrNull(ActiveList.TIMEOUT_MS) {
+    /**
+     * Fingerprint of the PUBLISHED masters straight from the server (one aggregation = 1 read); null = no answer.
+     * Needs the composite index master_apps (status, updatedAt); without it Firestore refuses and the list is read in full.
+     */
+    private suspend fun serverStamp(): String? = withTimeoutOrNull(STAMP_TIMEOUT_MS) {
         runCatching {
             val updated = AggregateField.sum("updatedAt")
             val snap = published.aggregate(AggregateField.count(), updated).get(AggregateSource.SERVER).await()
@@ -82,15 +88,15 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
                         playStoreUrl = d.getString("playStoreUrl").orEmpty()
                     )
                 }.distinctBy { it.packageName }
-                val docs = snap?.documents.orEmpty()
-                // Same numbers the server's count/sum aggregation gives (sum skips missing / non-numeric updatedAt).
-                val stamp = stampOf(docs.size.toLong(), docs.sumOf { (it.get("updatedAt") as? Number)?.toLong() ?: 0L })
-                trySend(ActivePackages.Ok(apps.map { it.packageName }.toSet(), fromCache = snap?.metadata?.isFromCache == true, apps = apps, stamp = stamp))
+                trySend(ActivePackages.Ok(apps.map { it.packageName }.toSet(), fromCache = snap?.metadata?.isFromCache == true, apps = apps))
             }
         awaitClose { reg.remove() }
     }
 
     private companion object {
+        /** Short: a silent server must not add a long wait before the full read that follows. */
+        const val STAMP_TIMEOUT_MS = 8_000L
+
         /** A fractional sum (a non-integer updatedAt somewhere) gives no fingerprint: the list is then always re-read. */
         fun stampOf(count: Long, sum: Any?): String? = when (sum) {
             is Long, is Int -> "$count|${(sum as Number).toLong()}"

@@ -93,8 +93,6 @@ class ActiveListTest {
         clock.t += 3 * 60 * 60_000L
         assertEquals("a,b@2|10", memo.get(stamp = { stamps++; "2|10" }, fetch = fetch))
         assertEquals("1 full read, 1 fingerprint", Pair(1, 1), Pair(calls(), stamps))
-        clock.t += 60 * 60_000L
-        assertEquals("confirmed again: the 6 h fallback restarts", "a,b@2|10", memo.get(stamp = { null }, fetch = fetch))
     }
 
     @Test fun `a changed fingerprint reads the list again`() = runTest {
@@ -106,16 +104,15 @@ class ActiveListTest {
         assertEquals(2, calls())
     }
 
-    @Test fun `a silent fingerprint counts as a failure, without waiting for the full read too`() = runTest {
+    @Test fun `no fingerprint answer (silent, refused, no index) reads in full like before`() = runTest {
         val clock = Clock(); val memo = stamped(clock)
-        val (fetch, calls) = fetcher("a@1|1", "b@1|2")
+        val (fetch, calls) = fetcher("a@1|1", "b@1|2", null)
         memo.get(fetch = fetch)
         clock.t += 5 * 60_000L
-        assertEquals("fallback: the held server answer", "a@1|1", memo.get(stamp = { null }, fetch = fetch))
-        assertEquals(1, calls())
-        var stamps = 0
-        assertEquals("a@1|1", memo.get(stamp = { stamps++; "9|9" }, fetch = fetch))
-        assertEquals("not asked again for a minute", 0, stamps)
+        assertEquals("b@1|2", memo.get(stamp = { null }, fetch = fetch))
+        clock.t += 5 * 60_000L
+        assertEquals("both silent: the held server answer", "b@1|2", memo.get(stamp = { null }, fetch = fetch))
+        assertEquals(3, calls())
     }
 
     @Test fun `an answer without a fingerprint is always read in full`() = runTest {
