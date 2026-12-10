@@ -42,6 +42,11 @@ class DailyReportTest {
     }
 
     // v1.13.1: the Telegram guard reads which web apps each phone has ("Sari 5/10 terpasang").
+    @Test fun `the anonymous uid is sent once known, and left out before sign-in`() {
+        assertEquals("uid1", DailyReport.build("2026-12-10", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap(), authUid = "uid1")["authUid"])
+        assertFalse(DailyReport.build("2026-12-10", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap()).containsKey("authUid"))
+    }
+
     @Test fun `installed web apps are sent sorted, and left out while the server list is unknown`() {
         val doc = DailyReport.build("2026-12-10", "d", "p", "1", 0L, emptyMap(), emptySet(), emptyMap(), installed = setOf("b.app", "a.app"))
         assertEquals(listOf("a.app", "b.app"), doc["installed"])

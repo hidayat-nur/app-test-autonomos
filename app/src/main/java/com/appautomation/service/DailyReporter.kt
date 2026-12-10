@@ -2,6 +2,7 @@ package com.appautomation.service
 
 import android.os.Build
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
 import com.appautomation.BuildConfig
 import com.appautomation.data.model.TaskType
 import com.appautomation.data.repository.DailyReportRepository
@@ -52,7 +53,8 @@ class DailyReporter @Inject constructor(
     private val deviceIds: DeviceIdStore,
     private val identities: TesterIdentityStore,
     private val reports: DailyReportRepository,
-    private val masterApps: MasterAppRepository
+    private val masterApps: MasterAppRepository,
+    private val auth: FirebaseAuth
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var started = false
@@ -94,7 +96,7 @@ class DailyReporter @Inject constructor(
                 .collect { snap ->
                     if (!snap.pipelineTouched && snap.tested.isEmpty() && snap.stages.isEmpty()) return@collect
                     runCatching {
-                        val doc = DailyReport.build(snap.date, deviceId, snap.phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages, snap.tester, snap.installed)
+                        val doc = DailyReport.build(snap.date, deviceId, snap.phone, BuildConfig.VERSION_NAME, System.currentTimeMillis(), snap.tasks, snap.tested, snap.stages, snap.tester, snap.installed, auth.currentUser?.uid)
                         reports.write(snap.date, deviceId, doc)
                     }.onFailure { Log.w(TAG, "report not built", it) }
                 }

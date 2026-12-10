@@ -7,6 +7,7 @@ import com.appautomation.data.repository.DeviceIdStore
 import com.appautomation.service.AppLauncher
 import com.appautomation.service.AppMonitor
 import com.appautomation.service.agent.DeepSeekClient
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import dagger.Module
 import dagger.Provides
@@ -36,6 +37,10 @@ object AppModule {
     fun provideFirebaseFirestore(): FirebaseFirestore {
         return FirebaseFirestore.getInstance()
     }
+
+    @Provides
+    @Singleton
+    fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
     
     /** No proxy url/token (no local.properties entry) = screen agent disabled; the heuristic pipeline still runs. */
     @Provides

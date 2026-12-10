@@ -8,7 +8,7 @@ Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradl
   aturan lama), build hijau.
 - [x] **T2 Tab Manual pakai `fresh()`** — `ManualViewModel.subscribeWeb()` → `fresh(retry)`. Terima: build hijau, tidak
   ada lagi pemakai `observeActivePackages()` di luar repository.
-- [ ] **T3 Login anonim + `authUid`** — firebase-auth, sign-in di `AppAutomationApp`, laporan `authUid`; aktifkan
+- [x] **T3 Login anonim + `authUid`** — firebase-auth, sign-in di `AppAutomationApp`, laporan `authUid`; aktifkan
   provider Anonymous di project. Terima: test laporan, emulator log uid.
 - [ ] **T4 Admin: password + AI proxy hemat + Master hemat** — `middleware.ts` Basic Auth, `reserveAiCall` cache total,
   kurangi `loadCounts` setelah aksi. Env `ADMIN_PASSWORD` di Vercel. Terima: build/lint, curl 401/200.

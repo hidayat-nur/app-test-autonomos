@@ -50,7 +50,9 @@ object DailyReport {
         stageMs: Map<String, Long>,
         tester: String? = null,
         /** Active web apps installed on this phone; null (server list not known yet) keeps the stored field. */
-        installed: Set<String>? = null
+        installed: Set<String>? = null,
+        /** Firebase anonymous uid (v1.14); null (not signed in yet) keeps the stored field. */
+        authUid: String? = null
     ): Map<String, Any> = buildMap {
         put("date", date)
         put("device", deviceId)
@@ -68,5 +70,6 @@ object DailyReport {
         put("tested", tested.sorted())
         if (stageMs.isNotEmpty()) put("stages", stageMs)
         installed?.let { put("installed", it.sorted()) }
+        authUid?.let { put("authUid", it) }
     }
 }

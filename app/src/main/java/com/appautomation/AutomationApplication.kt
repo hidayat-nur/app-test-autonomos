@@ -3,6 +3,7 @@ package com.appautomation
 import android.app.Application
 import android.os.Build
 import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.appautomation.service.DailyReporter
 import dagger.hilt.android.HiltAndroidApp
@@ -13,6 +14,7 @@ class AutomationApplication : Application() {
 
     /** Lazy and started off the main thread: building it pulls in the run engines, Room and Firestore. */
     @Inject lateinit var dailyReporter: dagger.Lazy<DailyReporter>
+    @Inject lateinit var auth: FirebaseAuth
     
     companion object {
         private const val TAG = "AutomationApp"
@@ -27,12 +29,26 @@ class AutomationApplication : Application() {
         // Log device info
         logDeviceInfo()
 
+        signInAnonymously()
+
         // Fase 3 P3: this phone's day, reported to the admin web.
         kotlin.concurrent.thread(name = "daily-reporter") { dailyReporter.get().start() }
         
         Log.d(TAG, "✅ App initialized with remote crash monitoring")
     }
     
+    /**
+     * v1.14: every phone signs in to Firebase without any screen (anonymous; the account stays on the phone), so the
+     * Firestore rules can later require a signed-in caller. Best effort: on failure (offline, provider not enabled yet)
+     * the app works as before and the next start tries again. The uid goes into the daily report (`authUid`).
+     */
+    private fun signInAnonymously() {
+        if (auth.currentUser != null) return
+        auth.signInAnonymously()
+            .addOnSuccessListener { Log.d(TAG, "signed in anonymously: ${it.user?.uid}") }
+            .addOnFailureListener { Log.w(TAG, "anonymous sign-in failed", it) }
+    }
+
     private fun initializeCrashlytics() {
         try {
             val crashlytics = FirebaseCrashlytics.getInstance()
