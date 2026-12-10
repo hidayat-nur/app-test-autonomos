@@ -12,5 +12,10 @@ Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradl
   provider Anonymous di project. Terima: test laporan, emulator log uid.
 - [x] **T4 Admin: password + AI proxy hemat + Master hemat** — `middleware.ts` Basic Auth, `reserveAiCall` cache total,
   kurangi `loadCounts` setelah aksi. Env `ADMIN_PASSWORD` di Vercel. Terima: build/lint, curl 401/200.
-- [ ] **T5 Rilis** — v1.14.0 (versionCode 19), APK rilis ke `dist/`, emulator smoke, review 5 sumbu, push, draf
+- [x] **T5 Rilis** — v1.14.0 (versionCode 19), APK rilis ke `dist/`, emulator smoke, review 5 sumbu, push, draf
   `firestore.rules` tahap 3.
+
+Selesai 10 Des ±16.25: APK `dist/AppAutomation-v1.14.0.apk` (vc 19). Review APPROVE, temuan diperbaiki (1d12600). Emulator
+`appautomation_uji`: pasang di atas v1.13.1 tanpa hapus data, Hari ini + Manual tampil, tanpa crash. Pemilik project harus:
+buat index master_apps (status, updatedAt) + aktifkan Firebase Auth Anonymous (lihat spec). Halaman Master lokal-patch
+setelah aksi = BELUM (hemat kecil, risiko besar di page.tsx 1.2 rb baris).
