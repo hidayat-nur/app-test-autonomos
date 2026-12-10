@@ -87,6 +87,8 @@ class DayRunCoordinator @Inject constructor(
         return when (val r = daily.start(date)) {
             DailyRunManager.StartResult.Started -> {
                 _state.update { State(phase = Phase.DAILY, dailyTotal = daily.state.value.progress.total, stageMs = it.stageMs, date = date) }
+                // The report's "installed" needs the server list from the start of the run, not only from Test.
+                scope.launch { planner.warm() }
                 watchDaily()
                 StartResult.Started
             }

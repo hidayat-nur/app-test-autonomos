@@ -11,8 +11,6 @@ import com.appautomation.service.daily.DailyRunManager
 import com.appautomation.util.Constants
 import com.appautomation.util.PermissionHelper
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.withTimeoutOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,12 +52,10 @@ class SettingsViewModel @Inject constructor(
     private val _missing = MutableStateFlow<Missing>(Missing.Loading)
     val missing: StateFlow<Missing> = _missing.asStateFlow()
 
-    /** One-shot read of the web list (on screen resume); offline with no cache = Unavailable, never "0 missing". */
+    /** The server's web list (on screen resume); no answer = Unavailable, never "0 missing" from a stale cache. */
     fun refreshMissing() = viewModelScope.launch(Dispatchers.IO) {
         if (_missing.value !is Missing.Ready) _missing.value = Missing.Loading
-        val web = withTimeoutOrNull(WEB_LIST_TIMEOUT) {
-            masterApps.observeActivePackages().firstOrNull { it !is MasterAppRepository.ActivePackages.Ok || !it.isUnknown }
-        } as? MasterAppRepository.ActivePackages.Ok
+        val web = masterApps.fresh()
         _missing.value = if (web == null) Missing.Unavailable
         else Missing.Ready(web.apps.filter { !launcher.isAppInstalled(it.packageName) })
     }
@@ -143,6 +139,5 @@ class SettingsViewModel @Inject constructor(
     companion object {
         const val MIN_DURATION = 1
         const val MAX_DURATION = 60
-        private const val WEB_LIST_TIMEOUT = 20_000L
     }
 }

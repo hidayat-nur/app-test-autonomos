@@ -7,8 +7,6 @@ import com.appautomation.data.repository.TestedTodayStore
 import com.appautomation.domain.daily.DailyTestPlan
 import com.appautomation.util.Constants
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -34,16 +32,15 @@ class TestAllPlanner @Inject constructor(
         return prefs.getInt(Constants.PREF_GLOBAL_DURATION, Constants.DEFAULT_DURATION_MINUTES) * 60_000L
     }
 
+    /** Fetches the server's web list ahead of Test (failure is fine: Test asks again). */
+    suspend fun warm() { masterApps.fresh() }
+
     suspend fun remaining(): Plan {
-        val web = withTimeoutOrNull(WEB_LIST_TIMEOUT) {
-            masterApps.observeActivePackages().firstOrNull { it is MasterAppRepository.ActivePackages.Ok && !it.isUnknown }
-        } as? MasterAppRepository.ActivePackages.Ok ?: return Plan.WebListUnavailable
+        val web = masterApps.fresh() ?: return Plan.WebListUnavailable
         testedToday.refresh()
         val duration = durationMs()
         val installed = web.apps.filter { launcher.isAppInstalled(it.packageName) }
         val left = DailyTestPlan.remaining(installed, { it.packageName }, testedToday.tested.value)
         return Plan.Ok(left.map { AppTask(packageName = it.packageName, appName = it.appName, durationMillis = duration) })
     }
-
-    private companion object { const val WEB_LIST_TIMEOUT = 20_000L }
 }
