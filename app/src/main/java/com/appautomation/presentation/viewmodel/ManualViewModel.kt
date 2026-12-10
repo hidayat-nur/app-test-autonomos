@@ -56,32 +56,29 @@ class ManualViewModel @Inject constructor(
 
     init {
         refresh()
-        subscribeWeb()
         viewModelScope.launch { testedToday.tested.collect { t -> _state.value = _state.value.copy(tested = t); publish() } }
     }
 
-    /** Re-read installed apps and the per-app duration (on screen resume). */
+    /** Re-read installed apps, the per-app duration and the active list (on screen resume; the list is memoised). */
     fun refresh() = viewModelScope.launch(Dispatchers.IO) {
+        subscribeWeb()
         testedToday.refresh()
         installed = launcher.getInstalledApps(false)
         _state.value = _state.value.copy(durationMinutes = (planner.durationMs() / 60_000).toInt().coerceAtLeast(1))
         publish()
     }
 
-    /** A Firestore listener that errored is dead: "Coba lagi" starts a new one. */
-    fun subscribeWeb() {
+    /**
+     * The server's active list, read once per open ([MasterAppRepository.fresh]: shared memo + fingerprint, v1.14) instead
+     * of a live listener that re-read ~220 documents on every reconnect. [retry] = the tester's "Coba lagi".
+     */
+    fun subscribeWeb(retry: Boolean = false) {
         webJob?.cancel()
         if (web == null) _state.value = _state.value.copy(loading = true, error = null)
         webJob = viewModelScope.launch(Dispatchers.IO) {
-            masterApps.observeActivePackages().collect { r ->
-                when (r) {
-                    is MasterAppRepository.ActivePackages.Ok ->
-                        if (r.isUnknown) { if (web == null) _state.value = _state.value.copy(loading = false, error = "Daftar app web belum termuat (offline)") }
-                        else { web = r.packages; publish() }
-                    is MasterAppRepository.ActivePackages.Error ->
-                        if (web == null) _state.value = _state.value.copy(loading = false, error = r.message)
-                }
-            }
+            val r = masterApps.fresh(retry)
+            if (r != null) { web = r.packages; publish() }
+            else if (web == null) _state.value = _state.value.copy(loading = false, error = "Daftar app web belum termuat (offline)")
         }
     }
 

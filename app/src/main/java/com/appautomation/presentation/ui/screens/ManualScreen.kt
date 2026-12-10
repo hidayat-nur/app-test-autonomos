@@ -119,7 +119,7 @@ fun ManualScreen(onNavigateToRun: () -> Unit, viewModel: ManualViewModel = hiltV
             }
             when {
                 state.loading -> item { SkeletonList(rows = 6) }
-                state.error != null -> item { ErrorState("Daftar app dari web belum bisa dimuat. Cek internet, lalu coba lagi.", onRetry = { viewModel.subscribeWeb() }) }
+                state.error != null -> item { ErrorState("Daftar app dari web belum bisa dimuat. Cek internet, lalu coba lagi.", onRetry = { viewModel.subscribeWeb(retry = true) }) }
                 state.apps.isEmpty() -> item {
                     EmptyState(Icons.Default.Apps, "Belum ada app dari daftar web", "Di sini hanya app yang sedang dites (ada di admin web) dan sudah terpasang di HP ini.")
                 }

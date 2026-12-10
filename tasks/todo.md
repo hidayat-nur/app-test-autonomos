@@ -6,7 +6,7 @@ Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradl
 - [x] **T1 Sidik daftar app aktif** — `ServerMemo` + `ActiveList` (sidik `count|sum`), `MasterAppRepository` agregasi
   `count + sum(updatedAt)` dari server. Terima: `ActiveListTest` (sama → tanpa fetch penuh; beda → fetch; sidik gagal →
   aturan lama), build hijau.
-- [ ] **T2 Tab Manual pakai `fresh()`** — `ManualViewModel.subscribeWeb()` → `fresh(retry)`. Terima: build hijau, tidak
+- [x] **T2 Tab Manual pakai `fresh()`** — `ManualViewModel.subscribeWeb()` → `fresh(retry)`. Terima: build hijau, tidak
   ada lagi pemakai `observeActivePackages()` di luar repository.
 - [ ] **T3 Login anonim + `authUid`** — firebase-auth, sign-in di `AppAutomationApp`, laporan `authUid`; aktifkan
   provider Anonymous di project. Terima: test laporan, emulator log uid.
