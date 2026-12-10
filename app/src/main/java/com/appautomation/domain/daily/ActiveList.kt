@@ -35,10 +35,13 @@ class ServerMemo<T : Any>(private val now: () -> Long) {
 
     private fun within(since: Long, ms: Long) = now() - since in 0 until ms
 
-    /** A server answer, fetched at most once per [ActiveList.MAX_AGE_MS]; null = no server answer usable. */
-    suspend fun get(fetch: suspend () -> T?): T? = lock.withLock {
+    /**
+     * A server answer, fetched at most once per [ActiveList.MAX_AGE_MS]; null = no server answer usable.
+     * [retry] (the tester's "Coba lagi") asks the server even right after a failure.
+     */
+    suspend fun get(retry: Boolean = false, fetch: suspend () -> T?): T? = lock.withLock {
         last?.takeIf { within(gotAt, ActiveList.MAX_AGE_MS) }?.let { return it }
-        val failedRecently = failedAt?.let { within(it, ActiveList.FAIL_MS) } == true
+        val failedRecently = !retry && failedAt?.let { within(it, ActiveList.FAIL_MS) } == true
         val got = if (failedRecently) null else fetch()
         if (got != null) {
             last = got; gotAt = now(); failedAt = null

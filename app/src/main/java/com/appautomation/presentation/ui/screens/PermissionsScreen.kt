@@ -407,7 +407,7 @@ private fun MissingAppsCard(viewModel: SettingsViewModel, onNavigateToRun: () ->
             when (val m = missing) {
                 SettingsViewModel.Missing.Unavailable -> {
                     Spacer(Modifier.height(8.dp))
-                    SecondaryButton(onClick = { viewModel.refreshMissing() }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Coba lagi") }
+                    SecondaryButton(onClick = { viewModel.refreshMissing(retry = true) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Coba lagi") }
                 }
                 is SettingsViewModel.Missing.Ready -> if (m.apps.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))

@@ -53,9 +53,9 @@ class SettingsViewModel @Inject constructor(
     val missing: StateFlow<Missing> = _missing.asStateFlow()
 
     /** The server's web list (on screen resume); no answer = Unavailable, never "0 missing" from a stale cache. */
-    fun refreshMissing() = viewModelScope.launch(Dispatchers.IO) {
+    fun refreshMissing(retry: Boolean = false) = viewModelScope.launch(Dispatchers.IO) {
         if (_missing.value !is Missing.Ready) _missing.value = Missing.Loading
-        val web = masterApps.fresh()
+        val web = masterApps.fresh(retry)
         _missing.value = if (web == null) Missing.Unavailable
         else Missing.Ready(web.apps.filter { !launcher.isAppInstalled(it.packageName) })
     }
