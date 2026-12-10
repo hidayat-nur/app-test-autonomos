@@ -39,6 +39,14 @@ object DailyReport {
     fun cleanReason(reason: String?): String? =
         reason?.replace(EMAIL, "[akun]")?.replace(IN_FRONT, "")?.trim()?.takeIf { it.isNotEmpty() }?.take(REASON_MAX)
 
+    /**
+     * The apps to report as tested in [reportDate]'s document. [tested] is the phone's set for [today]. A run of an
+     * earlier date ([runDate], e.g. yesterday's tasks done the next morning, owner 10 Des) tests under that date, so its
+     * report gets the set too — before v1.14 it got nothing and the phone looked untested. Any other date: none.
+     */
+    fun testedFor(reportDate: String, today: String, runDate: String, tested: Set<String>): Set<String> =
+        if (reportDate == today || reportDate == runDate) tested else emptySet()
+
     fun build(
         date: String,
         deviceId: String,

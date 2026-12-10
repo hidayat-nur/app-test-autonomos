@@ -127,7 +127,7 @@ class DailyReporter @Inject constructor(
                     val p = effective.getValue(t.id)
                     t.id to DailyReport.Task(p.status, CardReason.of(p, reasons[t.id], t.hasCredentials))
                 },
-                tested = if (date == DateKeys.today()) apps else emptySet(),
+                tested = DailyReport.testedFor(date, DateKeys.today(), day.date, apps),
                 stages = if (day.date == date) day.stageMs else emptyMap(),
                 pipelineTouched = rows.isNotEmpty()
             )

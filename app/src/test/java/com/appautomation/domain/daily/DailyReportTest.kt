@@ -81,4 +81,12 @@ class DailyReportTest {
     @Test fun `doc id is one per phone per day`() {
         assertEquals("2026-12-07_dev", DailyReport.docId("2026-12-07", "dev"))
     }
+
+    @Test fun `yesterday's tasks run the next morning report the morning's tests under yesterday`() {
+        val apps = setOf("a.app")
+        assertEquals(apps, DailyReport.testedFor("2026-12-10", "2026-12-11", "2026-12-10", apps))
+        assertEquals(apps, DailyReport.testedFor("2026-12-11", "2026-12-11", "2026-12-10", apps))
+        assertEquals(apps, DailyReport.testedFor("2026-12-11", "2026-12-11", "", apps))
+        assertEquals(emptySet<String>(), DailyReport.testedFor("2026-12-09", "2026-12-11", "2026-12-10", apps))
+    }
 }
