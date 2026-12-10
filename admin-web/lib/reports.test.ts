@@ -50,6 +50,12 @@ test('normalizeReport drops unusable docs and repairs odd fields', () => {
     assert.equal(summaryLine(summarizeTask([r], 't')), 'HP: 1 belum');
 });
 
+// v1.13.1: active web apps installed on the phone; absent on older app versions.
+test('normalizeReport keeps installed apps only when the phone sent them', () => {
+    assert.deepEqual(normalizeReport({ phone: 'HP', tasks: {}, installed: ['a.app', 3, 'b.app'] })!.installed, ['a.app', 'b.app']);
+    assert.equal(normalizeReport({ phone: 'HP', tasks: {} })!.installed, undefined);
+});
+
 test('phones with the same label stay apart by device', () => {
     const twins = [report({ device: 'a', phone: 'Same · 1', tasks: { t: { status: 'DONE' } } }), report({ device: 'b', phone: 'Same · 1', tasks: { t: { status: 'DONE' } } })];
     assert.deepEqual(summarizeTask(twins, 't').phones.map(p => p.device), ['a', 'b']);

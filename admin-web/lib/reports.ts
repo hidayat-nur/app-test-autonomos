@@ -15,6 +15,8 @@ export interface DailyReport {
     tested: string[];
     /** Active ms per stage: UNINSTALL, INSTALL, UPDATE, RATE, TEST. */
     stages?: Record<string, number>;
+    /** Active web apps installed on the phone (app v1.13.1+). */
+    installed?: string[];
 }
 
 export interface PhoneOutcome {
@@ -83,6 +85,7 @@ export function normalizeReport(raw: unknown): DailyReport | null {
         tasks,
         tested: Array.isArray(raw.tested) ? raw.tested.filter((p): p is string => typeof p === 'string') : [],
         stages: isObject(raw.stages) ? (raw.stages as Record<string, number>) : undefined,
+        installed: Array.isArray(raw.installed) ? raw.installed.filter((p): p is string => typeof p === 'string') : undefined,
     };
 }
 
