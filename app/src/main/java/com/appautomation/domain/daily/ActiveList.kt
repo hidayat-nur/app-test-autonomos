@@ -13,8 +13,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object ActiveList {
     const val TIMEOUT_MS = 20_000L
-    /** A server answer this young is reused, so screens opened close together read Firestore once. */
-    const val MAX_AGE_MS = 10 * 60_000L
+    /** A server answer this young is reused without asking anything, so screens opened together read Firestore once. */
+    const val MAX_AGE_MS = 2 * 60_000L
     /** After a silent server, callers get an answer at once for this long instead of each waiting [TIMEOUT_MS]. */
     const val FAIL_MS = 60_000L
     /** Server silent (a short drop): a server answer this young still beats stopping the night's run. */
@@ -25,8 +25,13 @@ object ActiveList {
         withTimeoutOrNull(timeoutMs) { answers.firstOrNull(fromServer) }
 }
 
-/** Remembers server answers by [ActiveList]'s rules; [now] is a monotonic clock (elapsedRealtime). */
-class ServerMemo<T : Any>(private val now: () -> Long) {
+/**
+ * Remembers server answers by [ActiveList]'s rules; [now] is a monotonic clock (elapsedRealtime).
+ * [stampOf] = the answer's fingerprint (v1.14: count|sum(updatedAt) of the PUBLISHED masters). After
+ * [ActiveList.MAX_AGE_MS] the server is first asked only for the fingerprint (1 read); unchanged = the answer is reused
+ * instead of reading every document again (220 reads).
+ */
+class ServerMemo<T : Any>(private val now: () -> Long, private val stampOf: (T) -> String? = { null }) {
     private val lock = Mutex()
     @Volatile var last: T? = null
         private set
@@ -36,18 +41,30 @@ class ServerMemo<T : Any>(private val now: () -> Long) {
     private fun within(since: Long, ms: Long) = now() - since in 0 until ms
 
     /**
-     * A server answer, fetched at most once per [ActiveList.MAX_AGE_MS]; null = no server answer usable.
-     * [retry] (the tester's "Coba lagi") asks the server even right after a failure.
+     * A server answer; null = no server answer usable. [stamp] asks the server for the current fingerprint (null = the
+     * server did not answer). [retry] (the tester's "Coba lagi") asks the server even right after a failure.
      */
-    suspend fun get(retry: Boolean = false, fetch: suspend () -> T?): T? = lock.withLock {
-        last?.takeIf { within(gotAt, ActiveList.MAX_AGE_MS) }?.let { return it }
+    suspend fun get(
+        retry: Boolean = false,
+        stamp: suspend () -> String? = { null },
+        fetch: suspend () -> T?
+    ): T? = lock.withLock {
+        val held = last
+        held?.takeIf { within(gotAt, ActiveList.MAX_AGE_MS) }?.let { return it }
         val failedRecently = !retry && failedAt?.let { within(it, ActiveList.FAIL_MS) } == true
-        val got = if (failedRecently) null else fetch()
-        if (got != null) {
-            last = got; gotAt = now(); failedAt = null
-            return got
+        if (failedRecently) return fallback()
+        val heldStamp = held?.let(stampOf)
+        if (heldStamp != null) {
+            val current = stamp()
+            if (current == null) return failed()
+            if (current == heldStamp) { gotAt = now(); failedAt = null; return held }
         }
-        if (!failedRecently) failedAt = now()
-        last?.takeIf { within(gotAt, ActiveList.FALLBACK_MS) }
+        val got = fetch() ?: return failed()
+        last = got; gotAt = now(); failedAt = null
+        got
     }
+
+    private fun failed(): T? { failedAt = now(); return fallback() }
+
+    private fun fallback(): T? = last?.takeIf { within(gotAt, ActiveList.FALLBACK_MS) }
 }
