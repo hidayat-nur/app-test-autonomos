@@ -8,6 +8,7 @@ import com.google.firebase.firestore.AggregateField
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,9 +52,8 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
      * the server's fingerprint changed (v1.14: 1 read instead of ~220); a silent server gives a server answer under
      * 6 h old, else null. What gets tested must never come from the cache, which can be weeks old.
      */
-    suspend fun fresh(retry: Boolean = false): ActivePackages.Ok? = memo.get(retry, stamp = ::serverStamp) {
-        // Fingerprint taken BEFORE the list: a change in between makes the next check read again (never the reverse).
-        val stamp = serverStamp()
+    suspend fun fresh(retry: Boolean = false): ActivePackages.Ok? = memo.get(retry, stamp = ::serverStamp) { stamp ->
+        // The fingerprint was taken BEFORE the list: a change in between makes the next check read again (never the reverse).
         (ActiveList.firstFromServer(observeActivePackages()) { it is ActivePackages.Ok && !it.fromCache } as? ActivePackages.Ok)
             ?.copy(stamp = stamp)
     }.also { _lastServer.value = memo.last }   // memo.last is @Volatile: safe to read outside its lock
@@ -63,11 +63,16 @@ class MasterAppRepository @Inject constructor(private val firestore: FirebaseFir
      * Needs the composite index master_apps (status, updatedAt); without it Firestore refuses and the list is read in full.
      */
     private suspend fun serverStamp(): String? = withTimeoutOrNull(STAMP_TIMEOUT_MS) {
-        runCatching {
+        try {
             val updated = AggregateField.sum("updatedAt")
             val snap = published.aggregate(AggregateField.count(), updated).get(AggregateSource.SERVER).await()
             stampOf(snap.count, snap.get(updated))
-        }.onFailure { Log.w("MasterAppRepo", "fingerprint unavailable", it) }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("MasterAppRepo", "fingerprint unavailable", e)
+            null
+        }
     }
 
     fun observeActivePackages(): Flow<ActivePackages> = callbackFlow {

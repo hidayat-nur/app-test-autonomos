@@ -15,6 +15,8 @@ object ActiveList {
     const val TIMEOUT_MS = 20_000L
     /** A server answer this young is reused without asking anything, so screens opened together read Firestore once. */
     const val MAX_AGE_MS = 2 * 60_000L
+    /** Same for an answer without a fingerprint (index missing): re-checking it costs a full read, as in v1.13.1. */
+    const val MAX_AGE_UNSTAMPED_MS = 10 * 60_000L
     /** After a silent server, callers get an answer at once for this long instead of each waiting [TIMEOUT_MS]. */
     const val FAIL_MS = 60_000L
     /** Server silent (a short drop): a server answer this young still beats stopping the night's run. */
@@ -41,22 +43,24 @@ class ServerMemo<T : Any>(private val now: () -> Long, private val stampOf: (T) 
     private fun within(since: Long, ms: Long) = now() - since in 0 until ms
 
     /**
-     * A server answer; null = no server answer usable. [stamp] asks the server for the current fingerprint; null (no
-     * answer, query refused, no index yet) = read in full as before v1.14. [retry] (the tester's "Coba lagi") asks the
-     * server even right after a failure.
+     * A server answer; null = no server answer usable. [stamp] asks the server for the current fingerprint, once per
+     * call; null (no answer, query refused, no index yet) = read in full as before v1.14. [fetch] gets that same
+     * fingerprint to keep with its answer. [retry] (the tester's "Coba lagi") asks the server even right after a failure.
      */
     suspend fun get(
         retry: Boolean = false,
         stamp: suspend () -> String? = { null },
-        fetch: suspend () -> T?
+        fetch: suspend (stamp: String?) -> T?
     ): T? = lock.withLock {
         val held = last
-        held?.takeIf { within(gotAt, ActiveList.MAX_AGE_MS) }?.let { return it }
+        val heldStamp = held?.let(stampOf)
+        val maxAge = if (heldStamp != null) ActiveList.MAX_AGE_MS else ActiveList.MAX_AGE_UNSTAMPED_MS
+        held?.takeIf { within(gotAt, maxAge) }?.let { return it }
         val failedRecently = !retry && failedAt?.let { within(it, ActiveList.FAIL_MS) } == true
         if (failedRecently) return fallback()
-        val heldStamp = held?.let(stampOf)
-        if (heldStamp != null && stamp() == heldStamp) { gotAt = now(); failedAt = null; return held }
-        val got = fetch()
+        val current = stamp()
+        if (heldStamp != null && current == heldStamp) { gotAt = now(); failedAt = null; return held }
+        val got = fetch(current)
         if (got == null) { failedAt = now(); return fallback() }
         last = got; gotAt = now(); failedAt = null
         got

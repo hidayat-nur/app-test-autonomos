@@ -60,12 +60,14 @@ class ManualViewModel @Inject constructor(
     }
 
     /** Re-read installed apps, the per-app duration and the active list (on screen resume; the list is memoised). */
-    fun refresh() = viewModelScope.launch(Dispatchers.IO) {
+    fun refresh(): Job {
         subscribeWeb()
-        testedToday.refresh()
-        installed = launcher.getInstalledApps(false)
-        _state.value = _state.value.copy(durationMinutes = (planner.durationMs() / 60_000).toInt().coerceAtLeast(1))
-        publish()
+        return viewModelScope.launch(Dispatchers.IO) {
+            testedToday.refresh()
+            installed = launcher.getInstalledApps(false)
+            _state.value = _state.value.copy(durationMinutes = (planner.durationMs() / 60_000).toInt().coerceAtLeast(1))
+            publish()
+        }
     }
 
     /**
@@ -73,6 +75,8 @@ class ManualViewModel @Inject constructor(
      * of a live listener that re-read ~220 documents on every reconnect. [retry] = the tester's "Coba lagi".
      */
     fun subscribeWeb(retry: Boolean = false) {
+        // Opening the screen calls this twice (init + ON_RESUME): let a read in flight finish instead of restarting it.
+        if (!retry && webJob?.isActive == true) return
         webJob?.cancel()
         if (web == null) _state.value = _state.value.copy(loading = true, error = null)
         webJob = viewModelScope.launch(Dispatchers.IO) {

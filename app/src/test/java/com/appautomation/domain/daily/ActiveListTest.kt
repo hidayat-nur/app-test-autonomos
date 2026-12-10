@@ -35,16 +35,16 @@ class ActiveListTest {
     }
 
     private class Clock(var t: Long = 1_000L) { fun now() = t }
-    private fun fetcher(vararg answers: String?): Pair<suspend () -> String?, () -> Int> {
+    private fun fetcher(vararg answers: String?): Pair<suspend (String?) -> String?, () -> Int> {
         var calls = 0
-        return Pair({ answers.getOrNull(calls++) }, { calls })
+        return Pair({ _ -> answers.getOrNull(calls++) }, { calls })
     }
 
-    @Test fun `a server answer is reused for 2 minutes, then fetched again`() = runTest {
+    @Test fun `an answer without a fingerprint is reused for 10 minutes, then fetched again`() = runTest {
         val clock = Clock(); val memo = ServerMemo<String>(clock::now)
         val (fetch, calls) = fetcher("v1", "v2")
         assertEquals("v1", memo.get(fetch = fetch))
-        clock.t += 60_000L
+        clock.t += 9 * 60_000L
         assertEquals("v1", memo.get(fetch = fetch))
         assertEquals(1, calls())
         clock.t += 60_000L
@@ -92,7 +92,10 @@ class ActiveListTest {
         assertEquals("a,b@2|10", memo.get(stamp = { stamps++; "2|10" }, fetch = fetch))
         clock.t += 3 * 60 * 60_000L
         assertEquals("a,b@2|10", memo.get(stamp = { stamps++; "2|10" }, fetch = fetch))
-        assertEquals("1 full read, 1 fingerprint", Pair(1, 1), Pair(calls(), stamps))
+        assertEquals("1 full read, 1 fingerprint per call", Pair(1, 2), Pair(calls(), stamps))
+        clock.t += 60_000L
+        assertEquals("a stamped answer is trusted 2 min without asking", "a,b@2|10", memo.get(stamp = { stamps++; "x" }, fetch = fetch))
+        assertEquals(2, stamps)
     }
 
     @Test fun `a changed fingerprint reads the list again`() = runTest {
@@ -119,8 +122,18 @@ class ActiveListTest {
         val clock = Clock(); val memo = ServerMemo<String>(clock::now) { null }
         val (fetch, calls) = fetcher("v1", "v2")
         memo.get(stamp = { "x" }, fetch = fetch)
-        clock.t += 5 * 60_000L
+        clock.t += 11 * 60_000L
         assertEquals("v2", memo.get(stamp = { "x" }, fetch = fetch))
         assertEquals(2, calls())
+    }
+
+    @Test fun `the fingerprint is asked once per call and handed to the full read`() = runTest {
+        val clock = Clock(); val memo = stamped(clock)
+        var stamps = 0
+        var handed: String? = null
+        memo.get(stamp = { stamps++; "1|1" }, fetch = { s -> handed = s; "a@1|1" })
+        clock.t += 5 * 60_000L
+        memo.get(stamp = { stamps++; "2|5" }, fetch = { s -> handed = s; "b@2|5" })
+        assertEquals(Pair(2, "2|5"), Pair(stamps, handed))
     }
 }

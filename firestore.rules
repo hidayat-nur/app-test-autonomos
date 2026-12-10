@@ -1,0 +1,43 @@
+// DRAF tahap 3 (spec v1.14 §2) — BELUM DI-DEPLOY. Aturan yang berlaku sekarang masih `allow read, write: if true`.
+//
+// Deploy hanya setelah SEMUA syarat ini terpenuhi (kalau tidak, HP/admin langsung berhenti bekerja):
+//  1. Firebase Authentication aktif + provider Anonymous & Email/Password menyala (konsol, akun pemilik project).
+//  2. Semua HP tim memakai app ≥ v1.14.0 dan laporan `daily_reports` mereka berisi `authUid`.
+//  3. Admin web login dulu (Email/Password akun owner) sebelum membaca Firestore — belum dibuat.
+//  4. AI proxy Vercel (`/api/ai/chat` → `ai_usage`) memakai firebase-admin (service account), bukan SDK klien — belum.
+// Hermes memakai firebase-admin (service account) → tidak terkena aturan ini.
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // HP tim = login anonim; admin = login Email/Password owner.
+    function isAdmin() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+
+    // HP membaca daftar app & task; hanya admin yang mengubah.
+    match /master_apps/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /daily_tasks/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    // HP menulis laporannya sendiri (merge); hanya admin yang membaca semua laporan.
+    match /daily_reports/{id} {
+      allow create, update: if signedIn();
+      allow read, delete: if isAdmin();
+    }
+    // Hanya server (firebase-admin) — setelah syarat 4.
+    match /ai_usage/{id} {
+      allow read, write: if false;
+    }
+    match /operational_costs/{id} {
+      allow read, write: if isAdmin();
+    }
+    // Koleksi lain: tertutup.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
