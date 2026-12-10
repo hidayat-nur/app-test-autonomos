@@ -19,3 +19,8 @@ Selesai 10 Des ±16.25: APK `dist/AppAutomation-v1.14.0.apk` (vc 19). Review APP
 `appautomation_uji`: pasang di atas v1.13.1 tanpa hapus data, Hari ini + Manual tampil, tanpa crash. Pemilik project harus:
 buat index master_apps (status, updatedAt) + aktifkan Firebase Auth Anonymous (lihat spec). Halaman Master lokal-patch
 setelah aksi = BELUM (hemat kecil, risiko besar di page.tsx 1.2 rb baris).
+
+10 Des ±16.45 (owner OK di Chrome): index master_apps (status↑, updatedAt↑) DIBUAT + Firebase Auth Anonymous AKTIF lewat akun
+pemilik **kepeer.groove** (Chrome profil dayatznur, /u/2/); sidik server = baca penuh (221|…), emulator login anonim OK.
+Fix tambahan 3bf6193: task kemarin dijalankan pagi → `tested` masuk laporan tanggal run (`DailyReport.testedFor`). APK v1.14.0
+di dist/ dibangun ulang (vc 19 tetap, belum dibagikan).
