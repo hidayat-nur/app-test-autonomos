@@ -35,8 +35,13 @@ class TestAllPlanner @Inject constructor(
     /** Fetches the server's web list ahead of Test (failure is fine: Test asks again). */
     suspend fun warm() { masterApps.fresh() }
 
-    suspend fun remaining(): Plan {
-        val web = masterApps.fresh() ?: return Plan.WebListUnavailable
+    suspend fun remaining(): Plan = plan(masterApps.fresh())
+
+    /** The count for "Hari ini" from the last server list, without reading Firestore (quota); null = not known yet. */
+    suspend fun remainingKnown(): Plan.Ok? = masterApps.lastServer.value?.let { plan(it) as Plan.Ok }
+
+    private suspend fun plan(web: MasterAppRepository.ActivePackages.Ok?): Plan {
+        if (web == null) return Plan.WebListUnavailable
         testedToday.refresh()
         val duration = durationMs()
         val installed = web.apps.filter { launcher.isAppInstalled(it.packageName) }

@@ -5,9 +5,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActiveListTest {
@@ -36,9 +34,43 @@ class ActiveListTest {
         assertNull(ActiveList.firstFromServer(flowOf(Answer(null, fromCache = false)), fromServer = fromServer))
     }
 
-    @Test fun `a server answer is reused for 10 minutes only`() {
-        assertTrue(ActiveList.isFresh(now = 1_000L + 9 * 60_000L, fetchedAt = 1_000L))
-        assertFalse(ActiveList.isFresh(now = 1_000L + 10 * 60_000L, fetchedAt = 1_000L))
-        assertFalse("clock turned back", ActiveList.isFresh(now = 0L, fetchedAt = 1_000L))
+    private class Clock(var t: Long = 1_000L) { fun now() = t }
+    private fun fetcher(vararg answers: String?): Pair<suspend () -> String?, () -> Int> {
+        var calls = 0
+        return Pair({ answers.getOrNull(calls++) }, { calls })
+    }
+
+    @Test fun `a server answer is reused for 10 minutes, then fetched again`() = runTest {
+        val clock = Clock(); val memo = ServerMemo<String>(clock::now)
+        val (fetch, calls) = fetcher("v1", "v2")
+        assertEquals("v1", memo.get(fetch))
+        clock.t += 9 * 60_000L
+        assertEquals("v1", memo.get(fetch))
+        assertEquals(1, calls())
+        clock.t += 60_000L
+        assertEquals("v2", memo.get(fetch))
+        assertEquals("v2", memo.last)
+    }
+
+    @Test fun `a silent server is not asked again for a minute`() = runTest {
+        val clock = Clock(); val memo = ServerMemo<String>(clock::now)
+        val (fetch, calls) = fetcher(null, null, "v1")
+        assertNull(memo.get(fetch))
+        assertNull(memo.get(fetch))
+        assertEquals("callers do not each wait 20 s", 1, calls())
+        clock.t += 60_000L
+        assertNull(memo.get(fetch))
+        clock.t += 60_000L
+        assertEquals("v1", memo.get(fetch))
+    }
+
+    @Test fun `a short drop falls back to a server answer under 6 hours old, never older`() = runTest {
+        val clock = Clock(); val memo = ServerMemo<String>(clock::now)
+        val (fetch, _) = fetcher("v1", null, null)
+        memo.get(fetch)
+        clock.t += 60 * 60_000L
+        assertEquals("v1", memo.get(fetch))
+        clock.t += 5 * 60 * 60_000L
+        assertNull(memo.get(fetch))
     }
 }

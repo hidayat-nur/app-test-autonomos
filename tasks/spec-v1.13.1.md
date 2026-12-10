@@ -22,8 +22,11 @@ Pengguna: tester (tidak melihat perubahan apa pun di layar) dan owner (lewat Pen
 
 1. **Daftar app web segar.** Satu fungsi di `MasterAppRepository`, `fresh()`: menunggu hasil dari **server**
    (`fromCache == false`), paling lama 20 dtk. Hasil server diingat 10 mnt di memori, jadi panggilan berdekatan tidak
-   membaca Firestore lagi. Kalau server tidak menjawab dalam 20 dtk → `null` = "tidak termuat". **Cache basi tidak
-   pernah dipakai** untuk menentukan apa yang dites.
+   membaca Firestore lagi. Server diam → kegagalan diingat 1 mnt (pemanggil lain tidak antre 20 dtk lagi), dan hasil
+   **server** terakhir yang umurnya < 6 jam tetap dipakai (sinyal putus sebentar tidak menghentikan run). Tidak ada
+   hasil server sama sekali → `null` = "tidak termuat". **Cache basi tidak pernah dipakai** untuk menentukan apa yang
+   dites. (Review 10 Des.)
+   - Hari ini (angka "Test semua") hanya membaca hasil server terakhir, tidak mengambil sendiri (kuota; "…" bila belum ada).
    - `TestAllPlanner.remaining()` dan `SettingsViewModel.refreshMissing()` memakai `fresh()`.
    - Akibat di layar yang sudah ada: offline → MULAI berhenti dengan pesan lama "Daftar app web tidak termuat — cek
      internet…"; Pengaturan → "Coba lagi". Tidak ada teks atau layar baru.
@@ -38,8 +41,9 @@ Pengguna: tester (tidak melihat perubahan apa pun di layar) dan owner (lewat Pen
 ## 3. Biaya Firestore
 
 Re-listen query yang sama dalam 30 mnt memakai resume token, jadi yang dibayar hanya dokumen yang berubah. Query penuh
-= ±221 baca. Perkiraan: ≤ 2 query penuh per HP per malam, ±20 HP → ≤ ±9 rb baca/hari (kuota 50 rb). Memo 10 mnt
-mencegah Pengaturan/Hari ini membaca berulang.
+= ±221 baca. Yang mengambil hanya MULAI (awal + Test) dan Pengaturan HP saat dibuka: ≤ ±2–3 query penuh per HP per
+hari, ±20 HP → ±9–13 rb baca/hari (kuota 50 rb). Hari ini tidak mengambil (review: tiap buka layar = ±35 rb/hari).
+Cek kuota di Firebase console 1–2 hari setelah tim update.
 
 ## 4. Commands
 

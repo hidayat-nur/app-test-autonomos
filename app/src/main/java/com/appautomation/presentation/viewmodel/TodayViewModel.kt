@@ -105,7 +105,7 @@ class TodayViewModel @Inject constructor(
 
     private fun refreshTestLeft() = viewModelScope.launch(Dispatchers.IO) {
         testDurationMs.value = testPlanner.durationMs()
-        testLeft.value = (testPlanner.remaining() as? com.appautomation.service.TestAllPlanner.Plan.Ok)?.tasks?.size
+        testLeft.value = testPlanner.remainingKnown()?.tasks?.size
     }
 
     private fun readCharging() {

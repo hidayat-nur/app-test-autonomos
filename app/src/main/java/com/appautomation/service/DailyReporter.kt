@@ -86,7 +86,7 @@ class DailyReporter @Inject constructor(
                     // A changed name or account rewrites the report within a minute (spec Langkah 0).
                     snapshots(date, tick).combine(identities.identity) { snap, id ->
                         snap.copy(phone = id.label ?: unnamed, tester = id.name.takeIf { id.complete })
-                    }
+                    }.combine(installedWebApps(tick)) { snap, installed -> snap.copy(installed = installed) }
                 }
                 .distinctUntilChanged()
                 .debounce(SETTLE_MS)
@@ -100,6 +100,13 @@ class DailyReporter @Inject constructor(
                 }
         }
     }
+
+    /**
+     * Active web apps installed here, from the server list only (MULAI fetches it); null until known. Checked once a
+     * tick, not on every status change, so installs show within a minute without ~200 package lookups per update.
+     */
+    private fun installedWebApps(tick: Flow<Long>): Flow<Set<String>?> =
+        tick.map { masterApps.lastServer.value?.packages?.filter { launcher.isAppInstalled(it) }?.toSet() }.distinctUntilChanged()
 
     private fun snapshots(date: String, tick: Flow<Long>): Flow<Snapshot> {
         // No placeholder list: an empty "tasks" would wipe the stored one (fields are replaced whole).
@@ -120,9 +127,7 @@ class DailyReporter @Inject constructor(
                 },
                 tested = if (date == DateKeys.today()) apps else emptySet(),
                 stages = if (day.date == date) day.stageMs else emptyMap(),
-                pipelineTouched = rows.isNotEmpty(),
-                // Server list only (MULAI fetches it); re-checked each tick, so installs show within a minute.
-                installed = masterApps.lastServer.value?.packages?.filter { launcher.isAppInstalled(it) }?.toSet()
+                pipelineTouched = rows.isNotEmpty()
             )
         }
     }
