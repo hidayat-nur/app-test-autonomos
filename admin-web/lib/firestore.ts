@@ -478,11 +478,24 @@ export async function deleteOperationalCost(id: string): Promise<void> {
 
 const AI_USAGE_COLLECTION = 'ai_usage';
 
+// v1.14: the day total is read from Firestore at most once a minute per server instance (it was 1 read per AI call);
+// calls in between add their own count. A soft cap anyway: other instances' calls show up within a minute.
+const TOTAL_TTL_MS = 60_000;
+let totalCache: { date: string; total: number; at: number } | null = null;
+
+async function dayTotal(date: string): Promise<number> {
+    const now = Date.now();
+    if (totalCache && totalCache.date === date && now - totalCache.at < TOTAL_TTL_MS) return totalCache.total;
+    const snap = await getDoc(doc(db, AI_USAGE_COLLECTION, date));
+    const total = snap.exists() ? (snap.data().total as number | undefined) ?? 0 : 0;
+    totalCache = { date, total, at: now };
+    return total;
+}
+
 /** Counts one AI call for [deviceId] on [date] when the quota allows it; the verdict says which limit was hit. */
 export async function reserveAiCall(date: string, deviceId: string, limits: { perDevice: number; total: number }): Promise<QuotaVerdict> {
     const totalRef = doc(db, AI_USAGE_COLLECTION, date);
-    const totalSnap = await getDoc(totalRef);
-    const total = totalSnap.exists() ? (totalSnap.data().total as number | undefined) ?? 0 : 0;
+    const total = await dayTotal(date);
     const ref = doc(db, AI_USAGE_COLLECTION, `${date}_${deviceId}`);
     const verdict = await runTransaction(db, async tx => {
         const snap = await tx.get(ref);
@@ -491,7 +504,10 @@ export async function reserveAiCall(date: string, deviceId: string, limits: { pe
         if (v === 'ok') tx.set(ref, { date, device: deviceId, count: device + 1, updatedAt: Date.now() });
         return v;
     });
-    if (verdict === 'ok') await setDoc(totalRef, { total: increment(1), updatedAt: Date.now() }, { merge: true });
+    if (verdict === 'ok') {
+        await setDoc(totalRef, { total: increment(1), updatedAt: Date.now() }, { merge: true });
+        if (totalCache?.date === date) totalCache.total += 1;
+    }
     return verdict;
 }
 

@@ -213,10 +213,13 @@ const [bulkPushing, setBulkPushing] = useState(false);
     const [uninstallDate, setUninstallDate] = useState(getTodayDate());
     const [uninstalling, setUninstalling] = useState(false);
 
+    // The ALL tab on screen is the same list (reloaded after every action): reuse it instead of ±270 reads per copy.
+    const allActiveApps = () => (filter === 'ALL' && !loading && !error ? Promise.resolve(apps) : getMasterAppsForTab('ALL', getTodayDate()));
+
     const handleCopyAcceptUrls = async () => {
         setCopyingAccept(true);
         try {
-            const allApps = await getMasterAppsForTab('ALL', getTodayDate());
+            const allApps = await allActiveApps();
             const withAccept = allApps.filter(a => a.status !== 'ARCHIVED' && a.acceptUrl);
             const urls = withAccept.map(a => `${a.acceptUrl}?authuser=2`).join('\n');
             if (!urls) { alert('Tidak ada app dengan accept URL (non-archived).'); return; }
@@ -234,7 +237,7 @@ const [bulkPushing, setBulkPushing] = useState(false);
     const handleCopyPlayStoreUrls = async () => {
         setCopyingUrls(true);
         try {
-            const allApps = await getMasterAppsForTab('ALL', getTodayDate());
+            const allApps = await allActiveApps();
             const nonArchived = allApps.filter(a => a.status !== 'ARCHIVED' && a.packageName);
             const urls = nonArchived.map(a => `https://play.google.com/store/apps/details?id=${a.packageName}`).join('\n');
             if (!urls) { alert('Tidak ada app dengan package name (non-archived).'); return; }

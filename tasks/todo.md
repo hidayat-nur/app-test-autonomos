@@ -10,7 +10,7 @@ Perintah: `./gradlew testDebugUnitTest` · `./gradlew assembleDebug` · `./gradl
   ada lagi pemakai `observeActivePackages()` di luar repository.
 - [x] **T3 Login anonim + `authUid`** — firebase-auth, sign-in di `AppAutomationApp`, laporan `authUid`; aktifkan
   provider Anonymous di project. Terima: test laporan, emulator log uid.
-- [ ] **T4 Admin: password + AI proxy hemat + Master hemat** — `middleware.ts` Basic Auth, `reserveAiCall` cache total,
+- [x] **T4 Admin: password + AI proxy hemat + Master hemat** — `middleware.ts` Basic Auth, `reserveAiCall` cache total,
   kurangi `loadCounts` setelah aksi. Env `ADMIN_PASSWORD` di Vercel. Terima: build/lint, curl 401/200.
 - [ ] **T5 Rilis** — v1.14.0 (versionCode 19), APK rilis ke `dist/`, emulator smoke, review 5 sumbu, push, draf
   `firestore.rules` tahap 3.
