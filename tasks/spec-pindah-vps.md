@@ -34,9 +34,13 @@ Perubahan fitur/UI, aturan Firestore tahap 3, GitHub Actions, project Vercel lai
 - [x] CHECKPOINT owner: domain, izin server + DNS, password.
 - [x] T2 Catat kondisi 4 aplikasi; `ports.md` 3500; `new-app appautomation 3500 <domain> 24 1m --no-db`; cek ulang.
 - [x] T3 Deploy pertama; uji 127.0.0.1:3500 dari dalam VPS.
-- [ ] T4 Record A di Cloudflare + Vercel; sertifikat; Nginx; uji HTTPS publik + 1 panggilan AI asli.
+- [x] T4 Record A di Cloudflare + Vercel; sertifikat; Nginx; uji HTTPS publik + 1 panggilan AI asli.
 - [x] T5 Pasang cron 14.00 WIB (uji dengan `uninstall-public?dryRun=1`).
-- [ ] T6 APK v1.14.1 (versionCode 20, `ai.proxyUrl` baru), smoke emulator, ke `dist/`; owner bagikan ke tim.
-- [ ] T7 Review, perbarui vps-ops + memori.
+- [x] T6 APK v1.14.1 (versionCode 20, `ai.proxyUrl` baru), smoke emulator, ke `dist/`; owner bagikan ke tim.
+- [x] T7 Review, perbarui vps-ops + memori.
 
 Titik balik T2–T5: cabut site Nginx + stop PM2 `appautomation`; Vercel tak tersentuh (hanya berguna sampai di-pause).
+
+Selesai 27 Des ±09.30: publik 401/200/400, AI asli 200, DeepSeekSmokeTest 7/7 lewat domain baru, smoke emulator (timpa v1.14.0) tanpa crash,
+4 aplikasi lain normal. Tersisa: owner bagikan APK v1.14.1; cek `~/app/shared/cron.log` setelah 14.00; ganti kunci DeepSeek; hapus record
+`ops` di DNS Vercel setelah 29 Des.
