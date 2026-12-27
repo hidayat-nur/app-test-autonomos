@@ -16,7 +16,7 @@ Perubahan fitur/UI, aturan Firestore tahap 3, GitHub Actions, project Vercel lai
 ## Keputusan
 - User `appautomation`, port 127.0.0.1:3500, Node 24, PM2 sendiri, `max_memory_restart` 400M, tanpa database.
 - Pola deploy = jasatester (build di laptop, `npm ci` di VPS, rilis berdampingan, cek sehat, rollback otomatis).
-- Domain usulan: `ops.jasatestergoogleplay.com` (menunggu owner). TLS Let's Encrypt.
+- Domain: `ops.jasatestergoogleplay.com` (owner 27 Des). TLS Let's Encrypt.
 - ADMIN_PASSWORD kosong = admin terbuka untuk umum (perilaku kode) → deploy menolak env kosong.
 - Rahasia: APP_PROXY_TOKEN + DeepSeek dari `local.properties` (diuji masih berlaku 27 Des); CRON_SECRET baru;
   ADMIN_PASSWORD baru (nilai lama tidak bisa dibaca dari Vercel).
@@ -31,11 +31,11 @@ Perubahan fitur/UI, aturan Firestore tahap 3, GitHub Actions, project Vercel lai
 
 ## Plan
 - [x] T1 Skrip `admin-web/deploy/` + `.env.vps.local`; test, lint, build lulus; `next start` lokal 401/200/400.
-- [ ] CHECKPOINT owner: domain, izin server + DNS, password.
-- [ ] T2 Catat kondisi 4 aplikasi; `ports.md` 3500; `new-app appautomation 3500 <domain> 24 1m --no-db`; cek ulang.
-- [ ] T3 Deploy pertama; uji 127.0.0.1:3500 dari dalam VPS.
+- [x] CHECKPOINT owner: domain, izin server + DNS, password.
+- [x] T2 Catat kondisi 4 aplikasi; `ports.md` 3500; `new-app appautomation 3500 <domain> 24 1m --no-db`; cek ulang.
+- [x] T3 Deploy pertama; uji 127.0.0.1:3500 dari dalam VPS.
 - [ ] T4 Record A di Cloudflare + Vercel; sertifikat; Nginx; uji HTTPS publik + 1 panggilan AI asli.
-- [ ] T5 Pasang cron 14.00 WIB (uji dengan `uninstall-public?dryRun=1`).
+- [x] T5 Pasang cron 14.00 WIB (uji dengan `uninstall-public?dryRun=1`).
 - [ ] T6 APK v1.14.1 (versionCode 20, `ai.proxyUrl` baru), smoke emulator, ke `dist/`; owner bagikan ke tim.
 - [ ] T7 Review, perbarui vps-ops + memori.
 

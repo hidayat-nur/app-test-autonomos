@@ -17,8 +17,8 @@ android {
         applicationId = "com.appautomation"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.14.0"
+        versionCode = 20
+        versionName = "1.14.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -27,8 +27,8 @@ android {
 
         // Screen agent goes through the admin-web proxy (spec Fase 1 §2.3); the DeepSeek key never ships
         // in the APK. local.properties (gitignored):
-        //   ai.proxyUrl=https://app-test-autonomos.vercel.app/api/ai/chat
-        //   ai.proxyToken=<Vercel env APP_PROXY_TOKEN>
+        //   ai.proxyUrl=https://ops.jasatestergoogleplay.com/api/ai/chat
+        //   ai.proxyToken=<APP_PROXY_TOKEN di admin-web/.env.vps.local>
         // Empty = agent disabled, the heuristic pipeline still runs.
         val localProps = Properties().apply {
             val f = rootProject.file("local.properties")
