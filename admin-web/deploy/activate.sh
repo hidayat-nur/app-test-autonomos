@@ -32,5 +32,5 @@ if ! node "$REL/deploy/health.mjs" "$BASE/shared/.env"; then
   die "rilis tidak sehat; cek: pm2 logs"
 fi
 pm2 save >/dev/null
-ls -1dt "$BASE"/releases/*/ | grep -vF "$REL/" | tail -n +"$KEEP" | xargs -r rm -rf
+ls -1dt "$BASE"/releases/*/ | { grep -vF "$REL/" || true; } | tail -n +"$KEEP" | xargs -r rm -rf
 echo "✓ aktif: $(basename "$REL")"
