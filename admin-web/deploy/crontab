@@ -1,0 +1,3 @@
+# Crontab user appautomation (server WIB). Pasang: crontab ~/app/current/deploy/crontab
+# 14.00 WIB: dorong rating hari ini, lalu uninstall app yang sudah publik (pengganti Vercel Cron).
+0 14 * * * sed -n 's/^CRON_SECRET="\(.*\)"$/header = "Authorization: Bearer \1"/p' ~/app/shared/.env | curl -sS -m 300 -K - -w ' \%{http_code}\n' http://127.0.0.1:3500/api/cron/daily >> ~/app/shared/cron.log 2>&1
